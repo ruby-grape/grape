@@ -13,7 +13,7 @@ module Grape
     # to leave it alone. +base+ is read on the API class itself whenever a mount
     # is refreshed, so recording it would refresh every mount below it again.
     NON_OVERRIDABLE = %i[
-      base base= base_instance? call change! configuration compile! eager_load! inherit_settings mounted_in mounted_in=
+      base base= base_instance? call change! configuration compile! eager_load! finalize! inherit_settings mounted_in mounted_in=
       recognize_path refresh_superclass_settings reset! retire_compiled! routes top_level_setting
     ].freeze
 
@@ -83,7 +83,7 @@ module Grape
       # or serves the API goes to {.served_instance}.
       def_delegators :base_instance,
                      :base, :base=, :base_instance?, :mounted_in, :mounted_in=, :refresh_superclass_settings, :reset!, :retire_compiled!, :top_level_setting
-      def_delegators :served_instance, :compile!, :eager_load!, :recognize_path
+      def_delegators :served_instance, :compile!, :eager_load!, :finalize!, :recognize_path
 
       # {.served_instance} is built under the compile lock. A build compiles and
       # a compilation can build, so two locks could deadlock.

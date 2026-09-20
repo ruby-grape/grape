@@ -71,6 +71,12 @@ module Grape
       def block_to_unbound_method(block)
         return unless block
 
+        # In Ractor mode the block has to be isolated before it becomes a
+        # method: Ruby refuses to call a method defined from an unshareable
+        # Proc from another Ractor. A block that reads an outer variable
+        # holding something unshareable cannot be isolated, and says so here,
+        # as the API class loads, rather than on the first request.
+        ::Ractor.make_shareable(block) if Grape.ractor?
         define_method :temp_unbound_method, block
         method = instance_method(:temp_unbound_method)
         remove_method :temp_unbound_method
@@ -164,6 +170,7 @@ module Grape
       app = @_state.app
       # Checked here rather than in an instrument helper, as every request
       # comes through: the helper's frame and block cost as much again.
+      return app.call(env) if Grape.ractor?
       return app.call(env) unless @_state.instrumentation && ActiveSupport::Notifications.notifier.listening?('endpoint_call.grape')
 
       instrument_call(app)
@@ -368,18 +375,21 @@ module Grape
     end
 
     def instrument_run(&)
+      return yield if Grape.ractor?
       return yield unless @_state.instrumentation && ActiveSupport::Notifications.notifier.listening?('endpoint_run.grape')
 
       ActiveSupport::Notifications.instrument('endpoint_run.grape', endpoint: self, env:, &)
     end
 
     def instrument_render(&)
+      return yield if Grape.ractor?
       return yield unless @_state.instrumentation && ActiveSupport::Notifications.notifier.listening?('endpoint_render.grape')
 
       ActiveSupport::Notifications.instrument('endpoint_render.grape', endpoint: self, &)
     end
 
     def instrument_run_validators(validators, request, &)
+      return yield if Grape.ractor?
       return yield unless @_state.instrumentation && ActiveSupport::Notifications.notifier.listening?('endpoint_run_validators.grape')
 
       # The validators themselves, without the scope each runs in.
@@ -388,6 +398,7 @@ module Grape
     end
 
     def instrument_run_filters(filters, type, &)
+      return yield if Grape.ractor?
       return yield unless @_state.instrumentation && ActiveSupport::Notifications.notifier.listening?('endpoint_run_filters.grape')
 
       ActiveSupport::Notifications.instrument('endpoint_run_filters.grape', endpoint: self, filters:, type:, &)
