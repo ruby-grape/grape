@@ -2,6 +2,7 @@
 
 #### Features
 
+* [#2978](https://github.com/ruby-grape/grape/pull/2978): Add Ractor mode (Ruby 4.0 and later): `Grape.ractor!` and `MyAPI.finalize!` freeze a compiled API, and the process-wide state a request reads, so that it can be served from non-main Ractors - [@ericproulx](https://github.com/ericproulx).
 * [#3147](https://github.com/ruby-grape/grape/pull/3147): Add a `Grape::API::RelativePath` parameter type that rejects paths leaving their directory - [@ericproulx](https://github.com/ericproulx).
 * [#3241](https://github.com/ruby-grape/grape/pull/3241): Fail CI when the jobs' combined line or branch coverage drops below 100% - [@ericproulx](https://github.com/ericproulx).
 * [#3244](https://github.com/ruby-grape/grape/pull/3244): Release 4.3 patches from `4-3-stable` with ruby-gem-release - [@ericproulx](https://github.com/ericproulx).
