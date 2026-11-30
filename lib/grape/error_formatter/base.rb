@@ -43,7 +43,7 @@ module Grape
 
           embeds = { env: }
           embeds[:version] = env[Grape::Env::API_VERSION] if env.key?(Grape::Env::API_VERSION)
-          presenter.represent(payload, embeds).serializable_hash
+          serialize(presenter.represent(payload, embeds))
         end
 
         def wrap_message(message)
@@ -57,6 +57,16 @@ module Grape
         end
 
         private
+
+        # An entity that declares a +root+ is represented by a Hash wrapping it
+        # rather than by the entity itself.
+        def serialize(representation)
+          return representation.serializable_hash if representation.respond_to?(:serializable_hash)
+          return representation.transform_values { |value| serialize(value) } if representation.is_a?(Hash)
+          return representation.map { |value| serialize(value) } if representation.is_a?(Array)
+
+          representation
+        end
 
         # The entity the route's failure codes name for the status being
         # answered: those entities document a structured error body.
