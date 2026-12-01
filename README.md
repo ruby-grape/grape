@@ -21,11 +21,9 @@ The current stable release is [4.1.0](https://github.com/ruby-grape/grape/blob/v
 * Need help? [Open an Issue](https://github.com/ruby-grape/grape/issues)
 * [Follow us on Twitter](https://twitter.com/grapeframework)
 
-## Grape for Enterprise
+## Sponsorship
 
-Available as part of the Tidelift Subscription.
-
-The maintainers of Grape are working with Tidelift to deliver commercial support and maintenance. Save time, reduce risk, and improve code health, while paying the maintainers of Grape. Click [here](https://tidelift.com/subscription/request-a-demo?utm_source=rubygems-grape&utm_medium=referral&utm_campaign=enterprise) for more details.
+Grape is maintained by volunteers. Please consider sponsoring [@dblock](https://github.com/sponsors/dblock) or [@ericproulx](https://github.com/sponsors/ericproulx).
 
 ## Installation
 
