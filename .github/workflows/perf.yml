@@ -43,7 +43,7 @@ jobs:
           # ZJIT, Ruby's newer JIT.
           - { jit: zjit, report: ZJIT }
     # At the commit Duel's release was tagged at, as a tag can be moved.
-    uses: sferik/duel-ruby/.github/workflows/duel.yml@14e3fd0c230d19872715e4e3ecd30955825f1233 # v0.3.0
+    uses: sferik/duel-ruby/.github/workflows/duel.yml@8f022d4d29ecd8e164edb9ab737a885b7ece2d4c # v0.3.2
     # (It runs the branch's code, so it only reads. The jobs that write,
     # for a push, are a workflow of Duel's own, which this one, for pull
     # requests alone, doesn't call.)
