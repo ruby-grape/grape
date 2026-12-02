@@ -64,7 +64,7 @@
 * [#3106](https://github.com/ruby-grape/grape/pull/3106): Keep a namespace to the `version`, `format`, `prefix` and other settings declared above it - [@ericproulx](https://github.com/ericproulx).
 * [#3108](https://github.com/ruby-grape/grape/pull/3108): Raise `ArgumentError` when a `values` Proc needs more than one argument - [@ericproulx](https://github.com/ericproulx).
 * [#3111](https://github.com/ruby-grape/grape/pull/3111): Keep what a mounted API's superclass declares, such as its helpers, callbacks and `prefix` - [@ericproulx](https://github.com/ericproulx).
-* [#3117](https://github.com/ruby-grape/grape/pull/3117): Present errors with an entity that has a root - [@Asimmimx](https://github.com/Asimmimx).
+* [#3117](https://github.com/ruby-grape/grape/pull/3117): Present errors with an entity that has a root, and with `Grape::Presenters::Presenter` - [@Asimmimx](https://github.com/Asimmimx).
 * Your contribution here.
 
 ### 4.1.0 (2026-10-31)
