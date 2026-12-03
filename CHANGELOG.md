@@ -20,6 +20,8 @@
 * [#3098](https://github.com/ruby-grape/grape/pull/3098): Look up the header versioner's vendor pattern once, when it is built - [@ericproulx](https://github.com/ericproulx).
 * [#3101](https://github.com/ruby-grape/grape/pull/3101): Run the test workflow on pushes to master only, not twice for a pull request's branch - [@dblock](https://github.com/dblock).
 * [#3115](https://github.com/ruby-grape/grape/pull/3115): Run the Duel benchmarks under ZJIT as well as YJIT - [@dblock](https://github.com/dblock).
+* [#3116](https://github.com/ruby-grape/grape/pull/3116): Run the Duel benchmarks with the interpreter as well as under YJIT and ZJIT - [@dblock](https://github.com/dblock).
+* [#3119](https://github.com/ruby-grape/grape/pull/3119): Update Duel to 0.3.2 - [@sferik](https://github.com/sferik).
 * Your contribution here.
 
 #### Fixes
@@ -64,7 +66,9 @@
 * [#3106](https://github.com/ruby-grape/grape/pull/3106): Keep a namespace to the `version`, `format`, `prefix` and other settings declared above it - [@ericproulx](https://github.com/ericproulx).
 * [#3108](https://github.com/ruby-grape/grape/pull/3108): Raise `ArgumentError` when a `values` Proc needs more than one argument - [@ericproulx](https://github.com/ericproulx).
 * [#3111](https://github.com/ruby-grape/grape/pull/3111): Keep what a mounted API's superclass declares, such as its helpers, callbacks and `prefix` - [@ericproulx](https://github.com/ericproulx).
+* [#3114](https://github.com/ruby-grape/grape/pull/3114): Deprecate calling `declared` in a `before_validation` filter, where it answers before coercion and defaults - [@ericproulx](https://github.com/ericproulx).
 * [#3117](https://github.com/ruby-grape/grape/pull/3117): Present errors with an entity that has a root, and with `Grape::Presenters::Presenter` - [@Asimmimx](https://github.com/Asimmimx).
+* [#3118](https://github.com/ruby-grape/grape/pull/3118): Remove Tidelift, report vulnerabilities privately on GitHub - [@dblock](https://github.com/dblock).
 * Your contribution here.
 
 ### 4.1.0 (2026-10-31)

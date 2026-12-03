@@ -21,11 +21,9 @@ The current stable release is [4.1.0](https://github.com/ruby-grape/grape/blob/v
 * Need help? [Open an Issue](https://github.com/ruby-grape/grape/issues)
 * [Follow us on Twitter](https://twitter.com/grapeframework)
 
-## Grape for Enterprise
+## Sponsorship
 
-Available as part of the Tidelift Subscription.
-
-The maintainers of Grape are working with Tidelift to deliver commercial support and maintenance. Save time, reduce risk, and improve code health, while paying the maintainers of Grape. Click [here](https://tidelift.com/subscription/request-a-demo?utm_source=rubygems-grape&utm_medium=referral&utm_campaign=enterprise) for more details.
+Grape is maintained by volunteers. Please consider sponsoring [@dblock](https://github.com/sponsors/dblock) or [@ericproulx](https://github.com/sponsors/ericproulx).
 
 ## Installation
 
@@ -873,7 +871,7 @@ curl -X POST -H "Content-Type: application/json" localhost:9292/users/signup -d 
 
 The returned hash is an `ActiveSupport::HashWithIndifferentAccess`.
 
-The `#declared` method is not available to `before` filters, as those are evaluated prior to parameter coercion.
+The `#declared` method is not available to `before` filters, as those are evaluated prior to parameter coercion: it raises `Grape::DSL::Declared::MethodNotYetAvailable`. A `before_validation` filter runs prior to coercion too, and `declared` there still answers, with the params as the request sent them: not coerced, and without their defaults. That is deprecated, and raises as in a `before` filter from Grape 5.0. Call `declared` in an `after_validation` filter or in the endpoint.
 
 ### Include Parent Namespaces
 
