@@ -513,6 +513,43 @@ describe 'Grape::Entity', if: defined?(Grape::Entity) do
       end
     end
 
+    context 'when the presenter has a root' do
+      let(:presenter) do
+        Class.new(Grape::Entity) do
+          root 'errors', 'error'
+          expose :code
+          expose(:static) { |_| 'some static text' }
+        end
+      end
+
+      let(:app) do
+        entity = presenter
+        Class.new(Grape::API) do
+          get '/exception' do
+            error!({ code: 408, with: entity }, 408)
+          end
+
+          desc 'some desc', failure: [[408, 'Unauthorized', entity]]
+          get '/collection' do
+            error!([{ code: 408 }, { code: 409 }], 408)
+          end
+        end
+      end
+
+      it 'is presented under the root' do
+        expect(subject).to be_request_timeout
+        expect(subject.body).to eql({ error: { code: 408, static: 'some static text' } }.to_json)
+      end
+
+      it 'presents a collection under the plural root' do
+        get '/collection'
+        expect(last_response).to be_request_timeout
+        expect(last_response.body).to eql(
+          { errors: [{ code: 408, static: 'some static text' }, { code: 409, static: 'some static text' }] }.to_json
+        )
+      end
+    end
+
     context 'when the format is :json' do
       let(:app) do
         Class.new(Grape::API) do

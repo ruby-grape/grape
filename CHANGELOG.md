@@ -67,6 +67,7 @@
 * [#3108](https://github.com/ruby-grape/grape/pull/3108): Raise `ArgumentError` when a `values` Proc needs more than one argument - [@ericproulx](https://github.com/ericproulx).
 * [#3111](https://github.com/ruby-grape/grape/pull/3111): Keep what a mounted API's superclass declares, such as its helpers, callbacks and `prefix` - [@ericproulx](https://github.com/ericproulx).
 * [#3114](https://github.com/ruby-grape/grape/pull/3114): Deprecate calling `declared` in a `before_validation` filter, where it answers before coercion and defaults - [@ericproulx](https://github.com/ericproulx).
+* [#3117](https://github.com/ruby-grape/grape/pull/3117): Present errors with an entity that has a root, and with `Grape::Presenters::Presenter` - [@Asimmimx](https://github.com/Asimmimx).
 * [#3118](https://github.com/ruby-grape/grape/pull/3118): Remove Tidelift, report vulnerabilities privately on GitHub - [@dblock](https://github.com/dblock).
 * Your contribution here.
 
