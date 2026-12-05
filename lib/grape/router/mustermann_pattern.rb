@@ -13,6 +13,42 @@ module Grape
     class MustermannPattern < ::Mustermann::AST::Pattern
       supported_options :params
 
+      # The source of #to_regexp, for the router to join into a union with the
+      # other routes' (see BaseRoute#alternative).
+      attr_reader :regexp_source
+
+      # The source of #to_regexp as it reads a path holding no '%': the same
+      # groups, matching the same substrings, without the alternatives
+      # +uri_decode+ adds for each literal character's percent-encoding.
+      #
+      # Those alternatives cost the regexp engine the most: +/users+ compiles to
+      # <tt>\/(?:u|%75)(?:s|%73)(?:e|%65)…</tt>, which it has to walk character
+      # by character, while <tt>\/users</tt> is a literal it compares at once,
+      # and lets a union of routes rule out a branch by its first characters.
+      # The alternatives only ever match a '%', so without one in the path they
+      # all fail, and leaving them out changes no match.
+      #
+      # Except one: +uri_decode+ also lets a literal space match a '+', which is
+      # no percent-encoding. A pattern whose regexp spells a space anywhere -- a
+      # literal one, or one inside a +requirements+ Regexp, inserted as it is --
+      # answers #regexp_source here, rather than miss a '+' that one would
+      # match.
+      attr_reader :plain_source
+
+      # Both sources are kept with the pattern, which Mustermann builds once for
+      # a path and its options, so a router compiled again reads them rather
+      # than building them again. The plain one is compiled from the tree
+      # #to_regexp was just compiled from, rather than by a pattern of its own
+      # built with +uri_decode: false+, which would parse the path a second
+      # time, and grouped as #to_regexp's is, since a pattern with a '|'
+      # compiles to alternatives.
+      def initialize(string, **options, &)
+        super
+        @regexp_source = regexp.source.freeze
+        plain = compile(**options.except(:cache), uri_decode: false).source
+        @plain_source = plain.include?(' ') ? @regexp_source : "\\A(?:#{plain})\\Z".freeze
+      end
+
       on(nil, '?', ')') { |c| unexpected(c) }
 
       on('*') { |_c| scan(/\w+/) ? node(:named_splat, buffer.matched) : node(:splat) }
