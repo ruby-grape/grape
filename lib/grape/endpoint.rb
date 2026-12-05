@@ -11,28 +11,35 @@ module Grape
     include Grape::DSL::Headers
     include Grape::DSL::InsideRoute
 
+    # What the endpoint keeps of a request, it keeps in instance variables
+    # named with a leading underscore, as Rails' controllers do. A route
+    # block, a filter and a helper run on the endpoint and share its instance
+    # variables, so a +@status+ or +@stream+ of their own replaced the
+    # endpoint's (#2139). +@env+ and +@request+ keep their names until 5.0, as
+    # code reads them directly, so a route that sets either still replaces
+    # Grape's.
     attr_reader :env, :request, :endpoints
 
     # Written out rather than delegated: the request path reads them, and a
     # +def_delegator+ method checks +defined?+ on every call.
     def inheritable_setting
-      @state.inheritable_setting
+      @_state.inheritable_setting
     end
 
     def options
-      @state.options
+      @_state.options
     end
 
     def source
-      @state.source
+      @_state.source
     end
 
     def options_route_enabled
-      @state.options_route_enabled
+      @_state.options_route_enabled
     end
 
     def options_route_enabled=(enabled)
-      @state = @state.with(options_route_enabled: enabled)
+      @_state = @_state.with(options_route_enabled: enabled)
     end
 
     def_delegators :request, :params, :headers, :cookies
@@ -100,7 +107,7 @@ module Grape
       # compatibility (e.g. grape-swagger); prefer the +mounted_app+ reader.
       options[:app] = app if app
 
-      @state = State.new(
+      @_state = State.new(
         inheritable_setting: new_settings.point_in_time_copy_for_endpoint,
         options:,
         config:,
@@ -154,7 +161,7 @@ module Grape
     def call!(env)
       env[Grape::Env::API_ENDPOINT] = self
       @env = env
-      app = @state.app
+      app = @_state.app
       # Checked here rather than in an instrument helper, as every request
       # comes through: the helper's frame and block cost as much again.
       return app.call(env) unless ActiveSupport::Notifications.notifier.listening?('endpoint_call.grape')
@@ -192,11 +199,11 @@ module Grape
     # stack calls it, so it expects #call! to have put the env in place first.
     def run
       instrument_run do
-        @request = Grape::Request.new(env, build_params_with: @state.build_params_with)
-        callbacks = @state.callbacks
+        @request = Grape::Request.new(env, build_params_with: @_state.build_params_with)
+        callbacks = @_state.callbacks
         begin
           run_filters callbacks, :before if callbacks
-          @filter_phase = :before_passed
+          @_filter_phase = :before_passed
 
           response_object = env.key?(Grape::Env::GRAPE_ALLOWED_METHODS) ? answer_allowed_methods : validate_and_execute(callbacks)
           run_filters callbacks, :after if callbacks
@@ -211,7 +218,7 @@ module Grape
     protected
 
     def execute
-      source = @state.source
+      source = @_state.source
       return unless source
 
       instrument_render do
@@ -222,9 +229,9 @@ module Grape
     # Undeclared params are looked for once the validators have run, so that a
     # +JSON+ param sent as a String is looked into as the Hash it is coerced to.
     def run_validators(request:)
-      validators = @state.inheritable_setting.route_validations
+      validators = @_state.inheritable_setting.route_validations
       validation_exceptions = validation_exceptions_from(validators, request) unless validators.empty?
-      undeclared = @state.undeclared_params&.errors(request, validation_exceptions)
+      undeclared = @_state.undeclared_params&.errors(request, validation_exceptions)
       validation_exceptions = [*validation_exceptions, *undeclared] if undeclared
 
       raise Grape::Exceptions::ValidationErrors.new(exceptions: validation_exceptions, headers: header) if validation_exceptions
@@ -242,7 +249,7 @@ module Grape
     end
 
     def config
-      @state.config
+      @_state.config
     end
 
     def options?
@@ -253,33 +260,34 @@ module Grape
     # +state+, and the ivars a request sets, in place so that every copy
     # starts with the same shape.
     #
-    # With the +@env+, +@request+ and +@header+ a request adds, a copy holds
+    # With the +@env+, +@request+ and +@_header+ a request adds, a copy holds
     # 8 ivars, all that an 80-byte object slot embeds. A ninth moves every
-    # copy to a 160-byte slot, so one +@filter_phase+ answers both
-    # #before_filter_passed? and #running_before_validation?.
+    # copy to a 160-byte slot, so one +@_filter_phase+ answers both
+    # #before_filter_passed? and #running_before_validation?, and +@env+ and
+    # +@request+ are not kept as +@_env+ and +@_request+ as well until 5.0.
     def become_prototype(state)
-      @state = state
-      @status = nil
-      @stream = nil
-      @body = nil
-      @filter_phase = :before
+      @_state = state
+      @_status = nil
+      @_stream = nil
+      @_body = nil
+      @_filter_phase = :before
       self
     end
 
     private
 
     def before_filter_passed?
-      @filter_phase != :before
+      @_filter_phase != :before
     end
 
     def running_before_validation?
-      @filter_phase == :before_validation
+      @_filter_phase == :before_validation
     end
 
     # What #declared filters params by. Named so that no helper is likely to
     # take its place: a helper overrides any method of the endpoint.
     def compiled_declared_params
-      @state.declared_params
+      @_state.declared_params
     end
 
     # The answer of an allowed-methods route, which the router hands a request
@@ -323,17 +331,17 @@ module Grape
     # it does in a +before+ one. Only while those filters run: a +finally+
     # filter, or an +OPTIONS+ request that never validates, isn't one.
     def run_before_validation_filters(callbacks)
-      @filter_phase = :before_validation
+      @_filter_phase = :before_validation
       run_filters callbacks, :before_validation
     ensure
-      @filter_phase = :before_passed
+      @_filter_phase = :before_passed
     end
 
     # The response #run answers with, its body +route_value+ unless the
     # endpoint set a body or a stream itself.
     def rack_triplet(route_value)
       # status verifies body presence when DELETE
-      @body ||= route_value
+      @_body ||= route_value
 
       # The body commonly is an Array of Strings, the application instance itself, or a Stream-like object
       response_body = stream || [body]
@@ -387,7 +395,7 @@ module Grape
       raise_on_unresolved_named_param
       app = config.app || build_rack_stack
       warn_unauthenticated_mounted_app
-      @state = @state.with(
+      @_state = @_state.with(
         app:,
         callbacks: build_callbacks,
         build_params_with: inheritable_setting.build_params_with,
@@ -469,7 +477,7 @@ module Grape
     # another +block_to_unbound_method+ — and would still not hold what
     # +compile!+ has just computed, while the State already holds all of it.
     def build_prototype(helpers)
-      (helpers ? helpers_class(helpers) : self.class).allocate.become_prototype(@state)
+      (helpers ? helpers_class(helpers) : self.class).allocate.become_prototype(@_state)
     end
 
     def helpers_class(helpers)

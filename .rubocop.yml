@@ -26,6 +26,9 @@ Lint/EmptyBlock:
   Exclude:
     - spec/**/*_spec.rb
 
+Naming/MemoizedInstanceVariableName:
+  EnforcedStyleForLeadingUnderscores: optional # an endpoint's own ivars start with one, out of a route block's way
+
 Style/Documentation:
   Enabled: false
 

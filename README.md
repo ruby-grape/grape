@@ -4288,6 +4288,8 @@ class TwitterAPI < Grape::API
 end
 ```
 
+Grape keeps what it holds of a request in instance variables named with a leading underscore, such as `@_status`, so a name like `@stream`, `@status` or `@body` is yours to use and doesn't change the response. Until 5.0, `@env` and `@request` are Grape's too. Avoid them and names that start with an underscore, and read or set the response through `status`, `body`, `stream` and `header`.
+
 The values of instance variables cannot be shared among various endpoints within the same API. This limitation arises due to Grape generating a new instance for each request made. Consequently, instance variables set within an endpoint during one request differ from those set during a subsequent request, as they exist within separate instances.
 
 ```ruby
