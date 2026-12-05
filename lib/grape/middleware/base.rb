@@ -88,10 +88,10 @@ module Grape
       # +response+ is a Rack triplet, unless +after+ or the app handed back a
       # Rack::Response.
       def merge_headers(response)
-        return if @header.nil? || @header.empty?
-        return response.headers.merge!(@header) if response.is_a?(Rack::Response)
+        return if @_header.nil? || @_header.empty?
+        return response.headers.merge!(@_header) if response.is_a?(Rack::Response)
 
-        response[1].merge!(@header)
+        response[1].merge!(@_header)
       end
 
       def merge_default_options(options)

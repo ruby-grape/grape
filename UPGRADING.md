@@ -295,6 +295,12 @@ end
 
 A route defined after the mount already answered 400. A `default_error_status` the mounting API sets after `mount` now applies too, as its `format` and `rescue_from` already did. A mounted API's own `default_error_status` still wins, so to keep 500 in a mounted API, declare `default_error_status 500` in it.
 
+#### An endpoint's own instance variables are named with a leading underscore
+
+Every instance variable Grape sets on an endpoint is renamed with a leading underscore ([#3121](https://github.com/ruby-grape/grape/pull/3121)): `@env`, `@request`, `@status`, `@body`, `@stream`, `@header` and `@state` are now `@_env`, `@_request`, `@_status` and so on. A route block, a filter or a helper runs on the endpoint, so one that set any of those names for its own use replaced Grape's, and the request failed or answered something else ([#2139](https://github.com/ruby-grape/grape/issues/2139)). Those names are now free.
+
+Code that read or set Grape's variables directly, such as `@status` in an `after` filter or `@body = ...` in place of `body ...`, now reaches a variable of its own. Use the `env`, `request`, `status`, `body`, `stream` and `header` methods instead. A middleware's `@header` is now `@_header` too; set its headers with `header`.
+
 ### Upgrading to >= 4.1.0
 
 #### `Rack::Head` wraps the router instead of each endpoint's stack
