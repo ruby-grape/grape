@@ -9,7 +9,7 @@ module Grape
 
       attr_reader :origin, :path, :pattern, :to_regexp, :anchor, :version, :requirements
 
-      def_delegators :pattern, :params
+      def_delegators :pattern, :params, :regexp_source, :plain_source
       def_delegators :to_regexp, :===
       alias match? ===
 

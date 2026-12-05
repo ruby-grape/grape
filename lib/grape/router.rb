@@ -4,7 +4,8 @@ module Grape
   class Router
     def initialize
       @neutral_map = []
-      @neutral_regexes = []
+      @neutral_alternatives = []
+      @neutral_plain_alternatives = []
       # Plain hashes with no auto-vivifying default: a lookup for an HTTP method
       # that has no routes must not insert a key. `compile!` freezes them all,
       # so request-time reads never mutate shared state (see #star_route_for / #rotation).
@@ -18,7 +19,8 @@ module Grape
     def compile!
       return if @compiled
 
-      @union = resolve_capture_groups(Regexp.union(@neutral_regexes), @neutral_map)
+      @union = resolve_capture_groups(Router.union_of(@neutral_alternatives), @neutral_map)
+      @plain_union = Router.union_of(@neutral_plain_alternatives)
       # Shared by everything compiled below: HEAD's routes mirror GET's, and
       # where every path answers GET the allowed-methods routes do too, so
       # their buckets compile to the same unions.
@@ -26,7 +28,8 @@ module Grape
       compile_optimized_map(bucket_unions)
       compile_allowed_methods_lookup(bucket_unions)
       compile_neighbour_map(bucket_unions)
-      @neutral_regexes = nil
+      @neutral_alternatives = nil
+      @neutral_plain_alternatives = nil
       @map.freeze
       @optimized_map.freeze
       @neighbour_map.freeze
@@ -42,7 +45,8 @@ module Grape
     end
 
     def associate_routes(allowed_methods_route)
-      @neutral_regexes << allowed_methods_route.to_regexp(@neutral_map.length)
+      @neutral_alternatives << allowed_methods_route.alternative(@neutral_map.length)
+      @neutral_plain_alternatives << allowed_methods_route.plain_alternative(@neutral_map.length)
       @neutral_map << allowed_methods_route
     end
 
@@ -77,6 +81,15 @@ module Grape
     DEFAULT_RESPONSE_HEADERS = { 'x-cascade' => 'pass' }.freeze
     DEFAULT_RESPONSE_BODY = ['404 Not Found'].freeze
 
+    # @api private
+    # The union of +alternatives+, the sources BaseRoute#alternative and
+    # BaseRoute#plain_alternative spell, compiled once: Regexp.union would take
+    # them for literal text. No alternative at all matches nothing, as
+    # Regexp.union of none does.
+    def self.union_of(alternatives)
+      alternatives.empty? ? Regexp.union : Regexp.new(alternatives.join('|'))
+    end
+
     private
 
     # +path+ tagged UTF-8 when its bytes are UTF-8, or nil when they are not.
@@ -108,14 +121,17 @@ module Grape
     # so its body is closed and the caller's 404 stands in for it. That 404 still
     # carries X-Cascade, so a mounting app upstream can keep looking.
     def dispatch(input, method, env)
-      union, routes, buckets, static_routes = @optimized_map[method]
+      union, plain_union, routes, buckets, static_routes = @optimized_map[method]
       if (static = static_routes&.[](input))
         exact_route, captures = static
         settle(input, method, env, process_static_route(exact_route, captures, env), exact_route)
       elsif (bucket = buckets&.bucket_for(input))
         dispatch_to_bucket(bucket, input, method, env)
+      elsif union
+        dispatch_to_union(union_for(input, union, plain_union), routes, input, method, env)
       else
-        dispatch_to_union(union, routes, input, method, env)
+        # No route for +method+ at all.
+        after_miss(input, method, env)
       end
     end
 
@@ -137,7 +153,7 @@ module Grape
     # Route#params_for).
     def dispatch_to_union(union, routes, input, method, env)
       exact_route = nil
-      response = union&.match(input) do |m|
+      response = union.match(input) do |m|
         exact_route = matched_route(routes, m)
         process_route(exact_route, input, env, m, exact_route.union_captures)
       end
@@ -318,6 +334,19 @@ module Grape
       yield || default_response
     end
 
+    # Every union the router walks comes in two spellings: +union+, of the
+    # routes' Mustermann regexps, and +plain_union+, of the same routes' plain
+    # sources, with each group at the same number (see
+    # BaseRoute#plain_alternative). They pick the same route for a path holding
+    # no '%', with the same captures, and the plain one does it faster -- the
+    # alternatives it leaves out are what the regexp engine spends most of a
+    # match on (see MustermannPattern#plain_source). A path holding a '%' may
+    # spell a literal of a route in its percent-encoding, which only +union+
+    # matches, so it is read against +union+.
+    def union_for(input, union, plain_union)
+      input.include?('%') ? union : plain_union
+    end
+
     # The 404 answered when nothing matched. The Rack::Head the API wraps
     # around the router strips its body from a HEAD request.
     def default_response
@@ -325,8 +354,10 @@ module Grape
     end
 
     def star_route_for(input)
-      union, routes = @optimized_map['*']
-      union&.match(input) { |m| matched_route(routes, m) }
+      union, plain_union, routes = @optimized_map['*']
+      return unless union
+
+      union_for(input, union, plain_union).match(input) { |m| matched_route(routes, m) }
     end
 
     # The allowed-methods route for +input+ out of all of them, narrowed the
@@ -340,7 +371,7 @@ module Grape
       bucket = @allowed_methods_buckets&.bucket_for(input)
       return bucket.match(input) { |route| route } if bucket
 
-      @union.match(input) { |m| matched_route(@neutral_map, m) }
+      union_for(input, @union, @plain_union).match(input) { |m| matched_route(@neutral_map, m) }
     end
 
     # The route of +routes+ whose alternative of their union produced +match+.
@@ -363,7 +394,7 @@ module Grape
     def neighbour_route_for(input, method)
       return allowed_methods_route_for(input) unless @map.key?(method)
 
-      union, routes, groups, buckets = @neighbour_map[method]
+      union, plain_union, routes, groups, buckets = @neighbour_map[method]
       return unless union
 
       static = @allowed_methods_static_routes[input]
@@ -372,7 +403,7 @@ module Grape
       bucket = buckets&.bucket_for(input)
       return bucket.match(input) { |route| route } if bucket
 
-      union.match(input) { |m| routes[groups.index { |group| m[group] }] }
+      union_for(input, union, plain_union).match(input) { |m| routes[groups.index { |group| m[group] }] }
     end
 
     # Compiled from the routes actually registered rather than from
@@ -388,17 +419,22 @@ module Grape
       end
     end
 
-    # The union of +routes+, paired with the routes it was built from, so a
-    # request reads everything it can be matched with through a single
-    # lookup: the buckets that narrow those routes by a path segment (nil
-    # when no segment splits them well), and the table of the paths they
-    # spell out in full -- nil when none does, so a request for their method
-    # goes straight to the union rather than missing a lookup first.
+    # The union of +routes+ and its plain twin (see #union_for), paired with
+    # the routes they were built from, so a request reads everything it can be
+    # matched with through a single lookup: the buckets that narrow those
+    # routes by a path segment (nil when no segment splits them well), and the
+    # table of the paths they spell out in full -- nil when none does, so a
+    # request for their method goes straight to a union rather than missing a
+    # lookup first. Only a path holding no '%' reaches a bucket (see
+    # RouteBuckets#bucket_for), and none of the paths in the table holds one,
+    # so both are built from the plain alternatives alone.
     def optimized_routes(routes, bucket_unions)
-      regexps = routes.map.with_index { |route, index| route.to_regexp(index) }
-      union = resolve_capture_groups(Regexp.union(regexps), routes)
-      static_routes = static_routes_for(union, routes)
-      [union, routes, RouteBuckets.build(routes, regexps, bucket_unions), (static_routes unless static_routes.empty?)].freeze
+      alternatives = routes.map.with_index { |route, index| route.alternative(index) }
+      plain_alternatives = routes.map.with_index { |route, index| route.plain_alternative(index) }
+      union = resolve_capture_groups(Router.union_of(alternatives), routes)
+      plain_union = Router.union_of(plain_alternatives)
+      static_routes = static_routes_for(plain_union, routes)
+      [union, plain_union, routes, RouteBuckets.build(routes, plain_alternatives, bucket_unions), (static_routes unless static_routes.empty?)].freeze
     end
 
     # #after_miss looks for an allowed-methods route to answer 405 with. Walking
@@ -427,26 +463,27 @@ module Grape
     # What #allowed_methods_route_for narrows the allowed-methods routes
     # with, as #optimized_routes does a method's: the table of the paths
     # they spell out in full, and their buckets (nil when no segment splits
-    # them well).
+    # them well), both built from the plain alternatives.
     def compile_allowed_methods_lookup(bucket_unions)
-      @allowed_methods_static_routes = static_routes_for(@union, @neutral_map).transform_values(&:first).freeze
-      @allowed_methods_buckets = RouteBuckets.build(@neutral_map, @neutral_regexes, bucket_unions)
+      @allowed_methods_static_routes = static_routes_for(@plain_union, @neutral_map).transform_values(&:first).freeze
+      @allowed_methods_buckets = RouteBuckets.build(@neutral_map, @neutral_plain_alternatives, bucket_unions)
     end
 
-    # The union of the allowed-methods routes at +indices+ of @neutral_map, those
-    # routes, and the group each of them occupies in the union: a subset of
-    # @union numbers its groups differently, so the ones
-    # #resolve_capture_groups recorded do not apply. Routes and groups are
-    # parallel Arrays for #neighbour_route_for to walk with Array#index, as
-    # Enumerable#find over a Hash allocates on every call. Last come the
-    # buckets that narrow those routes, nil when no segment splits them well.
+    # The union of the allowed-methods routes at +indices+ of @neutral_map and
+    # its plain twin (see #union_for), those routes, and the group each of them
+    # occupies in the unions: a subset of @union numbers its groups
+    # differently, so the ones #resolve_capture_groups recorded do not apply.
+    # Routes and groups are parallel Arrays for #neighbour_route_for to walk
+    # with Array#index, as Enumerable#find over a Hash allocates on every call.
+    # Last come the buckets that narrow those routes, nil when no segment
+    # splits them well.
     def neighbour_union(indices, bucket_unions)
-      regexps = @neutral_regexes.values_at(*indices)
-      union = Regexp.union(regexps)
+      union = Router.union_of(@neutral_alternatives.values_at(*indices))
+      plain_alternatives = @neutral_plain_alternatives.values_at(*indices)
       named_captures = union.named_captures
       routes = @neutral_map.values_at(*indices).freeze
       groups = routes.map { |route| named_captures.fetch(route.regexp_capture_index).first }.freeze
-      [union, routes, groups, RouteBuckets.build(routes, regexps, bucket_unions)].freeze
+      [union, Router.union_of(plain_alternatives), routes, groups, RouteBuckets.build(routes, plain_alternatives, bucket_unions)].freeze
     end
 
     # A mounted Rack app answers in a plain Hash, where the case of a name

@@ -461,6 +461,52 @@ describe Grape::Router do
     end
   end
 
+  # A path holding no '%' is read against regexps that leave out the
+  # percent-encodings Mustermann matches each literal by, and a path holding
+  # one against Mustermann's own. Each union the router walks has both, and
+  # this API is too small for buckets, so every one of them is walked here.
+  describe 'routing a path that spells a literal of a route another way' do
+    let(:app) do
+      Class.new(Grape::API) do
+        get('/foo/bar') { 'bar' }
+        get('/foo/:id') { "id #{params[:id]}" }
+        get('/with space') { 'space' }
+        post('/only/post') { 'post' }
+        route(:any, '/any/thing') { 'any' }
+      end
+    end
+
+    it 'routes a percent-encoded literal to its route ahead of a later one with a param' do
+      get '/foo/b%61r'
+      expect(last_response.body).to eq('bar')
+    end
+
+    it 'routes a path with no percent-encoding to the route with a param' do
+      get '/foo/baz'
+      expect(last_response.body).to eq('id baz')
+    end
+
+    it 'routes a plus to a route spelling a space' do
+      get '/with+space'
+      expect(last_response.body).to eq('space')
+    end
+
+    it 'routes a percent-encoded literal to an ANY route' do
+      put '/any/th%69ng'
+      expect(last_response.body).to eq('any')
+    end
+
+    it 'answers 405 from a percent-encoded path of a route for another method' do
+      get '/only/p%6Fst'
+      expect(last_response.status).to eq(405)
+    end
+
+    it 'answers 405 from a percent-encoded path to a method with no routes' do
+      delete '/only/p%6Fst'
+      expect(last_response.status).to eq(405)
+    end
+  end
+
   # When no route for the request's method matches its path, the router answers
   # 405 if a route for another method does, and 404 otherwise. It only tries the
   # paths the method has no route on, since the others share a pattern with a
