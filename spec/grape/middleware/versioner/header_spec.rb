@@ -391,6 +391,80 @@ describe Grape::Middleware::Versioner::Header do
     end
   end
 
+  context 'when another versioner is registered as header' do
+    let(:app) do
+      Class.new(Grape::API) do
+        version 'v1', using: :header, vendor: 'foo'
+        get { 'served' }
+      end
+    end
+
+    it 'builds the registered class with its own options' do
+      allow(Grape::Middleware::Versioner).to receive(:using).with(:header).and_return(Grape::Middleware::Versioner::Param)
+      get '/'
+      expect(last_response.status).to eq(200)
+      expect(last_response.body).to eq('served')
+    end
+  end
+
+  context 'when a declared content type has a structured suffix' do
+    let(:strict) { true }
+    let(:app) do
+      strict_header = strict
+      Class.new(Grape::API) do
+        version 'v1', using: 'header', vendor: 'foo', strict: strict_header, cascade: false
+        content_type :hal, 'application/hal+json'
+        format :hal
+        formatter :hal, Grape::Formatter::Json
+        error_formatter :hal, Grape::ErrorFormatter::Json
+
+        get { { version: } }
+      end
+    end
+
+    it 'serves the declared format and sets the requested version' do
+      get '/', {}, 'HTTP_ACCEPT' => 'application/vnd.foo-v1+hal+json'
+      expect(last_response.status).to eq(200)
+      expect(last_response.media_type).to eq('application/hal+json')
+      expect(JSON.parse(last_response.body)).to eq('version' => 'v1')
+    end
+
+    it 'uses the declared error formatter if format negotiation fails' do
+      get '/', { format: 'xml' }, 'HTTP_ACCEPT' => 'application/vnd.foo-v1+hal+json'
+      expect(last_response.status).to eq(406)
+      expect(last_response.media_type).to eq('application/hal+json')
+      expect(JSON.parse(last_response.body).fetch('error')).to include("The requested format 'xml' is not supported")
+    end
+
+    it 'rejects a request for an unknown version' do
+      get '/', {}, 'HTTP_ACCEPT' => 'application/vnd.foo-v2+hal+json'
+      expect(last_response.status).to eq(406)
+      expect(last_response.body).to include('API version not found')
+    end
+
+    context 'when non-strict' do
+      let(:strict) { false }
+
+      it 'serves the requested version on a cache hit' do
+        get '/', {}, 'HTTP_ACCEPT' => 'application/vnd.foo-v1+hal+json'
+        expect(last_response.status).to eq(200)
+        expect(JSON.parse(last_response.body)).to eq('version' => 'v1')
+      end
+
+      it 'passes through an unknown version with an undeclared compound format' do
+        get '/', {}, 'HTTP_ACCEPT' => 'application/vnd.foo-v2+other+json'
+        expect(last_response.status).to eq(200)
+        expect(JSON.parse(last_response.body)).to eq('version' => nil)
+      end
+
+      it 'rejects an unknown version with a declared compound format' do
+        get '/', {}, 'HTTP_ACCEPT' => 'application/vnd.foo-v2+hal+json'
+        expect(last_response.status).to eq(406)
+        expect(last_response.body).to include('API version not found')
+      end
+    end
+  end
+
   context 'when there are multiple versions with complex vendor specified with rescue_from :all' do
     subject do
       Class.new(Grape::API) do

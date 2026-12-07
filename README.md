@@ -523,7 +523,9 @@ Currently, Grape only supports versioned media types in the following format:
 vnd.vendor-and-or-resource-v1234+format
 ```
 
-Basically all tokens between the final `-` and the `+` will be interpreted as the version.
+For a compound format, declare its media type with `content_type`. For example, an API using vendor `foo` and version `v1` can declare `content_type :hal, 'application/hal+json'` and accept `application/vnd.foo-v1+hal+json`.
+
+Basically all tokens between the final `-` and the first `+` will be interpreted as the version.
 
 Using this versioning strategy, clients should pass the desired version in the HTTP `Accept` header.
 
