@@ -523,7 +523,15 @@ Currently, Grape only supports versioned media types in the following format:
 vnd.vendor-and-or-resource-v1234+format
 ```
 
-Basically all tokens between the final `-` and the `+` will be interpreted as the version.
+For example, an API using vendor `foo` and version `v1` can accept `application/vnd.foo-v1+hal+json` by declaring the compound media type, its formatter and the response format.
+
+```ruby
+content_type :hal, 'application/hal+json'
+formatter :hal, Grape::Formatter::Json
+format :hal
+```
+
+Basically all tokens between the final `-` and the first `+` will be interpreted as the version.
 
 Using this versioning strategy, clients should pass the desired version in the HTTP `Accept` header.
 

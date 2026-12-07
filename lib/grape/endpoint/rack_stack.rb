@@ -25,13 +25,13 @@ module Grape
       # +use+, +auth+ or +rescue_from+ reaches every route of its scope,
       # wherever it is declared in it.
       def build(setting, scope:)
-        # Read once for both middlewares: each read merges the stacked content
+        # Read once for the stack: each read merges the stacked content
         # types into a new Hash.
         content_types = setting.content_types
         stack = Grape::Middleware::Stack.new
         use_error(stack, setting, scope, content_types)
         stack.concat scope.middleware
-        use_versioner(stack, setting)
+        use_versioner(stack, setting, content_types)
         use_formatter(stack, setting, content_types)
 
         builder = stack.build
@@ -66,16 +66,20 @@ module Grape
       end
 
       # The versioner for the strategy +version+ declared, when it declared one.
-      def use_versioner(stack, setting)
+      def use_versioner(stack, setting, content_types)
         versions = setting.version
         return if versions.nil? || versions.empty?
 
         version_options = setting.version_options
-        stack.use Grape::Middleware::Versioner.using(version_options.using),
-                  versions: versions.flatten,
-                  version_options:,
-                  prefix: setting.root_prefix,
-                  mount_path: setting.mount_path
+        versioner = Grape::Middleware::Versioner.using(version_options.using)
+        options = {
+          versions: versions.flatten,
+          version_options:,
+          prefix: setting.root_prefix,
+          mount_path: setting.mount_path
+        }
+        options[:declared_content_types] = content_types if versioner <= Grape::Middleware::Versioner::Header
+        stack.use versioner, options
       end
     end
   end

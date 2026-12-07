@@ -5,13 +5,17 @@ module Grape
     class MediaType
       attr_reader :type, :subtype, :vendor, :version, :format
 
+      FORMAT_PATTERN = /[a-z0-9*.-]+(?:\+[a-z0-9*.-]+)*/
+      VALID_FORMAT = /\A#{FORMAT_PATTERN}\z/
+      private_constant :FORMAT_PATTERN, :VALID_FORMAT
+
       # based on the HTTP Accept header with the pattern:
       # application/vnd.:vendor-:version+:format
       #
       # Matched against a down-cased media type: they are case-insensitive
       # (RFC 9110 §8.3.1), while a vendor and version are declared in the DSL
       # in the case they will be compared in.
-      VENDOR_VERSION_HEADER_REGEX = /\Avnd\.(?<vendor>[a-z0-9.\-_!^]+?)(?:-(?<version>[a-z0-9*.]+))?(?:\+(?<format>[a-z0-9*\-.]+))?\z/
+      VENDOR_VERSION_HEADER_REGEX = /\Avnd\.(?<vendor>[a-z0-9.\-_!^]+?)(?:-(?<version>[a-z0-9*.]+))?(?:\+(?<format>#{FORMAT_PATTERN}))?\z/
 
       # The pattern above cannot tell where a vendor ends and a version begins
       # when either holds a hyphen, so it keeps hyphens out of the version: a
@@ -26,7 +30,7 @@ module Grape
         def initialize
           super
           @cache = Hash.new do |h, vendor|
-            h[vendor] = /\Avnd\.(?<vendor>#{Regexp.escape(vendor)})(?:-(?<version>[a-z0-9*.-]+))?(?:\+(?<format>[a-z0-9*\-.]+))?\z/
+            h[vendor] = /\Avnd\.(?<vendor>#{Regexp.escape(vendor)})(?:-(?<version>[a-z0-9*.-]+))?(?:\+(?<format>#{FORMAT_PATTERN}))?\z/
           end
         end
       end
@@ -71,6 +75,10 @@ module Grape
         # vendor is declared, once.
         def vendor_pattern(vendor)
           VendorVersionHeaderRegexCache[vendor]
+        end
+
+        def compound_format?(subtype)
+          subtype.include?('+') && VALID_FORMAT.match?(subtype)
         end
 
         def best_quality(header, available_media_types, vendor_pattern: nil)
