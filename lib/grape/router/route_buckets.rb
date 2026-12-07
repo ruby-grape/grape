@@ -16,7 +16,9 @@ module Grape
     #
     # Mustermann lets a literal character match its percent-encoding, and a
     # route's pattern ends in \Z, which also matches before a trailing
-    # newline, so a path holding either is left to the full union.
+    # newline, so a path holding either is left to the full union. As no path
+    # holding a '%' gets here, a bucket's union is compiled from its routes'
+    # plain sources (see MustermannPattern#plain_source).
     #
     # For example, a method with these routes, in registration order:
     #
@@ -73,7 +75,8 @@ module Grape
       private_constant :Bucket, :NONE, :FULL_UNION_INPUT, :LITERAL_SEGMENT, :CAPTURE_SEGMENT, :KEY_SEGMENT, :MINIMUM_ROUTES
 
       class << self
-        # Buckets for +routes+ (with +regexps+, their union alternatives), or
+        # Buckets for +routes+ (with +sources+, their plain union
+        # alternatives, see BaseRoute#plain_alternative), or
         # nil when no segment splits them well enough to be worth the unions.
         # +unions+ is shared by a router's methods, so a bucket whose
         # alternatives another method already compiled -- the HEAD routes
@@ -88,13 +91,13 @@ module Grape
         #
         # Position 1 wins, and a cost of 4 is within half of the 8 routes, so
         # the buckets are built; at 5 they would not be.
-        def build(routes, regexps, unions)
+        def build(routes, sources, unions)
           return if routes.size < MINIMUM_ROUTES
 
           position, keys = cheapest_position(routes)
           return unless position && cost(keys) <= routes.size / 2
 
-          new(position, routes, regexps, keys, unions)
+          new(position, routes, sources, keys, unions)
         end
 
         private
@@ -167,14 +170,14 @@ module Grape
         end
       end
 
-      def initialize(position, routes, regexps, keys, unions)
+      def initialize(position, routes, sources, keys, unions)
         @position = position
         ungrouped, grouped = split_indices(keys)
         # Every bucket holds the routes no segment tells apart, so none can be
         # built before the whole of +ungrouped+ is known.
-        grouped.transform_values! { |indices| bucket(routes, regexps, (indices + ungrouped).sort!, unions) }
+        grouped.transform_values! { |indices| bucket(routes, sources, (indices + ungrouped).sort!, unions) }
         @buckets = grouped.freeze
-        @fallback = ungrouped.empty? ? NONE : bucket(routes, regexps, ungrouped, unions)
+        @fallback = ungrouped.empty? ? NONE : bucket(routes, sources, ungrouped, unions)
         freeze
       end
 
@@ -207,8 +210,8 @@ module Grape
         [ungrouped, grouped]
       end
 
-      def bucket(routes, regexps, indices, unions)
-        alternatives = regexps.values_at(*indices).freeze
+      def bucket(routes, sources, indices, unions)
+        alternatives = sources.values_at(*indices).freeze
         members = routes.values_at(*indices).freeze
         union, groups = unions[alternatives] ||= compile_union(alternatives, members)
         # A member sits at a different group here than it does in the router's
@@ -222,7 +225,7 @@ module Grape
       # alternatives spell out the same union with the same groups, whichever
       # method's routes they came from.
       def compile_union(alternatives, members)
-        union = Regexp.union(alternatives)
+        union = Router.union_of(alternatives)
         named_captures = union.named_captures
         [union, members.map { |route| named_captures.fetch(route.regexp_capture_index).first }.freeze].freeze
       end

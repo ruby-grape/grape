@@ -46,7 +46,7 @@ module Grape
         default_response
       end
 
-      # Assigned eagerly in {#to_regexp} (router compilation) rather than
+      # Assigned eagerly in {#alternative} (router compilation) rather than
       # memoized here: this reader is called from request-time route matching
       # on instances shared across threads, so it must not write state.
       attr_reader :regexp_capture_index
@@ -61,9 +61,28 @@ module Grape
         @pattern.to_regexp
       end
 
-      def to_regexp(index)
+      # This route as alternative +index+ of a union of the router's: its
+      # pattern's source, in a group named after +index+, which is how
+      # {#resolve_capture_group!} finds the group once the union is compiled.
+      # A source rather than a Regexp, as the router joins the alternatives
+      # and compiles each union once (see Router.union_of): a Regexp of the
+      # route's own would only be compiled for the union to compile it again.
+      def alternative(index)
         @regexp_capture_index = CaptureIndexCache[index]
-        Regexp.new("(?<#{regexp_capture_index}>#{pattern_regexp})")
+        "(?<#{regexp_capture_index}>#{@pattern.regexp_source})"
+      end
+
+      # {#alternative} compiled on its own.
+      def to_regexp(index)
+        Regexp.new(alternative(index))
+      end
+
+      # {#alternative} for a path holding no '%' (see
+      # MustermannPattern#plain_source). Its groups are numbered as
+      # {#alternative}'s are, so a union of these numbers them as the union of
+      # those does, and what {#resolve_capture_group!} records holds for both.
+      def plain_alternative(index)
+        "(?<#{CaptureIndexCache[index]}>#{@pattern.plain_source})"
       end
 
       # This route's named captures mapped to their group numbers in the router's
@@ -103,8 +122,8 @@ module Grape
 
       private
 
-      # +to_regexp+'s wrapper is the group just before the pattern's own, and
-      # +Regexp.union+ shifts numbering only by the groups preceding a branch --
+      # +alternative+'s wrapper is the group just before the pattern's own, and
+      # a union shifts numbering only by the groups preceding a branch --
       # what +regexp_capture_group+ counts. So the capture at position +n+ of the
       # route's regexp is group +regexp_capture_group + n+ of the union.
       def resolve_union_captures
