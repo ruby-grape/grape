@@ -70,6 +70,7 @@
 * [#3114](https://github.com/ruby-grape/grape/pull/3114): Deprecate calling `declared` in a `before_validation` filter, where it answers before coercion and defaults - [@ericproulx](https://github.com/ericproulx).
 * [#3117](https://github.com/ruby-grape/grape/pull/3117): Present errors with an entity that has a root, and with `Grape::Presenters::Presenter` - [@Asimmirzac](https://github.com/Asimmirzac).
 * [#3118](https://github.com/ruby-grape/grape/pull/3118): Remove Tidelift, report vulnerabilities privately on GitHub - [@dblock](https://github.com/dblock).
+* [#3121](https://github.com/ruby-grape/grape/pull/3121): Keep a route's instance variables, such as `@stream` or `@status`, from replacing the endpoint's - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.
 
 ### 4.1.0 (2026-10-31)
