@@ -93,6 +93,76 @@ describe Grape::ErrorFormatter::Base do
           expect(last_response.body).to eq({ error: { code: 408 } }.to_json)
         end
       end
+
+      context 'with the problem+json error formatter' do
+        let(:app) do
+          presenter = rooted_presenter
+          app_with(:json) do
+            error_formatter :json, Grape::ErrorFormatter::ProblemJson
+            get('/single') { error!({ code: 408, with: presenter }, 408) }
+          end
+        end
+
+        it 'adds the root to the problem as an extension member' do
+          get '/single'
+          expect(last_response.status).to eq(408)
+          expect(last_response.content_type).to eq('application/problem+json')
+          expect(last_response.body).to eq({ type: 'about:blank', title: 'Request Timeout', status: 408, error: { code: 408 } }.to_json)
+        end
+      end
+    end
+
+    context 'with a presenter that nests the entity deeper in Hashes' do
+      let(:app) do
+        presenter = entity
+        nesting_presenter = Class.new do
+          define_singleton_method(:represent) do |object, **_options|
+            { meta: { error: presenter.new(object), errors: [presenter.new(object)] } }
+          end
+        end
+        app_with(:json) { get('/') { error!({ code: 408, with: nesting_presenter }, 408) } }
+      end
+
+      it 'serializes the entity at any depth' do
+        get '/'
+        expect(last_response.status).to eq(408)
+        expect(last_response.body).to eq({ meta: { error: { code: 408 }, errors: [{ code: 408 }] } }.to_json)
+      end
+    end
+
+    context 'with the embeds a presenter is given' do
+      let(:embeds_presenter) do
+        Class.new { def self.represent(_object, **options) = { embeds: options.keys, version: options[:version] } }
+      end
+
+      context 'when the API is versioned' do
+        let(:app) do
+          presenter = embeds_presenter
+          app_with(:json) do
+            version 'v1', using: :path
+            get('/fail') { error!({ code: 408, with: presenter }, 408) }
+          end
+        end
+
+        it 'passes the env and the version' do
+          get '/v1/fail'
+          expect(last_response.status).to eq(408)
+          expect(last_response.body).to eq({ embeds: %i[env version], version: 'v1' }.to_json)
+        end
+      end
+
+      context 'when the API is not versioned' do
+        let(:app) do
+          presenter = embeds_presenter
+          app_with(:json) { get('/fail') { error!({ code: 408, with: presenter }, 408) } }
+        end
+
+        it 'passes the env alone' do
+          get '/fail'
+          expect(last_response.status).to eq(408)
+          expect(last_response.body).to eq({ embeds: %i[env], version: nil }.to_json)
+        end
+      end
     end
 
     context 'with Grape::Presenters::Presenter' do
