@@ -19,7 +19,7 @@ describe Grape::Validations do
           max = params.key?(:max) ? params[:max].to_i : @options
           return if params[attr_name].length <= max
 
-          raise Grape::Exceptions::Validation.new(params: [@scope.full_name(attr_name)], message: "must be at the most #{max} characters long")
+          validation_error!(attr_name, "must be at the most #{max} characters long")
         end
       end
     end
@@ -67,8 +67,8 @@ describe Grape::Validations do
 
     let(:in_body_validator) do
       Class.new(Grape::Validations::Validators::PresenceValidator) do
-        def validate(request)
-          validate!(request.env[Grape::Env::API_REQUEST_BODY])
+        def validate(request, scope)
+          validate!(request.env[Grape::Env::API_REQUEST_BODY], scope)
         end
       end
     end
@@ -111,7 +111,7 @@ describe Grape::Validations do
     let(:message_key_validator) do
       Class.new(Grape::Validations::Validators::PresenceValidator) do
         def validate_param!(attr_name, _params)
-          raise Grape::Exceptions::Validation.new(params: [@scope.full_name(attr_name)], message: :presence)
+          validation_error!(attr_name, :presence)
         end
       end
     end
@@ -193,7 +193,7 @@ describe Grape::Validations do
 
     let(:admin_validator) do
       Class.new(Grape::Validations::Validators::Base) do
-        def validate(request)
+        def validate(request, _scope)
           # return if the param we are checking was not in request
           # @attrs is a list containing the attribute we are currently validating
           return unless request.params.key? @attrs.first
@@ -202,7 +202,7 @@ describe Grape::Validations do
 
           # check if user is admin or not
           # as an example get a token from request and check if it's admin or not
-          raise Grape::Exceptions::Validation.new(params: @attrs, message: 'Can not set Admin only field.') unless request.headers[access_header] == 'admin'
+          validation_error!(@attrs, 'Can not set Admin only field.') unless request.headers[access_header] == 'admin'
         end
 
         def access_header

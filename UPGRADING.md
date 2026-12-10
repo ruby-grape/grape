@@ -3,6 +3,46 @@ Upgrading Grape
 
 ### Upgrading to >= 4.2.0
 
+#### Custom validators are given their scope rather than built with it
+
+Grape builds one instance of each of its own validators for all the params declared alike, in any scope, and hands it the scope it runs in: `validate(request, scope)` and `validate!(params, scope)`. Until Grape 5.0, a custom validator is still built for each declaration, with its scope, and Grape 5.0 will share it too. What will not work then is deprecated ([#3127](https://github.com/ruby-grape/grape/pull/3127)):
+
+* reading `@scope`, or the private `scope`, warns the first time a validator does;
+* an `initialize` that takes the scope, `initialize(attrs, options, required, scope, opts)`, warns when a param declares the validator;
+* a `validate(request)` or `validate!(params)` that takes no scope warns when a param declares the validator.
+
+```ruby
+class ShortValidator < Grape::Validations::Validators::Base
+  def initialize(attrs, options, required, scope, opts) # deprecated
+    super
+    @limit = options
+  end
+
+  def validate_param!(attr_name, params)
+    return if params[attr_name].length <= @limit
+
+    raise Grape::Exceptions::Validation.new(params: [@scope.full_name(attr_name)], message: 'is too long') # deprecated
+  end
+end
+```
+
+Leave the scope out of `initialize`, and let `validation_error!` name the param in the scope the validator runs in, as in `user[name]`. A validator that overrides `validate` or `validate!` takes the scope as its last argument:
+
+```ruby
+class ShortValidator < Grape::Validations::Validators::Base
+  def initialize(attrs, options, required, opts)
+    super
+    @limit = options
+  end
+
+  def validate_param!(attr_name, params)
+    return if params[attr_name].length <= @limit
+
+    validation_error!(attr_name, 'is too long')
+  end
+end
+```
+
 #### `declared` in a `before_validation` filter is deprecated
 
 `declared` raises `Grape::DSL::Declared::MethodNotYetAvailable` in a `before` filter, since the params are not validated yet. A `before_validation` filter runs before validation too, but `declared` there answered, with the params as the request sent them: not coerced, and without their defaults. So an optional param with a `default` came back `nil`, while `declared` in the endpoint gave the default ([#1145](https://github.com/ruby-grape/grape/issues/1145)).

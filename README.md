@@ -1954,7 +1954,7 @@ You can also create custom validation that use request to validate the attribute
 
 ```ruby
 class Admin < Grape::Validations::Validators::Base
-  def validate(request)
+  def validate(request, _scope)
     # return if the param we are checking was not in request
     # @attrs is a list containing the attribute we are currently validating
     # in our sample case this method once will get called with
@@ -1981,6 +1981,8 @@ end
 
 Each validator is instantiated once at route definition time and frozen. Any setup (option parsing, message building) should happen in `initialize`, not in `validate_param!` or `validate`.
 
+A validator holds no scope: `validate(request, scope)` and `validate!(params, scope)` are given the one it runs in, and `validation_error!(attr_name)` names the param in it, as in `user[name]`. Grape shares an instance of its own validators between the params declared alike, and will share yours from Grape 5.0. Until then, a custom validator is built for each declaration, and it can still read its scope from `@scope`, be built with `initialize(attrs, options, required, scope, opts)`, or override `validate(request)` or `validate!(params)` without a scope: each of these is deprecated (see [UPGRADING](UPGRADING.md#custom-validators-are-given-their-scope-rather-than-built-with-it)).
+
 #### Available helpers
 
 The following protected/private helpers are available in any `Grape::Validations::Validators::Base` subclass:
@@ -1988,10 +1990,9 @@ The following protected/private helpers are available in any `Grape::Validations
 | Helper | Description |
 |---|---|
 | `default_message_key(key)` | Class-level macro. Declares the default I18n key for `validation_error!`. A per-option `:message` override still takes precedence. |
-| `validation_error!(attr_name_or_params, message = @exception_message)` | Raises `Grape::Exceptions::Validation`. Accepts a single attribute name or a pre-computed array of full param names. |
+| `validation_error!(attr_name_or_params, message = @exception_message)` | Raises `Grape::Exceptions::Validation`. Accepts a single attribute name, named in the scope the validator runs in, or a pre-computed array of full param names. |
 | `@options` | The validator option value, deep-frozen at initialization. |
 | `@attrs` | Frozen array of attribute names this validator applies to. |
-| `@scope` | The `ParamsScope` — use `@scope.full_name(attr_name)` for the fully-qualified param name. |
 | `option_value` | Returns `@options[:value]` if present, otherwise `@options`. |
 | `options_key?(key)` | Returns true if `@options` is a hash with a non-nil `key`. |
 | `hash_like?(obj)` | Returns true if `obj` responds to `key?`. |
