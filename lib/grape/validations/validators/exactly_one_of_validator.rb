@@ -4,7 +4,9 @@ module Grape
   module Validations
     module Validators
       class ExactlyOneOfValidator < MultipleParamsBase
-        def initialize(attrs, options, required, scope, opts)
+        shared_across_scopes
+
+        def initialize(...)
           super
           @exactly_one_exception_message = message(:exactly_one)
           @mutual_exclusion_exception_message = message(:mutual_exclusion)
@@ -14,8 +16,8 @@ module Grape
           present = present_attrs(params)
           return if present.length == 1
 
-          validation_error!(all_keys, @exactly_one_exception_message) if present.empty?
-          validation_error!(full_names(present), @mutual_exclusion_exception_message)
+          attributes_error!(group, @exactly_one_exception_message) if present.empty?
+          attributes_error!(present, @mutual_exclusion_exception_message)
         end
       end
     end

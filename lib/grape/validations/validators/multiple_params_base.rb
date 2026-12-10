@@ -4,26 +4,27 @@ module Grape
   module Validations
     module Validators
       class MultipleParamsBase < Base
-        def initialize(attrs, options, required, scope, opts)
+        def initialize(...)
           super
           @group = @attrs.uniq.freeze
         end
 
         # Group rules check their attributes together, so they cannot take
-        # Base's per-attribute fast paths (@direct / @direct_elements).
-        def validate!(params)
-          validate_iterated!(params)
+        # Base's per-attribute fast paths (see ParamsScope#direct_params? and
+        # #direct_elements?).
+        def validate!(params, scope = @scope)
+          validate_iterated!(params, scope)
         end
 
         private
 
         attr_reader :group
 
-        def validate_element_attributes(element, array_errors)
+        def validate_element_attributes(element, array_errors, scope)
           begin
             validate_params!(element)
           rescue Grape::Exceptions::Validation => e
-            (array_errors ||= []) << e
+            (array_errors ||= []) << named_in(scope, e)
           end
           array_errors
         end
@@ -33,10 +34,6 @@ module Grape
 
           group.select { |name| params.key?(name) }
         end
-
-        def full_names(names) = names.map { |name| scope.full_name(name) }
-
-        def all_keys = full_names(group)
       end
     end
   end

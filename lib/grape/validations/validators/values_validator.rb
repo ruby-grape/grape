@@ -4,13 +4,14 @@ module Grape
   module Validations
     module Validators
       class ValuesValidator < Base
+        shared_across_scopes
         default_message_key :values
 
         # The arities of a Proc that can be called with one value: one
         # parameter, or at most one required before optional ones or a splat.
         PREDICATE_ARITIES = [1, -1, -2].freeze
 
-        def initialize(attrs, options, required, scope, opts)
+        def initialize(...)
           super
           values = option_value
 

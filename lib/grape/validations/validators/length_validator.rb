@@ -4,7 +4,9 @@ module Grape
   module Validations
     module Validators
       class LengthValidator < Base
-        def initialize(attrs, options, required, scope, opts)
+        shared_across_scopes
+
+        def initialize(...)
           super
 
           @min, @max, @is = options.values_at(:min, :max, :is)

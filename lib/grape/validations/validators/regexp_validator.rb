@@ -4,9 +4,10 @@ module Grape
   module Validations
     module Validators
       class RegexpValidator < Base
+        shared_across_scopes
         default_message_key :regexp
 
-        def initialize(attrs, options, required, scope, opts)
+        def initialize(...)
           super
           @value = option_value
         end
