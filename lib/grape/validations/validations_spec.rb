@@ -63,7 +63,7 @@ module Grape
       end
 
       def coerce_options
-        CoerceOptions.new(type: @coerce_type, coerce_method: @coerce_method, message: @coerce_message)
+        CoerceOptions.for(type: @coerce_type, coerce_method: @coerce_method, message: @coerce_message)
       end
 
       private

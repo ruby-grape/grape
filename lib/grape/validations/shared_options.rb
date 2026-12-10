@@ -15,5 +15,23 @@ module Grape
         super
       end
     end
+
+    class SharedOptions
+      # Every validator holds one, and declarations make only a handful of
+      # them: each is built once and shared by every validator that gets it.
+      def self.for(allow_blank:, fail_fast:)
+        Cache[[allow_blank, fail_fast]]
+      end
+
+      class Cache < Grape::Util::Cache
+        def initialize
+          super
+          @cache = Hash.new do |h, (allow_blank, fail_fast)|
+            h[[allow_blank, fail_fast]] = SharedOptions.new(allow_blank:, fail_fast:)
+          end
+        end
+      end
+      private_constant :Cache
+    end
   end
 end
