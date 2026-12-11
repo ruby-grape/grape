@@ -293,18 +293,23 @@ module Grape
         return false unless other.is_a?(self.class)
 
         # Endpoint copies are siblings of the scope they were forked from, not
-        # children of it (see #point_in_time_copy), so every endpoint of an API
-        # hangs off the same parent object — which is the case the duplicate
-        # check in DSL::Routing#route runs on. Both sides then inherit the same
-        # values, so comparing own state decides it without serializing either
-        # chain; #global is class-level and identical for both either way.
-        # Stacks concatenate and #stack never records an empty one, so matching
-        # own stacks means matching resolved ones; the rescue handler maps
-        # merge, where a scope can restate an inherited mapping, so those are
-        # compared resolved.
-        return to_hash == other.to_hash unless parent.equal?(other.parent)
+        # children of it (see #point_in_time_copy), so the endpoints of scopes
+        # that share a parent share it too, as those of an API's top-level
+        # resources do in the duplicate-route check of DSL::Routing#route. Both
+        # sides then inherit the same values, so comparing own state decides it
+        # without serializing either chain; #global is class-level and
+        # identical for both either way. Stacks concatenate and #stack never
+        # records an empty one, so matching own stacks means matching resolved
+        # ones; the rescue handler maps merge, where a scope can restate an
+        # inherited mapping, so those are compared resolved.
+        return same_own_state?(other) if parent.equal?(other.parent)
 
-        same_own_state?(other)
+        # One namespace deeper the parents differ: the routes of +r0/:id+ and
+        # +r1/:id+ share their config, and only their namespaces tell them
+        # apart. #to_hash holds the namespace stack, so comparing it first
+        # answers such a pair without serializing either chain, which the
+        # duplicate-route check would otherwise do against every earlier route.
+        stacked(:namespace) == other.stacked(:namespace) && to_hash == other.to_hash
       end
       alias eql? ==
 

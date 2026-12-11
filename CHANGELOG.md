@@ -75,6 +75,7 @@
 * [#3118](https://github.com/ruby-grape/grape/pull/3118): Remove Tidelift, report vulnerabilities privately on GitHub - [@dblock](https://github.com/dblock).
 * [#3124](https://github.com/ruby-grape/grape/pull/3124): Serialize an entity nested deeper in Hashes when presenting an error - [@ericproulx](https://github.com/ericproulx).
 * [#3131](https://github.com/ruby-grape/grape/pull/3131): Hold the endpoint's filter phase in one ivar, halving the endpoint copy each request allocates - [@ericproulx](https://github.com/ericproulx).
+* [#3133](https://github.com/ruby-grape/grape/pull/3133): Speed up defining routes in nested namespaces by comparing namespaces before serializing settings - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.
 
 ### 4.1.0 (2026-10-31)
