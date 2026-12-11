@@ -2580,6 +2580,30 @@ class API < Grape::API
 end
 ```
 
+To reuse `params` inside a `Hash` or `Array` param, call `use` in its block. `type:` takes a type, not the name of reusable `params`, so `requires :owner, type: :identifier` raises `ArgumentError`.
+
+```ruby
+class API < Grape::API
+  helpers do
+    params :identifier do
+      optional :id, type: String
+      optional :name, type: String
+      exactly_one_of :id, :name
+    end
+  end
+
+  desc 'Create a widget.'
+  params do
+    requires :owner, type: Hash do
+      use :identifier
+    end
+  end
+  post do
+    Widget.create!(owner: Owner.find_by!(params[:owner]))
+  end
+end
+```
+
 You can also define reusable `params` using shared helpers.
 
 ```ruby
