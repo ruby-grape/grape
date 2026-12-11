@@ -224,6 +224,10 @@ describe Grape::Middleware::Base do
         expect(instance.options[:monkey]).to be true
       end
 
+      it 'hands its options over as a frozen Hash of its config' do
+        expect(example_ware.new(blank_app, monkey: true).options).to eq(monkey: true).and be_frozen
+      end
+
       it 'still resolves its own Options when a global ::Options is in scope' do
         stub_const('Options', Module.new)
         expect(example_ware.new(blank_app, monkey: true).config.monkey).to be true
