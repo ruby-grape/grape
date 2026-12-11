@@ -4,9 +4,10 @@ module Grape
   module Validations
     module Validators
       class AllowBlankValidator < Base
+        shared_across_scopes
         default_message_key :blank
 
-        def initialize(attrs, options, required, scope, opts)
+        def initialize(...)
           super
           @value = option_value
         end

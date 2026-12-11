@@ -4,6 +4,7 @@ module Grape
   module Validations
     module Validators
       class PresenceValidator < Base
+        shared_across_scopes
         default_message_key :presence
 
         def validate_param!(attr_name, params)

@@ -10,9 +10,10 @@ module Grape
       # its own copy of the value; the first variant that produces no errors
       # wins and its (possibly coerced) hash replaces the original.
       class OneofValidator < Base
+        shared_across_scopes
         default_message_key :oneof
 
-        def initialize(attrs, options, required, scope, opts)
+        def initialize(...)
           super
           @variants = Array(options)
         end

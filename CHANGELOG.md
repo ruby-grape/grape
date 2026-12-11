@@ -24,6 +24,7 @@
 * [#3119](https://github.com/ruby-grape/grape/pull/3119): Update Duel to 0.3.2 - [@sferik](https://github.com/sferik).
 * [#3122](https://github.com/ruby-grape/grape/pull/3122): Match a path holding no '%' against route regexps without Mustermann's percent-encoded alternatives, and compile each router union once - [@ericproulx](https://github.com/ericproulx).
 * [#3125](https://github.com/ruby-grape/grape/pull/3125): Share each scope's attribute iterator and identical validator options between validators - [@ericproulx](https://github.com/ericproulx).
+* [#3126](https://github.com/ruby-grape/grape/pull/3126): Share Grape's validators between the scopes that declare them alike - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.
 
 #### Fixes

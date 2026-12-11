@@ -11,6 +11,14 @@ module Grape
       # deep-freezes +options+, so subclass ivars derived from them are frozen
       # by construction. Lazy ivar assignment (e.g. +memoize+, <tt>||=</tt>)
       # will raise +FrozenError+ at request time.
+      #
+      # == Scope
+      # A validator holds no scope: the endpoint runs it through a
+      # {Grape::Validations::ScopedValidator}, which hands it the scope that
+      # declared it, so that Grape shares one instance of its own validators
+      # between the declarations that make them alike (see
+      # ParamsScope#validate). Until 5.0, a custom validator is still built
+      # for its declaration, with the scope in +@scope+.
       class Base
         extend Forwardable
         extend Grape::Util::FreezeOnNew
@@ -50,6 +58,40 @@ module Grape
             super
             Validations.register(klass)
           end
+
+          # Whether ParamsScope#validate builds this class without a scope and
+          # shares an instance between the declarations that make the same
+          # one. Grape's own validators say so for themselves, and a subclass
+          # does not inherit it: until 5.0, it may read +@scope+.
+          def shared_across_scopes?
+            @shared_across_scopes == true
+          end
+
+          private
+
+          def shared_across_scopes
+            @shared_across_scopes = true
+          end
+        end
+
+        # What #validation_error! raises for attributes by their names in the
+        # scope the validator runs in, which it does not know: whoever runs it
+        # there names them (see #name_in).
+        class AttributeError < Grape::Exceptions::Validation
+          # +index+ is that of an element of the one param.
+          def initialize(names, message, index: nil)
+            super(params: names, message:)
+            @index = index
+          end
+
+          # Turns the attributes' names into the params' full names in
+          # +scope+, in place, and returns the error.
+          def name_in(scope)
+            @params = @params.dup if @params.frozen?
+            @params.map! { |name| scope.full_name(name) }
+            @params[0] = "#{@params[0]}[#{@index}]" if @index
+            self
+          end
         end
 
         # Creates a new Validator from options specified
@@ -58,46 +100,54 @@ module Grape
         # @param attrs [Array] names of attributes to which the Validator applies
         # @param options [Object] implementation-dependent Validator options; deep-frozen on assignment
         # @param required [Boolean] attribute(s) are required or optional
-        # @param scope [ParamsScope] parent scope for this Validator
+        # @param scope [ParamsScope, nil] the scope that declared a custom
+        #   validator, until 5.0; Grape's own validators get none
         # @param opts [Hash] shared validator options; only +:allow_blank+ and
         #   +:fail_fast+ are consulted (other keys ignored, as before)
-        def initialize(attrs, options, required, scope, opts)
+        # The optional +scope+ before +opts+ takes both the four arguments of
+        # 5.0 and the five a custom validator's +super+ passes until then.
+        def initialize(attrs, options, required, scope = nil, opts) # rubocop:disable Style/OptionalArguments
           @attrs = Array(attrs).freeze
           @options = Grape::Util::DeepFreeze.deep_freeze(options)
           @required = required
           @scope = scope
           @opts = SharedOptions.for(allow_blank: opts[:allow_blank], fail_fast: opts.fetch(:fail_fast, false))
           @exception_message = message(self.class.default_message_key) if self.class.default_message_key
-          @iterator = scope.attributes_iterator
           @validates_missing = validates_missing?
-          choose_validation_path(scope)
         end
 
         # Validates a given request.
         # @note Override #validate! unless you need to access the entire request.
         # @param request [Grape::Request] the request currently being handled
+        # @param scope [ParamsScope] the scope the validator runs in. Until
+        #   5.0, a custom validator whose #validate or #validate! takes no
+        #   scope is called without one, and runs in its own.
         # @raise [Grape::Exceptions::Validation] if validation failed
         # @return [void]
-        def validate(request)
-          params = request.params
-          return unless @always_validated || scope.should_validate?(params)
+        def validate(request, scope = nil)
+          return validate_in_own_scope(request) unless scope
 
-          validate!(params)
+          params = request.params
+          return unless scope.always_validated? || scope.should_validate?(params)
+
+          validate!(params, scope)
         end
 
         # Validates a given parameter hash.
         # @note Override #validate_param! for per-parameter validation,
         #   or #validate if you need access to the entire request.
         # @param params [Hash] parameters to validate
+        # @param scope [ParamsScope] the scope the validator runs in; until
+        #   5.0, its own when not given (see #validate)
         # @raise [Grape::Exceptions::Validation] if validation failed
         # @return [void]
-        def validate!(params)
-          return validate_elements!(scope.params(params)) if @direct_elements
+        def validate!(params, scope = @scope)
+          return validate_elements!(scope.params(params), scope) if scope.direct_elements?
 
-          scoped = scope.params(params) if @direct
-          return validate_attributes!(scoped) if scoped.is_a?(Hash)
+          scoped = scope.params(params) if scope.direct_params?
+          return validate_attributes!(scoped, scope) if scoped.is_a?(Hash)
 
-          validate_iterated!(params)
+          validate_iterated!(params, scope)
         end
 
         protected
@@ -130,13 +180,14 @@ module Grape
           false
         end
 
-        # A scope's parent, optionality, dependency and type are all set
-        # before its block declares anything, so these are settled by the
-        # time a validator is built. See #validate and #validate!.
-        def choose_validation_path(scope)
-          @always_validated = scope.always_validated?
-          @direct = scope.independent? && scope.array_depth.zero?
-          @direct_elements = scope.validated_when_given? && scope.iterates_elements? && scope.array_depth == 1
+        # Until 5.0: #validate called without a scope, for a custom validator
+        # built with its own (see ParamsScope#validate). #validate! is called
+        # without one too, as the validator may override it so.
+        def validate_in_own_scope(request)
+          params = request.params
+          return unless @scope.always_validated? || @scope.should_validate?(params)
+
+          validate!(params)
         end
 
         # #validate! on a scope with no Array scope and no +given+ on its
@@ -148,13 +199,13 @@ module Grape
         # not get this far with those (see ParamsScope#should_validate?). So
         # the checks around the attribute loop drop out. The machinery cost
         # more than the validation itself.
-        def validate_attributes!(params)
+        def validate_attributes!(params, scope)
           array_errors = nil
 
           @attrs.each do |attr_name|
             validate_param!(attr_name, params) if @validates_missing || params.key?(attr_name)
           rescue Grape::Exceptions::Validation => e
-            (array_errors ||= []) << e
+            (array_errors ||= []) << named_in(scope, e)
           end
 
           raise Grape::Exceptions::ValidationArrayErrors.new(array_errors) if array_errors
@@ -174,9 +225,9 @@ module Grape
         # +hash_like?+ test as on the iterator path, and the members of a scope
         # that did not get an Array are left alone, as they are there: the
         # scope's own type check reports it.
-        def validate_elements!(elements)
+        def validate_elements!(elements, scope)
           return unless elements.is_a?(Array)
-          return if passed_over_elements?(elements)
+          return if passed_over_elements?(elements, scope)
 
           tracker = ParamScopeTracker.current
           array_errors = nil
@@ -185,7 +236,7 @@ module Grape
             tracker&.store_index(scope, index)
             next if ParamsScope::EmptyOptionalValue.equal?(element)
 
-            array_errors = validate_element_attributes(element, array_errors)
+            array_errors = validate_element_attributes(element, array_errors, scope)
           end
 
           raise Grape::Exceptions::ValidationArrayErrors.new(array_errors) if array_errors
@@ -194,16 +245,16 @@ module Grape
         # #validate! on every other scope: each value the iterator yields is
         # validated, unless the scope passes it over or depends on a param it
         # does not meet.
-        def validate_iterated!(params)
+        def validate_iterated!(params, scope)
           # we collect errors inside array because
           # there may be more than one error per field
           array_errors = nil
 
-          @iterator.each(params) do |val, element|
-            next if passed_over?(val, element)
+          scope.attributes_iterator.each(params) do |val, element|
+            next if passed_over?(val, element, scope)
             next unless scope.meets_dependency?(val, params)
 
-            array_errors = validate_element_attributes(val, array_errors)
+            array_errors = validate_element_attributes(val, array_errors, scope)
           end
 
           raise Grape::Exceptions::ValidationArrayErrors.new(array_errors) if array_errors
@@ -212,25 +263,25 @@ module Grape
         # Runs #validate_param! for each attribute +element+ holds, or for every
         # one when this validator reports a missing one (see
         # #validates_missing?), and returns +array_errors+ with what failed
-        # appended, allocating it on the first failure.
-        def validate_element_attributes(element, array_errors)
+        # appended, named in +scope+, allocating it on the first failure.
+        def validate_element_attributes(element, array_errors, scope)
           @attrs.each do |attr_name|
             validate_param!(attr_name, element) if @validates_missing || (hash_like?(element) && element.key?(attr_name))
           rescue Grape::Exceptions::Validation => e
-            (array_errors ||= []) << e
+            (array_errors ||= []) << named_in(scope, e)
           end
           array_errors
         end
 
         # Whether #validate! leaves +val+ alone: in an optional scope, an empty
         # value that is not an element the request sent (see AttributesIterator).
-        def passed_over?(val, element)
+        def passed_over?(val, element, scope)
           !scope.required? && !element && empty_element?(val)
         end
 
         # Whether #validate_elements! leaves +elements+ alone: an optional
         # scope's Array whose elements are all empty, as the iterator does.
-        def passed_over_elements?(elements)
+        def passed_over_elements?(elements, scope)
           !scope.required? && elements.all? { |element| empty_element?(element) }
         end
 
@@ -246,9 +297,24 @@ module Grape
           element.respond_to?(:empty?) ? element.empty? : element.nil?
         end
 
+        # Raises for +attr_name_or_params+: an attribute's name, which the
+        # scope the validator runs in turns into the param's full name, or
+        # full names already.
         def validation_error!(attr_name_or_params, message = exception_message)
-          params = attr_name_or_params.is_a?(Array) ? attr_name_or_params : scope.full_name(attr_name_or_params)
-          raise Grape::Exceptions::Validation.new(params:, message:)
+          raise Grape::Exceptions::Validation.new(params: attr_name_or_params, message:) if attr_name_or_params.is_a?(Array)
+
+          raise AttributeError.new([attr_name_or_params], message)
+        end
+
+        # #validation_error! for several attributes at once, by their names.
+        def attributes_error!(names, message = exception_message)
+          raise AttributeError.new(names, message)
+        end
+
+        # +error+ as the request gets it: an AttributeError's attributes named
+        # in +scope+.
+        def named_in(scope, error)
+          error.is_a?(AttributeError) ? error.name_in(scope) : error
         end
 
         def hash_like?(obj)

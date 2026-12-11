@@ -4,9 +4,10 @@ module Grape
   module Validations
     module Validators
       class CoerceValidator < Base
+        shared_across_scopes
         default_message_key :coerce
 
-        def initialize(attrs, options, required, scope, opts)
+        def initialize(...)
           super
 
           @exception_message = options.message if options.message

@@ -119,7 +119,7 @@ module Grape
         # configure_declared_params consumes it and clears @declared_params to nil.
         @declared_params = []
         @full_path = build_full_path
-        settle_iteration
+        settle_validation
 
         instance_eval(&block) if block
 
@@ -216,9 +216,25 @@ module Grape
       # and each of its ancestors is required and depends on nothing, so
       # neither the params nor the parent chain have anything to say.
       # @return [Boolean]
-      def always_validated?
-        !@optional && validated_when_given?
-      end
+      attr_reader :always_validated
+
+      # Whether a validator finds this scope's params with one #params call:
+      # no scope on the chain iterates elements or depends on a param (see
+      # Validators::Base#validate_attributes!).
+      # @return [Boolean]
+      attr_reader :direct_params
+
+      # Whether a validator walks the elements of this scope's Array as the
+      # request sent it (see Validators::Base#validate_elements!).
+      # @return [Boolean]
+      attr_reader :direct_elements
+
+      # Aliases of attr_readers, which keep their fast path: every validator
+      # asks on every request. Settled in #settle_validation.
+      alias always_validated? always_validated
+      alias direct_params? direct_params
+      alias direct_elements? direct_elements
+      private :always_validated, :direct_params, :direct_elements
 
       # Whether #should_validate? has nothing to ask but whether this scope's
       # own params were given: it depends on no other param, and every scope
@@ -466,11 +482,16 @@ module Grape
         scope
       end
 
-      # Read by the validators instantiated from the scope's block, so settled
-      # before it runs. The iterator is shared by all of them.
-      def settle_iteration
+      # What validators read of the scope on every request, settled before
+      # its block runs, as a scope's parent, optionality, dependency and type
+      # all are: the iterator, and which path Validators::Base#validate!
+      # takes.
+      def settle_validation
         @array_depth = find_array_depth
         @attributes_iterator = AttributesIterator.new(self).freeze
+        @always_validated = !@optional && validated_when_given?
+        @direct_params = @independent && @array_depth.zero?
+        @direct_elements = validated_when_given? && iterates_elements? && @array_depth == 1
       end
 
       # Every element-iterating scope on the chain adds one level of nesting to
@@ -577,15 +598,17 @@ module Grape
       end
 
       def validate(type, options, attrs, required, opts)
-        validator_class = Validations.require_validator(type)
-        validator_instance = validator_class.new(
-          attrs,
-          options,
-          required,
-          self,
-          opts
-        )
-        @api.inheritable_setting.add_validation(validator_instance)
+        @api.inheritable_setting.add_validation(scoped_validator(Validations.require_validator(type), attrs, options, required, opts))
+      end
+
+      # The validator for a declaration, in this scope. Grape's own are
+      # shared between the declarations that make them alike. Until 5.0, a
+      # custom one is built for its declaration (see CustomValidator).
+      def scoped_validator(validator_class, attrs, options, required, opts)
+        declaration = [validator_class, attrs, options, required, opts]
+        return CustomValidator.bind(declaration, self) unless validator_class.shared_across_scopes?
+
+        ScopedValidator.new(ValidatorCache[declaration], self)
       end
 
       # Only ever asked about params that are not blank (see #should_validate?

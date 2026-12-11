@@ -362,6 +362,8 @@ module Grape
     def instrument_run_validators(validators, request, &)
       return yield unless ActiveSupport::Notifications.notifier.listening?('endpoint_run_validators.grape')
 
+      # The validators themselves, without the scope each runs in.
+      validators = validators.map { |entry| entry.is_a?(Grape::Validations::ScopedValidator) ? entry.validator : entry }
       ActiveSupport::Notifications.instrument('endpoint_run_validators.grape', endpoint: self, validators:, request:, &)
     end
 

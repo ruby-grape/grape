@@ -4,13 +4,14 @@ module Grape
   module Validations
     module Validators
       class AllOrNoneOfValidator < MultipleParamsBase
+        shared_across_scopes
         default_message_key :all_or_none
 
         def validate_params!(params)
           present = present_attrs(params)
           return if present.empty? || present.length == group.length
 
-          validation_error!(all_keys)
+          attributes_error!(group)
         end
       end
     end

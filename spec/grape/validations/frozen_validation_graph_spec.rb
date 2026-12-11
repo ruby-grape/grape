@@ -75,6 +75,7 @@ RSpec.describe Grape::Validations do
     # Classes whose instances are shared across requests and must be frozen.
     def frozen_contract_classes
       [
+        Grape::Validations::ScopedValidator,
         Grape::Validations::Validators::Base,
         Grape::Validations::Validators::ContractScopeValidator,
         Grape::Validations::AttributesIterator,
@@ -147,6 +148,7 @@ RSpec.describe Grape::Validations do
       # pass vacuously. Presence of these classes proves coverage, including
       # oneof variant validators reached through nested walking.
       expect(census.keys).to include(
+        Grape::Validations::ScopedValidator,
         Grape::Validations::Validators::PresenceValidator,
         Grape::Validations::Validators::CoerceValidator,
         Grape::Validations::Validators::ValuesValidator,

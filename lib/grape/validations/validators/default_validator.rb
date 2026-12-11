@@ -4,6 +4,8 @@ module Grape
   module Validations
     module Validators
       class DefaultValidator < Base
+        shared_across_scopes
+
         # What answers a missing param's default. Frozen objects rather than
         # procs: a proc carries the validator as its self and the values it
         # closes over as they are, so a compiled API holding one could not be
@@ -21,7 +23,7 @@ module Grape
         end
         private_constant :Value, :Copy, :Deferred
 
-        def initialize(attrs, options, required, scope, opts)
+        def initialize(...)
           super
           # !important, lazy call at runtime
           @default_call =
@@ -34,11 +36,11 @@ module Grape
             end
         end
 
-        def validate!(params)
-          scoped = scope.params(params) if @direct
+        def validate!(params, scope = @scope)
+          scoped = scope.params(params) if scope.direct_params?
           return apply_defaults(scoped) if scoped.is_a?(Hash)
 
-          @iterator.each(params) do |resource_params|
+          scope.attributes_iterator.each(params) do |resource_params|
             next unless scope.meets_dependency?(resource_params, params)
 
             apply_defaults(resource_params) if hash_like?(resource_params)

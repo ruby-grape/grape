@@ -16,6 +16,7 @@ module Grape
       # scrubbed first, since String#blank? raises on bytes their encoding
       # does not allow.
       class HashElementsValidator < Base
+        shared_across_scopes
         default_message_key :coerce
 
         # Registered not required, so it is only asked about params that are a
@@ -26,7 +27,7 @@ module Grape
           return if elements.all? { |element| Grape::Util::Scrub.blank?(element) }
 
           index = elements.index { |element| !hash_like?(element) }
-          validation_error!(["#{scope.full_name(attr_name)}[#{index}]"]) if index
+          raise AttributeError.new([attr_name], exception_message, index:) if index
         end
       end
     end

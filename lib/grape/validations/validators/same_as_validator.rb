@@ -4,7 +4,9 @@ module Grape
   module Validations
     module Validators
       class SameAsValidator < Base
-        def initialize(attrs, options, required, scope, opts)
+        shared_across_scopes
+
+        def initialize(...)
           super
           # Names a param: a String becomes a Symbol, as in a declaration (see
           # Grape::DSL::Parameters#param_names).

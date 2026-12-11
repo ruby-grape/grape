@@ -4,9 +4,10 @@ module Grape
   module Validations
     module Validators
       class ExceptValuesValidator < Base
+        shared_across_scopes
         default_message_key :except_values
 
-        def initialize(attrs, options, required, scope, opts)
+        def initialize(...)
           super
           except = option_value
           except_proc = except.is_a?(Proc)
