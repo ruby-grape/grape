@@ -218,6 +218,8 @@ Grape no longer supports Rack 2.2 or 3.0. Rack 3.1 is now the minimum (`add_depe
 
 A mounted Rack app declines a request with `x-cascade: pass`, the lowercase name the Rack 3 SPEC requires. Grape no longer reads `X-Cascade`, the Rack 2 spelling, from the plain Hash such an app answers with ([#3064](https://github.com/ruby-grape/grape/pull/3064) read both).
 
+The router's own `404`, answered when no route matches the path or every route on it declines the request, now carries its headers in a plain Hash rather than a `Rack::Headers`. A client sees the same response, but code that calls a Grape API and looks up that `404`'s `X-Cascade` in mixed case, as `response[1]['X-Cascade']`, no longer finds it. Look up `x-cascade`, the name Grape sets, or copy the headers into a `Rack::Headers` first, as `Rack::Headers.new.merge!(response[1])`. Every other response Grape answers still carries a `Rack::Headers`.
+
 #### APIs mounted in a Rails application's routes are compiled at boot
 
 When `config.eager_load` is on, as it is in production, Grape's Railtie now compiles the APIs mounted in the application's routes, and in the routes of the engines it mounts, as soon as the routes are loaded, rather than leaving it to the first request each process answers ([#3022](https://github.com/ruby-grape/grape/pull/3022)). A `compile!` call the application already makes can stay: an API is compiled once.
