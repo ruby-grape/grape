@@ -429,10 +429,8 @@ describe Grape::DSL::InsideRoute do
       Class.new do
         include Grape::DSL::Declared
 
-        attr_reader :before_filter_passed
-
-        def initialize
-          @before_filter_passed = false
+        def before_filter_passed?
+          false
         end
       end
     end
