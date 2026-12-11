@@ -695,7 +695,7 @@ describe Grape::Validations do
           def validate_param!(attr_name, params)
             return if params[attr_name][:from] <= params[attr_name][:to]
 
-            raise Grape::Exceptions::Validation.new(params: [@scope.full_name(attr_name)], message: "'from' must be lower or equal to 'to'")
+            validation_error!(attr_name, "'from' must be lower or equal to 'to'")
           end
         end
       end
@@ -1459,7 +1459,7 @@ describe Grape::Validations do
           def validate_param!(attr_name, params)
             return if params[attr_name] == 'im custom'
 
-            raise Grape::Exceptions::Validation.new(params: [@scope.full_name(attr_name)], message: 'is not custom!')
+            validation_error!(attr_name, 'is not custom!')
           end
         end
       end
@@ -1667,7 +1667,7 @@ describe Grape::Validations do
             def validate_param!(attr_name, params)
               return if params[attr_name] == @options[:text]
 
-              raise Grape::Exceptions::Validation.new(params: [@scope.full_name(attr_name)], message:)
+              validation_error!(attr_name, message)
             end
           end
         end

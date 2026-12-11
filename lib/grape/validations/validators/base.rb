@@ -18,7 +18,8 @@ module Grape
       # declared it, so that Grape shares one instance of its own validators
       # between the declarations that make them alike (see
       # ParamsScope#validate). Until 5.0, a custom validator is still built
-      # for its declaration, with the scope in +@scope+.
+      # for its declaration, with the scope in +@scope+, which is deprecated
+      # (see CustomValidator).
       class Base
         extend Forwardable
         extend Grape::Util::FreezeOnNew

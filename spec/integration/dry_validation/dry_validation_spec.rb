@@ -57,6 +57,15 @@ describe 'Dry::Schema', if: defined?(Dry::Schema) do
         expect(last_response).to be_bad_request
         expect(last_response.body).to eq('number is missing')
       end
+
+      it 'notifies its validator' do
+        payloads = []
+        subscriber = ActiveSupport::Notifications.subscribe('endpoint_run_validators.grape') { |*, payload| payloads << payload }
+        post '/required', number: '1'
+        expect(payloads).to contain_exactly(include(validators: [an_instance_of(Grape::Validations::Validators::ContractScopeValidator)]))
+      ensure
+        ActiveSupport::Notifications.unsubscribe(subscriber)
+      end
     end
 
     context 'with contract class' do

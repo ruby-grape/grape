@@ -11,10 +11,7 @@ describe Grape::Validations::Validators::Base do
         def validate_param!(attr_name, params)
           return if params.respond_to?(:key?) && params[attr_name] == 'accept'
 
-          raise Grape::Exceptions::Validation.new(
-            params: @scope.full_name(attr_name),
-            message: message(:custom_i18n_test)
-          )
+          validation_error!(attr_name, message(:custom_i18n_test))
         end
       end
     end
