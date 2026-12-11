@@ -41,9 +41,7 @@ module Grape
           presenter = with || env[Grape::Env::API_ENDPOINT].entity_class_for_obj(payload) || failure_presenter(payload, env)
           return payload unless presenter
 
-          embeds = { env: }
-          embeds[:version] = env[Grape::Env::API_VERSION] if env.key?(Grape::Env::API_VERSION)
-          serializable_representation(presenter.represent(payload, **embeds), presenter)
+          serializable_representation(representation_for(presenter, payload, env), presenter)
         end
 
         def wrap_message(message)
@@ -58,21 +56,36 @@ module Grape
 
         private
 
+        # Literal keywords, as +Grape::DSL::Entity+ passes them: splatting a
+        # Hash of embeds would copy it, one more Hash on every presented error.
+        def representation_for(presenter, payload, env)
+          return presenter.represent(payload, env:) unless env.key?(Grape::Env::API_VERSION)
+
+          presenter.represent(payload, env:, version: env[Grape::Env::API_VERSION])
+        end
+
         # An entity is serialized by itself. One that declares a +root+ is
         # represented by a Hash wrapping it (or a collection of it) instead.
         # Anything else raises, so a broken presenter does not go unnoticed.
         def serializable_representation(representation, presenter)
           return representation.serializable_hash if representation.respond_to?(:serializable_hash)
-          return representation.transform_values { |value| serializable_representation_value(value) } if representation.is_a?(Hash)
+          return serializable_representation_value(representation) if representation.is_a?(Hash)
 
           raise TypeError, "`#{presenter}` represented the error as `#{representation.class}`, expected an entity or a Hash"
         end
 
+        # Entities are serialized at any depth of Hashes, as
+        # +Grape::Formatter::SerializableHash+ does for a presented body.
         def serializable_representation_value(value)
           return value.serializable_hash if value.respond_to?(:serializable_hash)
-          return value.map(&:serializable_hash) if value.is_a?(Array) && value.all? { |v| v.respond_to?(:serializable_hash) }
+          return value.transform_values { |v| serializable_representation_value(v) } if value.is_a?(Hash)
+          return value.map(&:serializable_hash) if serializable_entities?(value)
 
           value
+        end
+
+        def serializable_entities?(value)
+          value.is_a?(Array) && value.all? { |v| v.respond_to?(:serializable_hash) }
         end
 
         # The entity the route's failure codes name for the status being
