@@ -196,7 +196,7 @@ module Grape
         callbacks = @state.callbacks
         begin
           run_filters callbacks, :before if callbacks
-          @before_filter_passed = true
+          @filter_phase = :before_passed
 
           response_object = env.key?(Grape::Env::GRAPE_ALLOWED_METHODS) ? answer_allowed_methods : validate_and_execute(callbacks)
           run_filters callbacks, :after if callbacks
@@ -252,19 +252,29 @@ module Grape
     # Makes an +allocate+d endpoint the prototype #build_prototype answers:
     # +state+, and the ivars a request sets, in place so that every copy
     # starts with the same shape.
+    #
+    # With the +@env+, +@request+ and +@header+ a request adds, a copy holds
+    # 8 ivars, all that an 80-byte object slot embeds. A ninth moves every
+    # copy to a 160-byte slot, so one +@filter_phase+ answers both
+    # #before_filter_passed? and #running_before_validation?.
     def become_prototype(state)
       @state = state
       @status = nil
       @stream = nil
       @body = nil
-      @before_filter_passed = false
-      @running_before_validation = false
+      @filter_phase = :before
       self
     end
 
     private
 
-    attr_reader :before_filter_passed, :running_before_validation
+    def before_filter_passed?
+      @filter_phase != :before
+    end
+
+    def running_before_validation?
+      @filter_phase == :before_validation
+    end
 
     # What #declared filters params by. Named so that no helper is likely to
     # take its place: a helper overrides any method of the endpoint.
@@ -313,10 +323,10 @@ module Grape
     # it does in a +before+ one. Only while those filters run: a +finally+
     # filter, or an +OPTIONS+ request that never validates, isn't one.
     def run_before_validation_filters(callbacks)
-      @running_before_validation = true
+      @filter_phase = :before_validation
       run_filters callbacks, :before_validation
     ensure
-      @running_before_validation = false
+      @filter_phase = :before_passed
     end
 
     # The response #run answers with, its body +route_value+ unless the

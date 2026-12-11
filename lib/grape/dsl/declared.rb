@@ -21,10 +21,10 @@ module Grape
       # @param evaluate_given [Boolean] drop params whose +given+ condition is not met
       # @param stringify [Boolean] return String keys
       def declared(passed_params, include_parent_namespaces: true, include_missing: true, evaluate_given: false, stringify: false)
-        raise MethodNotYetAvailable unless before_filter_passed
+        raise MethodNotYetAvailable unless before_filter_passed?
 
         # Remove in 5.0, when this raises MethodNotYetAvailable instead.
-        if running_before_validation
+        if running_before_validation?
           Grape.deprecator.warn(
             'Calling `declared` in a `before_validation` filter is deprecated, and will raise Grape::DSL::Declared::MethodNotYetAvailable in Grape 5.0 ' \
             'as it does in a `before` filter: the params are not validated, coerced or given their defaults yet. Call it in an `after_validation` filter or in the endpoint.'
