@@ -3,7 +3,20 @@
 module Grape
   module DSL
     module Routing
+      extend Forwardable
+
       attr_reader :endpoints
+
+      # @!method do_not_route_head!
+      #   Do not route HEAD requests to GET requests automatically.
+      # @!method do_not_route_options!
+      #   Do not automatically route OPTIONS.
+      # @!method lint!
+      #   Check every response this API gives with Rack::Lint. Takes effect at
+      #   the top level of the API that is served.
+      # @!method do_not_document!
+      #   Keep no documentation for this API's routes.
+      def_delegators :inheritable_setting, :do_not_route_head!, :do_not_route_options!, :lint!, :do_not_document!
 
       # Define a root URL prefix for your entire API.
       def prefix(prefix = nil)
@@ -22,24 +35,6 @@ module Grape
 
       def build_with(build_with)
         inheritable_setting.build_params_with = build_with
-      end
-
-      # Do not route HEAD requests to GET requests automatically.
-      def do_not_route_head!
-        inheritable_setting.do_not_route_head!
-      end
-
-      # Do not automatically route OPTIONS.
-      def do_not_route_options!
-        inheritable_setting.do_not_route_options!
-      end
-
-      def lint!
-        inheritable_setting.lint!
-      end
-
-      def do_not_document!
-        inheritable_setting.do_not_document!
       end
 
       # Defines a route that will be recognized
@@ -77,7 +72,7 @@ module Grape
           route_options: prepare_route_options(endpoint_description, route_options),
           &
         )
-        endpoints << new_endpoint unless endpoints.include?(new_endpoint)
+        add_endpoint(new_endpoint)
 
         inheritable_setting.route_end
         reset_validations!
@@ -173,6 +168,22 @@ module Grape
         description_options.deep_merge!(route_options)
       end
 
+      # Declaring a route again adds no endpoint (#988). Comparing the new one
+      # with every endpoint made defining an API quadratic, so it is compared
+      # only with those sharing what two equal endpoints must: the path, and
+      # the namespaces declared within this API. The namespaces above it stay
+      # out of the key, as mounting the API adds them to every endpoint it
+      # already has. A mount's endpoint holds its app, so it never equals a
+      # route's and is not indexed.
+      def add_endpoint(endpoint)
+        namespaces = inheritable_setting.namespaces.drop(top_level_setting.namespaces.size).map!(&:space)
+        same_path = (@endpoints_by_path[[namespaces, endpoint.path]] ||= [])
+        return if same_path.include?(endpoint)
+
+        same_path << endpoint
+        endpoints << endpoint
+      end
+
       # Remove all defined routes.
       def reset_routes!
         endpoints.each(&:reset_routes!)
@@ -181,6 +192,7 @@ module Grape
 
       def reset_endpoints!
         @endpoints = []
+        @endpoints_by_path = {}
       end
 
       # Execute first the provided block, then each of the

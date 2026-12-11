@@ -76,6 +76,7 @@
 * [#3124](https://github.com/ruby-grape/grape/pull/3124): Serialize an entity nested deeper in Hashes when presenting an error - [@ericproulx](https://github.com/ericproulx).
 * [#3131](https://github.com/ruby-grape/grape/pull/3131): Hold the endpoint's filter phase in one ivar, halving the endpoint copy each request allocates - [@ericproulx](https://github.com/ericproulx).
 * [#3133](https://github.com/ruby-grape/grape/pull/3133): Speed up defining routes in nested namespaces by comparing namespaces before serializing settings - [@ericproulx](https://github.com/ericproulx).
+* [#3134](https://github.com/ruby-grape/grape/pull/3134): Define routes in time linear in their number, looking up a declared-again route by path instead of scanning every endpoint - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.
 
 ### 4.1.0 (2026-10-31)
