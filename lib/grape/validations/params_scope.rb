@@ -3,7 +3,7 @@
 module Grape
   module Validations
     class ParamsScope
-      attr_reader :parent, :type, :nearest_array_ancestor, :array_depth, :full_path
+      attr_reader :parent, :type, :nearest_array_ancestor, :array_depth, :full_path, :attributes_iterator
 
       # The elements a +given+ scope narrowed its Array params down to during
       # this request (see #meets_dependency?). Only a scope with a dependency
@@ -119,9 +119,7 @@ module Grape
         # configure_declared_params consumes it and clears @declared_params to nil.
         @declared_params = []
         @full_path = build_full_path
-        # Read by the validators instantiated from the block below, so it has to
-        # be settled before the instance_eval.
-        @array_depth = find_array_depth
+        settle_iteration
 
         instance_eval(&block) if block
 
@@ -466,6 +464,13 @@ module Grape
         scope = @parent
         scope = scope.parent while scope && !scope.iterates_elements?
         scope
+      end
+
+      # Read by the validators instantiated from the scope's block, so settled
+      # before it runs. The iterator is shared by all of them.
+      def settle_iteration
+        @array_depth = find_array_depth
+        @attributes_iterator = AttributesIterator.new(self).freeze
       end
 
       # Every element-iterating scope on the chain adds one level of nesting to

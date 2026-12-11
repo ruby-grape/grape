@@ -66,9 +66,9 @@ module Grape
           @options = Grape::Util::DeepFreeze.deep_freeze(options)
           @required = required
           @scope = scope
-          @opts = SharedOptions.new(**opts.slice(:allow_blank, :fail_fast))
+          @opts = SharedOptions.for(allow_blank: opts[:allow_blank], fail_fast: opts.fetch(:fail_fast, false))
           @exception_message = message(self.class.default_message_key) if self.class.default_message_key
-          @iterator = AttributesIterator.new(@scope).freeze
+          @iterator = scope.attributes_iterator
           @validates_missing = validates_missing?
           choose_validation_path(scope)
         end

@@ -12,10 +12,10 @@ module Grape
     # that element, or an element of an optional scope's Array whose elements
     # are all empty, which is passed over the same way.
     class AttributesIterator
-      # +scope+ is static per validator; only +params+ varies per request, so
-      # an instance can be built once and reused (it keeps no request-derived
-      # state). Reused instances are shared across threads, so +each+ must
-      # stay free of mutable instance state.
+      # Built once per scope (see ParamsScope#attributes_iterator) and shared
+      # by its validators: only +params+ varies per request, and it keeps no
+      # request-derived state. Instances are shared across threads, so +each+
+      # must stay free of mutable instance state.
       def initialize(scope)
         @scope = scope
         # How many times #do_each may descend into a nested array. The
