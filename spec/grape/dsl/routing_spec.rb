@@ -15,7 +15,7 @@ describe Grape::DSL::Routing do
         attr_accessor :configuration
       end
 
-      @endpoints = []
+      reset_endpoints!
     end
   end
 
@@ -93,6 +93,26 @@ describe Grape::DSL::Routing do
         .not_to change(subject.endpoints, :count)
     end
 
+    # A route declared again is looked up by its path and the namespaces
+    # declared within its API, not by the scope it is declared in, nor by the
+    # namespaces a mount puts above the API.
+    it 'does not duplicate an identical endpoint declared in a reopened namespace' do
+      api = Class.new(Grape::API) do
+        namespace(:a) { get('/x') { 'x' } }
+        namespace(:a) { get('/x') { 'x' } }
+      end
+
+      expect(api.routes.map(&:path)).to eq(['/a/x(.:format)'])
+    end
+
+    it 'does not duplicate an identical endpoint declared after the API was mounted' do
+      inner = Class.new(Grape::API) { namespace(:a) { get('/x') { 'x' } } }
+      outer = Class.new(Grape::API) { namespace(:outer) { mount inner } }
+      inner.namespace(:a) { get('/x') { 'x' } }
+
+      expect(outer.routes.map(&:path)).to eq(['/outer/a/x(.:format)'])
+    end
+
     it 'generates correct endpoint options' do
       subject.inheritable_setting.route[:description] = { fiz: 'baz' }
       subject.inheritable_setting.add_params_documentation({ nuz: 'naz' })
@@ -105,6 +125,7 @@ describe Grape::DSL::Routing do
         expect(endpoint_options[:requirements]).to eq(id: /\d/)
         expect(endpoint_options[:anchor]).to be(false)
         expect(endpoint_options[:route_options]).to eq(foo: 'bar', fiz: 'baz')
+        instance_double(Grape::Endpoint, path: ['/foo'])
       end.and_yield
 
       subject.route(:get, '/foo', requirements: { id: /\d/ }, anchor: false, foo: 'bar', &proc {})
