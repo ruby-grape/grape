@@ -29,7 +29,7 @@ module Acme
       response = Acme::API.call(env)
 
       # Check if the App wants us to pass the response along to others
-      if response[1]['X-Cascade'] == 'pass'
+      if response[1]['x-cascade'] == 'pass'
         # static files
         request_path = env['PATH_INFO']
         @filenames.each do |path|
