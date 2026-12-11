@@ -35,18 +35,30 @@ module Grape
         end
       end
 
-      # Read off ivars rather than delegated into +config+: rendering an error
-      # asks for most of them, and each delegator cost a Forwardable frame plus
-      # a Data reader for a value that was fixed when the middleware was built.
-      attr_reader :all_rescue_handler, :base_only_rescue_handlers, :default_error_formatter,
-                  :default_message, :default_status, :error_formatters, :format,
-                  :grape_exceptions_rescue_handler, :internal_grape_exceptions_rescue_handler,
-                  :rescue_all, :rescue_grape_exceptions, :rescue_handlers, :rescue_options
+      # Written out rather than delegated: rendering an error reads most of
+      # them, and a +def_delegator+ method checks +defined?+ on every call.
+      # Read off +config+ rather than copied into ivars, which made the
+      # middleware 21 ivars wide: each endpoint's instance took a 320-byte
+      # slot, and so did the copy #respond takes for every error response.
+      def all_rescue_handler = @config.all_rescue_handler
+      def base_only_rescue_handlers = @config.base_only_rescue_handlers
+      def default_error_formatter = @config.default_error_formatter
+      def default_message = @config.default_message
+      def default_status = @config.default_status
+      def error_formatters = @config.error_formatters
+      def format = @config.format
+      def grape_exceptions_rescue_handler = @config.grape_exceptions_rescue_handler
+      def internal_grape_exceptions_rescue_handler = @config.internal_grape_exceptions_rescue_handler
+      def rescue_all = @config.rescue_all
+      def rescue_grape_exceptions = @config.rescue_grape_exceptions
+      def rescue_handlers = @config.rescue_handlers
+      def rescue_options = @config.rescue_options
 
       # +:backtrace+ / +:original_exception+ on the rescue options become
       # +#include_backtrace+ / +#include_original_exception+ on the middleware,
       # which is what the formatter call site reads.
-      attr_reader :include_backtrace, :include_original_exception
+      def include_backtrace = @config.rescue_options.backtrace
+      def include_original_exception = @config.rescue_options.original_exception
 
       # Emitted by {#render_failsafe_response} once even the framework's own message
       # could not be rendered. Deliberately built without a formatter, an i18n
@@ -54,12 +66,6 @@ module Grape
       FAILSAFE_STATUS = 500
       FAILSAFE_MESSAGE = '500 Internal Server Error'
       FAILSAFE_CONTENT_TYPE = 'text/plain'
-
-      def initialize(app, **options)
-        super
-        read_rescue_config(config)
-        read_rendering_config(config)
-      end
 
       # Base#call copies the middleware for every request so that #call! can
       # keep the env in an ivar, but only rendering an error reads it there. A
@@ -89,29 +95,6 @@ module Grape
       end
 
       private
-
-      # What #find_handler looks a rescue handler up in.
-      def read_rescue_config(config)
-        @all_rescue_handler = config.all_rescue_handler
-        @base_only_rescue_handlers = config.base_only_rescue_handlers
-        @grape_exceptions_rescue_handler = config.grape_exceptions_rescue_handler
-        @internal_grape_exceptions_rescue_handler = config.internal_grape_exceptions_rescue_handler
-        @rescue_all = config.rescue_all
-        @rescue_grape_exceptions = config.rescue_grape_exceptions
-        @rescue_handlers = config.rescue_handlers
-      end
-
-      # What an error response is rendered with.
-      def read_rendering_config(config)
-        @default_error_formatter = config.default_error_formatter
-        @default_message = config.default_message
-        @default_status = config.default_status
-        @error_formatters = config.error_formatters
-        @format = config.format
-        @rescue_options = config.rescue_options
-        @include_backtrace = @rescue_options.backtrace
-        @include_original_exception = @rescue_options.original_exception
-      end
 
       # Whether the app answered is recorded rather than returned from inside
       # the +catch+ block: a +return+ there leaves the method through Kernel#catch,
