@@ -41,17 +41,28 @@ module Grape
       # #to_regexp was just compiled from, rather than by a pattern of its own
       # built with +uri_decode: false+, which would parse the path a second
       # time, and grouped as #to_regexp's is, since a pattern with a '|'
-      # compiles to alternatives.
+      # compiles to alternatives. Of the options Grape passes, only +capture+
+      # reaches the compiler: the parser reads +params+ off the pattern's own
+      # options, and the tree it built for #to_regexp is the one compiled here.
       #
       # The param converters are read off that tree too, and memoized now:
       # Mustermann holds the tree in a weak cache only, and by the time the
       # router asks for them, through +identity_params?+ (see
       # BaseRoute#resolve_union_captures), it has been collected, so every
       # route's path would be parsed again.
-      def initialize(string, **options, &)
+      #
+      # +uri_decode: true+ is Mustermann's default as well, named here because
+      # #plain_source is defined against it. +cache: false+: Mustermann
+      # memoizes what it matched in two ObjectSpace::WeakKeyMaps per pattern,
+      # one for +match+ and one for +peek_match+. Grape calls neither -- it
+      # matches through the compiled +to_regexp+, and the one method it does
+      # reach Mustermann for, +params+, reads the captures straight off that
+      # regexp without touching either map. Both were allocated per route and
+      # never read.
+      def initialize(string, capture: nil, uri_decode: true, cache: false, **)
         super
         @regexp_source = regexp.source.freeze
-        plain = compile(**options.except(:cache), uri_decode: false).source
+        plain = compile(capture:, uri_decode: false).source
         @plain_source = plain.include?(' ') ? @regexp_source : "\\A(?:#{plain})\\Z".freeze
         param_converters
       end

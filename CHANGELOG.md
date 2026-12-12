@@ -83,6 +83,7 @@
 * [#3140](https://github.com/ruby-grape/grape/pull/3140): Answer a header-versioned request in the format its media type names, as before 2.4.0 - [@ericproulx](https://github.com/ericproulx).
 * [#3141](https://github.com/ruby-grape/grape/pull/3141): Raise `InvalidFormatter` for a body that is not a String in a format with no formatter, instead of handing it to Rack - [@ericproulx](https://github.com/ericproulx).
 * [#3143](https://github.com/ruby-grape/grape/pull/3143): Parse each route's path once when compiling, not again to resolve its captures - [@ericproulx](https://github.com/ericproulx).
+* [#3144](https://github.com/ruby-grape/grape/pull/3144): Name and default `MustermannPattern`'s options in its own `initialize` - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.
 
 ### 4.1.0 (2026-10-31)
