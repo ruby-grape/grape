@@ -57,16 +57,22 @@ module Grape
           val != false && val.blank? && allow_blank?
         end
 
+        # A single value is checked as it is, rather than wrapped in an Array
+        # for the same loop: that built an Array per param per request.
         def check_values?(val, attr_name)
-          param_array = val.nil? ? [nil] : Array.wrap(val)
-          return predicate_holds?(param_array, attr_name) if @values_is_predicate
+          return predicate_holds?(val, attr_name) if @values_is_predicate
 
           values = @values_call ? @values_call.call : @values
-          values.nil? || param_array.all? { |param| values.include?(param) }
+          return true if values.nil?
+          return val.all? { |param| values.include?(param) } if val.is_a?(Array)
+
+          values.include?(val)
         end
 
-        def predicate_holds?(param_array, attr_name)
-          param_array.all? { |param| @values_call.call(param) }
+        def predicate_holds?(val, attr_name)
+          return val.all? { |param| @values_call.call(param) } if val.is_a?(Array)
+
+          @values_call.call(val)
         rescue StandardError => e
           warn "Error '#{e}' raised while validating attribute '#{attr_name}'"
           false

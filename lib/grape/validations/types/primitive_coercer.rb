@@ -13,6 +13,12 @@ module Grape
         # declaration, and every coerced attribute of every request asks.
         REJECTED_INPUTS = { String => [Array, Hash].freeze, Hash => [String].freeze }.freeze
 
+        # What a Boolean param already holds when it needs no coercion.
+        # Grape::API::Boolean has no instances for the +instance_of?+ check in
+        # #call to find, so a JSON body's +true+ went through dry-types to come
+        # back as itself.
+        BOOLEAN_VALUES = [true, false].freeze
+
         def initialize(type, strict: false)
           super
 
@@ -20,6 +26,7 @@ module Grape
           @rejected_inputs = REJECTED_INPUTS[type]
           @treat_empty_as_nil = type != String
           @integer = type == Integer
+          @boolean = type == Grape::API::Boolean
         end
 
         def call(val)
@@ -29,6 +36,7 @@ module Grape
           # +instance_of?+ rather than +is_a?+: a subclass is not covered by
           # that, and Coercible::String does rebuild one.
           return val if val.instance_of?(@type)
+          return val if @boolean && BOOLEAN_VALUES.include?(val)
           return InvalidValue.new if reject?(val)
           return if val.nil? || treat_as_nil?(val)
 

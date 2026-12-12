@@ -36,24 +36,31 @@ module Grape
           return if value.nil? && !params.key?(attr_name)
 
           new_value = coerce_value(value)
+          # Most values come back from their coercer as the very same object,
+          # a JSON body's above all (see PrimitiveCoercer#call).
+          return if new_value.equal?(value)
 
           invalid!(attr_name, new_value) if new_value.is_a?(Types::InvalidValue)
 
-          # Don't assign a value if it is identical. It fixes a problem with Hashie::Mash
-          # which loses wrappers for hashes and arrays after reassigning values
-          #
-          #     h = Hashie::Mash.new(list: [1, 2, 3, 4])
-          #     => #<Hashie::Mash list=#<Hashie::Array [1, 2, 3, 4]>>
-          #     list = h.list
-          #     h[:list] = list
-          #     h
-          #     => #<Hashie::Mash list=[1, 2, 3, 4]>
+          write_back(params, attr_name, value, new_value)
+        end
+
+        private
+
+        # Don't assign a value if it is identical. It fixes a problem with Hashie::Mash
+        # which loses wrappers for hashes and arrays after reassigning values
+        #
+        #     h = Hashie::Mash.new(list: [1, 2, 3, 4])
+        #     => #<Hashie::Mash list=#<Hashie::Array [1, 2, 3, 4]>>
+        #     list = h.list
+        #     h[:list] = list
+        #     h
+        #     => #<Hashie::Mash list=[1, 2, 3, 4]>
+        def write_back(params, attr_name, value, new_value)
           return if value.instance_of?(new_value.class) && value == new_value
 
           params[attr_name] = new_value
         end
-
-        private
 
         # Asked about every required attribute, unlike the other validators,
         # as it reads each one anyway: every typed param has a coercion, and

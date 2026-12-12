@@ -230,11 +230,11 @@ module Grape
           return unless elements.is_a?(Array)
           return if passed_over_elements?(elements, scope)
 
-          tracker = ParamScopeTracker.current
+          indices = ParamScopeTracker.current_index_tracker
           array_errors = nil
 
           elements.each_with_index do |element, index|
-            tracker&.store_index(scope, index)
+            indices&.store(scope, index)
             next if ParamsScope::EmptyOptionalValue.equal?(element)
 
             array_errors = validate_element_attributes(element, array_errors, scope)

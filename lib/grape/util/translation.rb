@@ -17,9 +17,8 @@ module Grape
       # Callers must not pass unintended keyword arguments — any extra keyword
       # will silently become an I18n interpolation variable.
       def translate(key, default: MISSING, scope: 'grape.errors.messages', locale: nil, **)
-        i18n_opts = { default:, scope:, ** }
-        i18n_opts[:locale] = locale if locale
-        message = ::I18n.translate(key, **i18n_opts)
+        # A nil +locale:+ is I18n's current one, as if it were left out.
+        message = ::I18n.translate(key, default:, scope:, locale:, **)
         return message unless message.equal?(MISSING)
 
         # Only a call without +default:+ gets here: I18n answers any other with
