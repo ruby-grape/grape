@@ -26,6 +26,7 @@ module Grape
         # +*/*+, what curl, Net::HTTP and most HTTP libraries send unless told
         # otherwise, and no Accept header at all.
         COMMON_ACCEPT_HEADERS = ['*/*', nil].freeze
+        NO_COMPOUND_FORMATS = {}.freeze
 
         # +MediaType.best_quality+ answers from the header and
         # +available_media_types+ alone, and the latter is fixed once the
@@ -53,8 +54,9 @@ module Grape
           end
         end
 
-        def initialize(app, **options)
-          super
+        def initialize(app, declared_content_types: nil, **)
+          @compound_formats = compound_formats(declared_content_types)
+          super(app, **)
           @media_type_for_accept = MediaTypeForAcceptCache[[vendor, available_media_types]]
           @vendor_pattern = Grape::Util::MediaType.vendor_pattern(vendor) if vendor
         end
@@ -79,13 +81,30 @@ module Grape
 
         private
 
+        def compound_formats(types)
+          return NO_COMPOUND_FORMATS unless types
+
+          types.each_with_object({}) do |(format, content_types), formats|
+            Array(content_types).compact.each do |content_type|
+              subtype = Grape::ContentTypes.media_type(content_type).downcase.partition('/').last
+              formats[subtype] = format if !subtype.start_with?('vnd.') && Grape::Util::MediaType.compound_format?(subtype)
+            end
+          end
+        end
+
+        # Keep the existing wildcard preference ahead of the additional spellings.
+        def append_media_types(media_types, base)
+          super
+          @compound_formats.each_key { |format| media_types << "#{base}+#{format}" }
+        end
+
         def record_media_type(env, media_type)
           env.update(
             Grape::Env::API_TYPE => media_type.type,
             Grape::Env::API_SUBTYPE => media_type.subtype,
             Grape::Env::API_VENDOR => media_type.vendor,
             Grape::Env::API_VERSION => media_type.version,
-            Grape::Env::API_FORMAT => media_type.format
+            Grape::Env::API_FORMAT => @compound_formats.fetch(media_type.format, media_type.format)
           )
         end
 
@@ -131,7 +150,11 @@ module Grape
         end
 
         def version_and_vendor?
-          q_values_mime_types.any? { |mime_type| Grape::Util::MediaType.match?(mime_type) }
+          q_values_mime_types.any? { |mime_type| Grape::Util::MediaType.match?(mime_type) && supported_format?(mime_type) }
+        end
+
+        def supported_format?(mime_type)
+          mime_type.count('+') < 2 || @compound_formats.key?(mime_type.split('+', 2).last.downcase)
         end
 
         def invalid_accept_header!(message)
@@ -145,7 +168,9 @@ module Grape
         def fail!
           return if env[Grape::Env::GRAPE_ALLOWED_METHODS]
 
-          media_types = q_values_mime_types.map { |mime_type| Grape::Util::MediaType.parse(mime_type, vendor_pattern: @vendor_pattern) }
+          media_types = q_values_mime_types.map do |mime_type|
+            Grape::Util::MediaType.parse(mime_type, vendor_pattern: @vendor_pattern) if supported_format?(mime_type)
+          end
           vendor_not_found!(media_types) || version_not_found!(media_types)
         end
 

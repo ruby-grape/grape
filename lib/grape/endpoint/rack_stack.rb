@@ -32,7 +32,7 @@ module Grape
         stack.use Grape::Middleware::Error, **error_middleware_options(setting, scope, format, content_types)
 
         stack.concat scope.middleware
-        use_versioner(stack, setting)
+        use_versioner(stack, setting, content_types)
         stack.use Grape::Middleware::Formatter, **formatter_middleware_options(setting, format, content_types)
 
         builder = stack.build
@@ -41,16 +41,20 @@ module Grape
       end
 
       # The versioner for the strategy +version+ declared, when it declared one.
-      def use_versioner(stack, setting)
+      def use_versioner(stack, setting, content_types)
         versions = setting.version
         return if versions.nil? || versions.empty?
 
         version_options = setting.version_options
-        stack.use Grape::Middleware::Versioner.using(version_options.using),
-                  versions: versions.flatten,
-                  version_options:,
-                  prefix: setting.root_prefix,
-                  mount_path: setting.mount_path
+        versioner = Grape::Middleware::Versioner.using(version_options.using)
+        options = {
+          versions: versions.flatten,
+          version_options:,
+          prefix: setting.root_prefix,
+          mount_path: setting.mount_path
+        }
+        options[:declared_content_types] = content_types if versioner <= Grape::Middleware::Versioner::Header
+        stack.use versioner, options
       end
 
       def formatter_middleware_options(setting, format, content_types)
