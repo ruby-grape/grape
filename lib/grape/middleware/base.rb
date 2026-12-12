@@ -5,7 +5,7 @@ module Grape
     class Base
       include Grape::DSL::Headers
 
-      attr_reader :app, :env, :options, :config
+      attr_reader :app, :env, :config
 
       # @param [Rack Application] app The standard argument for a Rack middleware.
       # @param [Hash] options Options forwarded to the subclass. When the
@@ -18,11 +18,19 @@ module Grape
         @app = app
         if (config_class = options_data_class)
           @config = config_class.new(**options)
-          @options = @config.to_h.freeze
+          @options = nil
         else
           @options = merge_default_options(options).freeze
         end
         @app_response = nil
+      end
+
+      # The options as a frozen Hash. A middleware with an +Options+ Data
+      # builds it when first asked: Grape's own read {#config}, and every
+      # endpoint builds its own middlewares, so building it up front held a
+      # copy of each one's config per endpoint that nothing read.
+      def options
+        @options ||= @config.to_h.freeze
       end
 
       def call(env)
