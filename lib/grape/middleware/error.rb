@@ -21,7 +21,7 @@ module Grape
           rescue_options: nil
         )
           # `rescue_options:`, `default_error_formatter:` and `default_status:`
-          # arrive nil from `Endpoint#error_middleware_options` when the API
+          # arrive nil from `Endpoint::RackStack.use_error` when the API
           # called no `rescue_from`, no `format` and no `default_error_status` —
           # and an explicit nil bypasses a keyword default, so restore them here
           # rather than letting nil reach `rescue_options.backtrace` in
