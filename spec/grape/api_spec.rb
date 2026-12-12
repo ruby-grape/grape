@@ -289,6 +289,47 @@ describe Grape::API do
         expect(subject.version).to be_nil
       end
     end
+
+    context 'when header versioned and no format is set' do
+      let(:content_types) { {} }
+
+      before do
+        content_types.each { |format, media_type| subject.content_type format, media_type }
+        subject.version 'v1', using: :header, vendor: 'test'
+        subject.get('/hello') { { hello: 'world' } }
+      end
+
+      it 'answers in the format the media type names' do
+        get '/hello', {}, 'HTTP_ACCEPT' => 'application/vnd.test-v1+json'
+        expect(last_response.media_type).to eq('application/json')
+        expect(JSON.parse(last_response.body)).to eq('hello' => 'world')
+      end
+
+      it 'still answers in the format the path extension names' do
+        get '/hello.xml', {}, 'HTTP_ACCEPT' => 'application/vnd.test-v1+json'
+        expect(last_response.media_type).to eq('application/xml')
+      end
+
+      context 'when the API declares JSON and XML' do
+        let(:content_types) { { json: 'application/json', xml: 'application/xml' } }
+
+        it 'answers in the one the media type names' do
+          get '/hello', {}, 'HTTP_ACCEPT' => 'application/vnd.test-v1+xml'
+          expect(last_response.status).to eq(200)
+          expect(last_response.media_type).to eq('application/xml')
+        end
+      end
+
+      context 'when the API declares JSON and text' do
+        let(:content_types) { { json: 'application/json', txt: 'text/plain' } }
+
+        it 'answers a media type naming XML in the default format' do
+          get '/hello', {}, 'HTTP_ACCEPT' => 'application/vnd.test-v1+xml'
+          expect(last_response.status).to eq(200)
+          expect(last_response.media_type).to eq('text/plain')
+        end
+      end
+    end
   end
 
   describe '.version using path' do

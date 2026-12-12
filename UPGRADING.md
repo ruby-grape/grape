@@ -337,6 +337,12 @@ end
 
 A route defined after the mount already answered 400. A `default_error_status` the mounting API sets after `mount` now applies too, as its `format` and `rescue_from` already did. A mounted API's own `default_error_status` still wins, so to keep 500 in a mounted API, declare `default_error_status 500` in it.
 
+#### A header-versioned API answers in the format its media type names
+
+Since 2.4.0, an API versioned with `using: :header` that sets no `format` ignored the format a vendor media type names. `Accept: application/vnd.test-v1+json` was answered in the default format, `text/plain` unless the API set another, or with a `406` when the API declared content types without `:txt`. It is now answered in JSON, as the [README](README.md#header) describes and as it was before 2.4.0 ([#3140](https://github.com/ruby-grape/grape/pull/3140)).
+
+Only a format the API declares is taken. Any other goes on to the `Accept` header and the default format, as before. A path extension, a `format` parameter and a `format` set on the API still come first. An API that sets `format` answers as it did. To keep answering every request in one format, set it with `format`.
+
 ### Upgrading to >= 4.1.0
 
 #### `Rack::Head` wraps the router instead of each endpoint's stack
