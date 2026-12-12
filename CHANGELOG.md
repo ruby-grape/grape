@@ -79,6 +79,7 @@
 * [#3134](https://github.com/ruby-grape/grape/pull/3134): Define routes in time linear in their number, looking up a declared-again route by path instead of scanning every endpoint - [@ericproulx](https://github.com/ericproulx).
 * [#3136](https://github.com/ruby-grape/grape/pull/3136): Shrink the Error middleware and its per-error copy from 320 to 80 bytes by reading its settings off its config - [@ericproulx](https://github.com/ericproulx).
 * [#3137](https://github.com/ruby-grape/grape/pull/3137): Build a middleware's `options` Hash when first asked for instead of holding a copy of its config per endpoint - [@ericproulx](https://github.com/ericproulx).
+* [#3140](https://github.com/ruby-grape/grape/pull/3140): Answer a header-versioned request in the format its media type names, as before 2.4.0 - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.
 
 ### 4.1.0 (2026-10-31)
