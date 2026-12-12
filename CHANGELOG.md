@@ -78,6 +78,7 @@
 * [#3133](https://github.com/ruby-grape/grape/pull/3133): Speed up defining routes in nested namespaces by comparing namespaces before serializing settings - [@ericproulx](https://github.com/ericproulx).
 * [#3134](https://github.com/ruby-grape/grape/pull/3134): Define routes in time linear in their number, looking up a declared-again route by path instead of scanning every endpoint - [@ericproulx](https://github.com/ericproulx).
 * [#3136](https://github.com/ruby-grape/grape/pull/3136): Shrink the Error middleware and its per-error copy from 320 to 80 bytes by reading its settings off its config - [@ericproulx](https://github.com/ericproulx).
+* [#3138](https://github.com/ruby-grape/grape/pull/3138): Update rubocop to 1.93.0, rubocop-rspec to 3.11.0 and the `ruby/setup-ruby` action to 1.349.0 - [@dblock](https://github.com/dblock).
 * Your contribution here.
 
 ### 4.1.0 (2026-10-31)
