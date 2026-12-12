@@ -25,19 +25,44 @@ module Grape
       # +use+, +auth+ or +rescue_from+ reaches every route of its scope,
       # wherever it is declared in it.
       def build(setting, scope:)
-        stack = Grape::Middleware::Stack.new
+        # Read once for both middlewares: each read merges the stacked content
+        # types into a new Hash.
         content_types = setting.content_types
-        format = setting.format
-
-        stack.use Grape::Middleware::Error, **error_middleware_options(setting, scope, format, content_types)
-
+        stack = Grape::Middleware::Stack.new
+        use_error(stack, setting, scope, content_types)
         stack.concat scope.middleware
         use_versioner(stack, setting)
-        stack.use Grape::Middleware::Formatter, **formatter_middleware_options(setting, format, content_types)
+        use_formatter(stack, setting, content_types)
 
         builder = stack.build
         builder.run RunEndpoint
         builder.to_app
+      end
+
+      def use_error(stack, setting, scope, content_types)
+        stack.use Grape::Middleware::Error,
+                  format: setting.format,
+                  content_types:,
+                  default_status: setting.default_error_status,
+                  rescue_all: scope.rescue_all?,
+                  rescue_grape_exceptions: scope.rescue_grape_exceptions?,
+                  default_error_formatter: setting.default_error_formatter,
+                  error_formatters: setting.error_formatters,
+                  rescue_options: scope.rescue_options,
+                  rescue_handlers: scope.rescue_handlers,
+                  base_only_rescue_handlers: scope.base_only_rescue_handlers,
+                  all_rescue_handler: scope.all_rescue_handler,
+                  grape_exceptions_rescue_handler: scope.grape_exceptions_rescue_handler,
+                  internal_grape_exceptions_rescue_handler: scope.internal_grape_exceptions_rescue_handler
+      end
+
+      def use_formatter(stack, setting, content_types)
+        stack.use Grape::Middleware::Formatter,
+                  format: setting.format,
+                  default_format: setting.default_format || :txt,
+                  content_types:,
+                  formatters: setting.formatters,
+                  parsers: setting.parsers
       end
 
       # The versioner for the strategy +version+ declared, when it declared one.
@@ -51,34 +76,6 @@ module Grape
                   version_options:,
                   prefix: setting.root_prefix,
                   mount_path: setting.mount_path
-      end
-
-      def formatter_middleware_options(setting, format, content_types)
-        {
-          format:,
-          default_format: setting.default_format || :txt,
-          content_types:,
-          formatters: setting.formatters,
-          parsers: setting.parsers
-        }
-      end
-
-      def error_middleware_options(setting, scope, format, content_types)
-        {
-          format:,
-          content_types:,
-          default_status: setting.default_error_status,
-          rescue_all: scope.rescue_all?,
-          rescue_grape_exceptions: scope.rescue_grape_exceptions?,
-          default_error_formatter: setting.default_error_formatter,
-          error_formatters: setting.error_formatters,
-          rescue_options: scope.rescue_options,
-          rescue_handlers: scope.rescue_handlers,
-          base_only_rescue_handlers: scope.base_only_rescue_handlers,
-          all_rescue_handler: scope.all_rescue_handler,
-          grape_exceptions_rescue_handler: scope.grape_exceptions_rescue_handler,
-          internal_grape_exceptions_rescue_handler: scope.internal_grape_exceptions_rescue_handler
-        }
       end
     end
   end
