@@ -385,7 +385,15 @@ module Grape
 
       # The keys are valid strings, which scrubbing leaves alone, so only a
       # miss needs the header scrubbed.
+      #
+      # A header versioner has already read the format a vendor media type
+      # names, the +json+ of +application/vnd.foo-v1+json+, which no
+      # registered media type matches. It is taken when the API declares it;
+      # one the API does not declare goes on to the Accept header as before.
       def format_from_header(env)
+        versioned = env[Grape::Env::API_FORMAT]
+        return versioned if versioned && (content_type_for(versioned) || declared_synonym(versioned))
+
         accept_header = env['HTTP_ACCEPT']
         @format_for_accept.fetch(accept_header) { Formatter.format_for_accept(try_scrub(accept_header), mime_types) }
       end
