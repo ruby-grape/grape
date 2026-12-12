@@ -21,5 +21,20 @@ module Grape
         super
       end
     end
+
+    class RescueOptions
+      # Every +rescue_from+ records one, and every endpoint of an API that
+      # called none gets the defaults, yet only a handful of them differ:
+      # each is built once and shared by everything that asks for it.
+      def self.for(...) = Cache[new(...)]
+
+      class Cache < Grape::Util::Cache
+        def initialize
+          super
+          @cache = Hash.new { |h, options| h[options] = options }
+        end
+      end
+      private_constant :Cache
+    end
   end
 end

@@ -10,6 +10,7 @@ module Grape
       # The settings stores +use+ (and so +auth+), the callbacks and
       # +rescue_from+ each add an entry to on every call.
       STORE_KEYS = [:middleware, *Grape::Util::InheritableSetting::CALLBACK_STORE_KEYS.values, :rescue_options].freeze
+      RESCUE_OPTIONS_KEYS = [:rescue_options].freeze
 
       module_function
 
@@ -34,8 +35,9 @@ module Grape
       # +above+.
       def declared_below(above, scope)
         names = middleware_below(above, scope) + filters_below(above, scope)
-        # Every +rescue_from+ stacks its options, and the latest one is read.
-        names << '`rescue_from`' unless scope.rescue_options.equal?(above.rescue_options)
+        # Every +rescue_from+ stacks its options, counted rather than compared:
+        # two calls with the same options stack the same shared object.
+        names << '`rescue_from`' if scope.registered_after?(above, RESCUE_OPTIONS_KEYS)
         names
       end
 
