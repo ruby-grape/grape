@@ -42,11 +42,18 @@ module Grape
       # built with +uri_decode: false+, which would parse the path a second
       # time, and grouped as #to_regexp's is, since a pattern with a '|'
       # compiles to alternatives.
+      #
+      # The param converters are read off that tree too, and memoized now:
+      # Mustermann holds the tree in a weak cache only, and by the time the
+      # router asks for them, through +identity_params?+ (see
+      # BaseRoute#resolve_union_captures), it has been collected, so every
+      # route's path would be parsed again.
       def initialize(string, **options, &)
         super
         @regexp_source = regexp.source.freeze
         plain = compile(**options.except(:cache), uri_decode: false).source
         @plain_source = plain.include?(' ') ? @regexp_source : "\\A(?:#{plain})\\Z".freeze
+        param_converters
       end
 
       on(nil, '?', ')') { |c| unexpected(c) }
