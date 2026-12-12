@@ -2067,9 +2067,12 @@ describe Grape::API do
     end
 
     context 'with a custom content_type' do
+      let(:declare_errors) { ->(_api) {} }
+
       before do
         subject.content_type :custom, 'application/custom'
         subject.formatter :custom, ->(_object, _env) { 'custom' }
+        declare_errors.call(subject)
 
         subject.get('/custom') { 'bar' }
         subject.get('/error') { error!('error in custom', 500) }
@@ -2083,6 +2086,39 @@ describe Grape::API do
       it 'sets content type for error' do
         get '/error.custom'
         expect(last_response.content_type).to eql 'application/custom'
+      end
+
+      context 'with a default error formatter' do
+        let(:declare_errors) { ->(api) { api.default_error_formatter :json } }
+
+        it 'labels an error with the format the default error formatter renders' do
+          get '/error.custom'
+          expect(last_response.content_type).to eql 'application/json'
+          expect(JSON.parse(last_response.body)).to eq('error' => 'error in custom')
+        end
+
+        context 'when the API declares its own media type for that format' do
+          let(:declare_errors) do
+            lambda do |api|
+              api.content_type :json, 'application/vnd.api+json'
+              api.default_error_formatter :json
+            end
+          end
+
+          it 'labels an error with that media type' do
+            get '/error.custom'
+            expect(last_response.content_type).to eql 'application/vnd.api+json'
+          end
+        end
+      end
+
+      context 'with a default error formatter that names its media type' do
+        let(:declare_errors) { ->(api) { api.default_error_formatter :problem_json } }
+
+        it 'labels an error with that media type' do
+          get '/error.custom'
+          expect(last_response.content_type).to eql 'application/problem+json'
+        end
       end
     end
 
@@ -6087,7 +6123,8 @@ describe Grape::API do
       end
       get '/something'
       expect(last_response.status).to eq(406)
-      expect(last_response.body).to eq(Rack::Utils.escape_html({ error: "The requested format 'txt' is not supported." }.to_json))
+      expect(last_response.content_type).to eq('application/json')
+      expect(JSON.parse(last_response.body)).to eq('error' => "The requested format 'txt' is not supported.")
     end
   end
 

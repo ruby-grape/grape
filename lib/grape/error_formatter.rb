@@ -15,5 +15,11 @@ module Grape
 
       registry[format]
     end
+
+    # The format +formatter+ is registered under, which is the one it
+    # renders, or nil for one registered under none, such as a Proc.
+    def format_of(formatter)
+      registry.key(formatter)
+    end
   end
 end

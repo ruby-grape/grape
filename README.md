@@ -3537,6 +3537,8 @@ class Twitter::API < Grape::API
 end
 ```
 
+Its errors are JSON, and labelled `application/json`. The `:txt` error formatter, the default, renders the bare message, which is labelled with the request format's media type.
+
 Custom formatters for existing and additional types can be defined with a proc.
 
 ```ruby

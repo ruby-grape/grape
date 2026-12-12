@@ -149,17 +149,37 @@ module Grape
       # so it raised +UncaughtThrowError+ and the request answered with the
       # failsafe 500 rather than the 406 it named.
       def error_formatter
-        Grape::ErrorFormatter.formatter_for(env[Grape::Env::API_FORMAT] || format, error_formatters) || default_error_formatter
+        format_error_formatter || default_error_formatter
       end
 
       # The media type an error is labelled with: the one its formatter names,
       # such as RFC 9457's +application/problem+json+, else the request
       # format's. A Proc formatter names none.
       def error_content_type
-        formatter = error_formatter
-        return content_type unless formatter.respond_to?(:content_type)
+        formatter = format_error_formatter
+        return named_content_type(formatter) || content_type if formatter
 
-        formatter.content_type || content_type
+        named_content_type(default_error_formatter) || default_error_media_type || content_type
+      end
+
+      def format_error_formatter
+        Grape::ErrorFormatter.formatter_for(env[Grape::Env::API_FORMAT] || format, error_formatters)
+      end
+
+      def named_content_type(formatter)
+        formatter.content_type if formatter.respond_to?(:content_type)
+      end
+
+      # A +default_error_formatter+ standing in for a format with no error
+      # formatter of its own renders a document in the format it is
+      # registered under, which the request format's media type does not
+      # describe: +default_error_formatter :json+ in a +format :xls+ API was
+      # labelled application/vnd.ms-excel. Txt is left to the request format:
+      # its bare message is valid Markdown, and is escaped for text/html.
+      def default_error_media_type
+        return if default_error_formatter == Grape::ErrorFormatter::Txt
+
+        media_type_for(Grape::ErrorFormatter.format_of(default_error_formatter))
       end
 
       def find_handler(klass)
