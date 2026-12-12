@@ -82,6 +82,7 @@
 * [#3139](https://github.com/ruby-grape/grape/pull/3139): Share equal `rescue_from` options instead of building one per call and one per endpoint of an API with none - [@ericproulx](https://github.com/ericproulx).
 * [#3140](https://github.com/ruby-grape/grape/pull/3140): Answer a header-versioned request in the format its media type names, as before 2.4.0 - [@ericproulx](https://github.com/ericproulx).
 * [#3141](https://github.com/ruby-grape/grape/pull/3141): Raise `InvalidFormatter` for a body that is not a String in a format with no formatter, instead of handing it to Rack - [@ericproulx](https://github.com/ericproulx).
+* [#3142](https://github.com/ruby-grape/grape/pull/3142): Label an error rendered by the default error formatter with that formatter's format, not the request's - [@ericproulx](https://github.com/ericproulx).
 * [#3143](https://github.com/ruby-grape/grape/pull/3143): Parse each route's path once when compiling, not again to resolve its captures - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.
 
