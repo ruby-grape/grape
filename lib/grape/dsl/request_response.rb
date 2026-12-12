@@ -115,7 +115,7 @@ module Grape
         raise ArgumentError, "rescue_from `#{meta_selector.inspect}` does not accept additional arguments" if meta_selector && args.size > 1
 
         add_rescue_handler(meta_selector, args, handler, rescue_subclasses)
-        inheritable_setting.add_rescue_options(RescueOptions.new(backtrace:, original_exception:))
+        inheritable_setting.add_rescue_options(RescueOptions.for(backtrace:, original_exception:))
       end
 
       # Allows you to specify a default representation entity for a

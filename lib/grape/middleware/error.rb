@@ -28,7 +28,7 @@ module Grape
           # `#initialize`, the formatter lookup in `#format_message` or an error
           # response's status. A bare `super` hands the parameters over as they
           # stand, these three included.
-          rescue_options ||= Grape::DSL::RescueOptions.new
+          rescue_options ||= Grape::DSL::RescueOptions.for
           default_error_formatter ||= Grape::ErrorFormatter::Txt
           default_status ||= 500
           super
