@@ -4985,6 +4985,17 @@ describe Grape::API do
         subject.mount mounted_app => '/mounty'
         expect(subject.endpoints.last.options[:app]).to be(mounted_app)
       end
+
+      it 'surfaces only the mounted app on the options Hash of a mount' do
+        subject.mount mounted_app => '/mounty'
+        expect(subject.endpoints.last.options).to eq(app: mounted_app)
+      end
+
+      it 'surfaces only the route options on the options Hash of a plain block endpoint' do
+        subject.desc 'plain', tags: ['t']
+        subject.get('/plain') { 'hi' }
+        expect(subject.endpoints.last.options).to eq(route_options: { description: 'plain', tags: ['t'] })
+      end
     end
 
     # `Grape::API.refresh_mount_step` replays every mount through the private

@@ -31,11 +31,7 @@ module Grape
 
           endpoints << Grape::Endpoint.new(
             mounted_setting(app, path),
-            http_methods: '*',
-            path:,
-            app:,
-            anchor: false,
-            api: self
+            Grape::Endpoint::Options.new(http_methods: '*', path:, app:, anchor: false, api: self)
           )
         end
       end

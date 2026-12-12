@@ -63,13 +63,15 @@ module Grape
         # (+success+, +tags+, …) plus any custom options.
         new_endpoint = Grape::Endpoint.new(
           inheritable_setting,
-          http_methods:,
-          path: paths,
-          api: self,
-          params: prepare_params(endpoint_description[:params]),
-          requirements:,
-          anchor:,
-          route_options: prepare_route_options(endpoint_description, route_options),
+          Grape::Endpoint::Options.new(
+            http_methods:,
+            path: paths,
+            api: self,
+            params: prepare_params(endpoint_description[:params]),
+            requirements:,
+            anchor:,
+            route_options: prepare_route_options(endpoint_description, route_options)
+          ),
           &
         )
         add_endpoint(new_endpoint)

@@ -3,6 +3,20 @@ Upgrading Grape
 
 ### Upgrading to >= 4.2.0
 
+#### `Grape::Endpoint.new` takes a `Grape::Endpoint::Options`
+
+`Grape::Endpoint.new` took an endpoint's inputs as keywords, only to build a `Grape::Endpoint::Options` from them. It now takes the `Options` itself, as its second argument ([#3146](https://github.com/ruby-grape/grape/pull/3146)). Grape's `route` and `mount` build it, so only code that creates endpoints directly has to change:
+
+```ruby
+# before
+Grape::Endpoint.new(settings, http_methods: :get, path: '/foo', api: my_api)
+
+# after
+Grape::Endpoint.new(settings, Grape::Endpoint::Options.new(http_methods: :get, path: '/foo', api: my_api))
+```
+
+`Options.new` takes the same keywords, with the same defaults, and raises the same `ArgumentError` for a missing or unknown one. Keywords passed to `Grape::Endpoint.new` now arrive as a Hash and raise `NoMethodError: undefined method 'app' for an instance of Hash`. `endpoint.options` is unchanged.
+
 #### A format with no formatter answers only a String as it is
 
 A format nothing registers a formatter for, `:binary` or a content type declared without `formatter`, answers its body as it is. A body that is not a String, such as a Hash or `nil`, used to go to the server as it was, which the Rack SPEC does not allow: most servers failed to write it, and one that writes with `IO#write` sent its `to_s`. It now raises `Grape::Exceptions::InvalidFormatter` ([#3141](https://github.com/ruby-grape/grape/pull/3141)). When the client chose the format, by extension, `?format=` or `Accept`, the response is in the default format. When the API set it, the response is a 500.

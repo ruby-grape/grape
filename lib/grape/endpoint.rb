@@ -74,39 +74,21 @@ module Grape
     # Create a new endpoint.
     # @param new_settings [InheritableSetting] settings to determine the params,
     #   validations, and other properties from.
-    # @param http_methods [String or Array] which HTTP method(s) can be used to
-    #   reach this endpoint.
-    # @param path [String or Array] the path to this endpoint, within the
-    #   current scope.
-    # @param api [Grape::API] the API this endpoint belongs to. Exposed as
-    #   {#api}.
-    # @param app [#call, nil] the Rack app or Grape API mounted at this
-    #   endpoint; +nil+ for a plain block endpoint. Exposed as {#mounted_app}.
-    # @param params [Hash] the declared params for this endpoint, keyed by name.
-    #   Kept out of +route_options+ and read via +config.params+.
-    # @param requirements [Hash, nil] regular-expression constraints for named
-    #   path params. Read via +config.requirements+.
-    # @param anchor [Boolean] whether the route anchors to the whole path
-    #   (default +true+). Read via +config.anchor+.
-    # @param options [Hash] attributes of this endpoint, normalized into a
-    #   +Grape::Endpoint::Options+ value object.
-    # @option options route_options [Hash]
+    # @param config [Grape::Endpoint::Options] the endpoint's paths, HTTP
+    #   methods and API, and for a mount the app mounted at it.
     # @note This happens at the time of API definition, so in this context the
     # endpoint does not know if it will be mounted under a different endpoint.
     # @yield a block defining what your API should do when this endpoint is hit
-    def initialize(new_settings, http_methods:, path:, api:, app: nil, params: {}, requirements: nil, anchor: true, **options, &block)
-      config = Options.new(http_methods:, path:, api:, app:, params:, requirements:, anchor:, **options)
-      # +:app+ is still surfaced on the public options Hash for backwards
-      # compatibility (e.g. grape-swagger); prefer the +mounted_app+ reader.
-      options[:app] = app if app
-
+    def initialize(new_settings, config, &block)
       @state = State.new(
         inheritable_setting: new_settings.point_in_time_copy_for_endpoint,
-        options:,
+        # Kept for backwards compatibility: a mount's +:app+ (prefer
+        # #mounted_app) or a route's +:route_options+.
+        options: config.app ? { app: config.app } : { route_options: config.route_options },
         config:,
         source: self.class.block_to_unbound_method(block)
       )
-      @endpoints = app.endpoints if app.respond_to?(:endpoints)
+      @endpoints = config.app.endpoints if config.app.respond_to?(:endpoints)
       # The live settings of the scope the route is declared in. The copy in
       # the State holds that scope's helpers, middleware, filters and rescue
       # handlers as they were at this line; these also hold the ones declared

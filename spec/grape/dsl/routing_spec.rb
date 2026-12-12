@@ -117,14 +117,16 @@ describe Grape::DSL::Routing do
       subject.inheritable_setting.route[:description] = { fiz: 'baz' }
       subject.inheritable_setting.add_params_documentation({ nuz: 'naz' })
 
-      expect(Grape::Endpoint).to receive(:new) do |_inheritable_setting, endpoint_options|
-        expect(endpoint_options[:http_methods]).to eq :get
-        expect(endpoint_options[:path]).to eq '/foo'
-        expect(endpoint_options[:api]).to eq subject
-        expect(endpoint_options[:params]).to eq(nuz: 'naz')
-        expect(endpoint_options[:requirements]).to eq(id: /\d/)
-        expect(endpoint_options[:anchor]).to be(false)
-        expect(endpoint_options[:route_options]).to eq(foo: 'bar', fiz: 'baz')
+      expect(Grape::Endpoint).to receive(:new) do |_inheritable_setting, config|
+        expect(config).to have_attributes(
+          http_methods: [:get],
+          path: ['/foo'],
+          api: subject,
+          params: { nuz: 'naz' },
+          requirements: { id: /\d/ },
+          anchor: false,
+          route_options: { foo: 'bar', fiz: 'baz' }
+        )
         instance_double(Grape::Endpoint, path: ['/foo'])
       end.and_yield
 
