@@ -1932,6 +1932,27 @@ describe Grape::API do
       expect(last_response.body).to eq(file)
     end
 
+    context 'when the format has no formatter of its own' do
+      it 'answers a body that is not a String with a 500' do
+        subject.format :binary
+        subject.get('/hash') { { a: 1 } }
+        get '/hash'
+        expect(last_response.status).to eq(500)
+        expect(last_response.body).to include('cannot convert Hash to binary')
+      end
+
+      it 'answers a body that is not a String in the default format when the client chose the format' do
+        subject.content_type :json, 'application/json'
+        subject.content_type :csv, 'text/csv'
+        subject.default_format :json
+        subject.get('/hash') { { a: 1 } }
+        get '/hash.csv'
+        expect(last_response.status).to eq(200)
+        expect(last_response.media_type).to eq('application/json')
+        expect(JSON.parse(last_response.body)).to eq('a' => 1)
+      end
+    end
+
     it 'returns the content of the file with file' do
       file_content = 'This is some file content'
       test_file = Tempfile.new('test')
