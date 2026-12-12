@@ -245,6 +245,9 @@ describe Grape::Middleware::Formatter do
       context 'when registered' do
         subject { described_class.new(app, content_types: { custom: 'application/vnd.test+json' }) }
 
+        # A format with no formatter of its own answers a String as it is.
+        let(:body) { 'custom body' }
+
         it 'uses the custom type' do
           expect(format_negotiated(Rack::PATH_INFO => '/info', 'HTTP_ACCEPT' => 'application/vnd.test+json')).to eq(:custom)
         end
@@ -296,6 +299,9 @@ describe Grape::Middleware::Formatter do
   end
 
   context 'content-type' do
+    # A format with no formatter of its own answers a String as it is.
+    let(:string_app) { ->(_env) { [200, {}, ['custom body']] } }
+
     it 'is set for json' do
       _, headers, = subject.call(Rack::PATH_INFO => '/info.json')
       expect(headers[Rack::CONTENT_TYPE]).to eq('application/json')
@@ -312,13 +318,13 @@ describe Grape::Middleware::Formatter do
     end
 
     it 'is set for custom' do
-      s = described_class.new(app, content_types: { custom: 'application/x-custom' })
+      s = described_class.new(string_app, content_types: { custom: 'application/x-custom' })
       _, headers, = s.call(Rack::PATH_INFO => '/info.custom')
       expect(headers[Rack::CONTENT_TYPE]).to eq('application/x-custom')
     end
 
     it 'is set for vendored with registered type' do
-      s = described_class.new(app, content_types: { custom: 'application/vnd.test+json' })
+      s = described_class.new(string_app, content_types: { custom: 'application/vnd.test+json' })
       _, headers, = s.call(Rack::PATH_INFO => '/info', 'HTTP_ACCEPT' => 'application/vnd.test+json')
       expect(headers[Rack::CONTENT_TYPE]).to eq('application/vnd.test+json')
     end

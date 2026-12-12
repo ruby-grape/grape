@@ -81,6 +81,7 @@
 * [#3137](https://github.com/ruby-grape/grape/pull/3137): Build a middleware's `options` Hash when first asked for instead of holding a copy of its config per endpoint - [@ericproulx](https://github.com/ericproulx).
 * [#3139](https://github.com/ruby-grape/grape/pull/3139): Share equal `rescue_from` options instead of building one per call and one per endpoint of an API with none - [@ericproulx](https://github.com/ericproulx).
 * [#3140](https://github.com/ruby-grape/grape/pull/3140): Answer a header-versioned request in the format its media type names, as before 2.4.0 - [@ericproulx](https://github.com/ericproulx).
+* [#3141](https://github.com/ruby-grape/grape/pull/3141): Raise `InvalidFormatter` for a body that is not a String in a format with no formatter, instead of handing it to Rack - [@ericproulx](https://github.com/ericproulx).
 * [#3143](https://github.com/ruby-grape/grape/pull/3143): Parse each route's path once when compiling, not again to resolve its captures - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.
 

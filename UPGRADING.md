@@ -3,6 +3,17 @@ Upgrading Grape
 
 ### Upgrading to >= 4.2.0
 
+#### A format with no formatter answers only a String as it is
+
+A format nothing registers a formatter for, `:binary` or a content type declared without `formatter`, answers its body as it is. A body that is not a String, such as a Hash or `nil`, used to go to the server as it was, which the Rack SPEC does not allow: most servers failed to write it, and one that writes with `IO#write` sent its `to_s`. It now raises `Grape::Exceptions::InvalidFormatter` ([#3141](https://github.com/ruby-grape/grape/pull/3141)). When the client chose the format, by extension, `?format=` or `Accept`, the response is in the default format. When the API set it, the response is a 500.
+
+To keep answering such a body, return a String, or register a formatter for the format:
+
+```ruby
+content_type :csv, 'text/csv'
+formatter :csv, ->(object, _env) { object.to_csv }
+```
+
 #### A header-versioned API answers in the format its media type names
 
 Since 2.4.0, an API versioned with `using: :header` that sets no `format` ignored the format a vendor media type names. `Accept: application/vnd.test-v1+json` was answered in the default format, `text/plain` unless the API set another, or with a `406` when the API declared content types without `:txt`. It is now answered in JSON, as the [README](README.md#header) describes and as it was before 2.4.0 ([#3140](https://github.com/ruby-grape/grape/pull/3140)).
