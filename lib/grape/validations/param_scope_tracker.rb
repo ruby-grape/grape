@@ -29,6 +29,18 @@ module Grape
         Fiber[FIBER_KEY]
       end
 
+      # The running request's index of each Array scope, or nil outside of
+      # +.track+. A loop over an Array's elements stores into it directly:
+      # through #store_index, each element cost two more method calls for
+      # every validator of the scope.
+      def self.current_index_tracker
+        current&.index_tracker
+      end
+
+      def index_tracker
+        @index_tracker ||= {}.compare_by_identity
+      end
+
       def store_index(scope, index)
         index_tracker.store(scope, index)
       end
@@ -49,10 +61,6 @@ module Grape
       end
 
       private
-
-      def index_tracker
-        @index_tracker ||= {}.compare_by_identity
-      end
 
       def qualifying_params_tracker
         @qualifying_params_tracker ||= {}.compare_by_identity
