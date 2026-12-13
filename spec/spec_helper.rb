@@ -20,6 +20,9 @@ Grape.config.lint = true # lint all apis by default
 # Grape::Endpoint instance methods via helpers surface as warnings.
 # Specs that need to toggle it explicitly should restore it to +true+ in their +after+.
 Grape.config.warn_on_helper_overrides = true
+# Off for the suite: a spec that subscribes to Grape's notifications is tagged
+# +:instrumentation+, which turns them on for its examples.
+Grape.config.instrumentation = false
 Grape::Util::Registry.include(Deregister)
 
 # The default value for this setting is true in a standard Rails app,
@@ -34,6 +37,13 @@ RSpec.configure do |config|
 
   config.before(:all) { Grape::Util::InheritableSetting.reset_global! }
   config.before { Grape::Util::InheritableSetting.reset_global! }
+
+  config.around(:example, :instrumentation) do |example|
+    Grape.config.instrumentation = true
+    example.run
+  ensure
+    Grape.config.instrumentation = false
+  end
 
   # Enable flags like --only-failures and --next-failure
   config.example_status_persistence_file_path = '.rspec_status'

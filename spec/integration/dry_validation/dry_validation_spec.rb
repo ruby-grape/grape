@@ -58,7 +58,7 @@ describe 'Dry::Schema', if: defined?(Dry::Schema) do
         expect(last_response.body).to eq('number is missing')
       end
 
-      it 'notifies its validator' do
+      it 'notifies its validator', :instrumentation do
         payloads = []
         subscriber = ActiveSupport::Notifications.subscribe('endpoint_run_validators.grape') { |*, payload| payloads << payload }
         post '/required', number: '1'

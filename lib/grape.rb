@@ -70,6 +70,10 @@ module Grape
   # When false, such a request is answered 400. Grape 5.0 makes false the
   # default.
   setting :allow_undeclared_params, default: true
+  # Publish Grape's ActiveSupport::Notifications events. When false, a request
+  # skips asking whether anyone listens to each of them. Read when an API
+  # compiles.
+  setting :instrumentation, default: true
 
   # The HTTP QUERY method (RFC 10008): a safe, idempotent request whose content
   # carries the query. Rack has no constant for it yet, hence the literal.

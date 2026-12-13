@@ -99,6 +99,7 @@ module Grape
         @format = config.format
         @formatters = config.formatters
         @parsers = config.parsers
+        @instrumentation = Grape.config[:instrumentation]
         mime_types
         # Only an API that pins no format negotiates one from the Accept header.
         @format_for_accept = FormatForAcceptCache[mime_types] unless format
@@ -201,9 +202,10 @@ module Grape
 
       # Guards on +listening?+ so that with no subscriber the payload Hash and
       # notification machinery are skipped and the block runs directly (no added
-      # allocations); the block is forwarded anonymously.
+      # allocations); the block is forwarded anonymously. With
+      # +Grape.config.instrumentation+ off, +listening?+ isn't asked either.
       def instrument_format_response(env, formatter, &)
-        return yield unless ActiveSupport::Notifications.notifier.listening?('format_response.grape')
+        return yield unless @instrumentation && ActiveSupport::Notifications.notifier.listening?('format_response.grape')
 
         ActiveSupport::Notifications.instrument('format_response.grape', formatter:, env:, &)
       end

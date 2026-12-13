@@ -647,6 +647,7 @@ Currently the configurable settings are:
 * `raise_rendering_errors`: Lets an error response that cannot be rendered propagate out of the middleware stack instead of being answered with a failsafe `500`, defaults to `false`. See [When the error response itself cannot be rendered](#when-the-error-response-itself-cannot-be-rendered).
 * `raise_rescue_handler_errors`: Lets an exception raised inside a `rescue_from` block propagate out of the middleware stack instead of being redispatched, defaults to `false`. See [Re-raising from inside a `rescue_from` block](#re-raising-from-inside-a-rescue_from-block).
 * `allow_undeclared_params`: Hands an endpoint the params a request carries that it did not declare, defaults to `true` and to `false` from Grape 5.0. Set to `false`, such a request is answered `400`. See [Rejecting Undeclared Parameters](#rejecting-undeclared-parameters).
+* `instrumentation`: Publishes Grape's [ActiveSupport::Notifications events](#active-support-instrumentation), defaults to `true`. Set to `false`, a request no longer asks whether anyone listens to them. See [Turning Notifications Off](#turning-notifications-off).
 
 To change a setting value make sure that at some point during load time the following code runs
 
@@ -4690,6 +4691,18 @@ ActiveSupport::Notifications.subscribe(/v1/) do |name, start, finish, id, payloa
   # your code to save the notification
 end
 ```
+
+#### Turning Notifications Off
+
+Before each of these events, a request asks ActiveSupport whether anyone listens to it: four times on a plain `GET`. With no subscriber that is all the events cost, yet it is a measurable share of a small request's time. An application that subscribes to none of them can stop asking:
+
+```ruby
+Grape.configure do |config|
+  config.instrumentation = false
+end
+```
+
+Grape then publishes none of the events above, so a subscriber, or a monitoring product that relies on them, receives nothing. The setting is read when an API compiles: set it before then, as in an initializer.
 
 ### Monitoring Products
 
