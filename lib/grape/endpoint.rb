@@ -164,7 +164,7 @@ module Grape
       app = @_state.app
       # Checked here rather than in an instrument helper, as every request
       # comes through: the helper's frame and block cost as much again.
-      return app.call(env) unless ActiveSupport::Notifications.notifier.listening?('endpoint_call.grape')
+      return app.call(env) unless @_state.instrumentation && ActiveSupport::Notifications.notifier.listening?('endpoint_call.grape')
 
       instrument_call(app)
     end
@@ -352,7 +352,9 @@ module Grape
     # Instrument helpers. Each guards on +listening?+ so that with no subscriber
     # the payload Hash and notification machinery are skipped and the block runs
     # directly (no added allocations); the block is forwarded anonymously so
-    # nothing is allocated unless a subscriber is present.
+    # nothing is allocated unless a subscriber is present. With
+    # +Grape.config.instrumentation+ off, the guard skips +listening?+ too:
+    # asking it costs a request about six method calls per event.
     #
     # +endpoint_call.grape+ wraps the endpoint's whole Rack stack, so its
     # +response+ is the one the client gets, after +rescue_from+ and the
@@ -366,19 +368,19 @@ module Grape
     end
 
     def instrument_run(&)
-      return yield unless ActiveSupport::Notifications.notifier.listening?('endpoint_run.grape')
+      return yield unless @_state.instrumentation && ActiveSupport::Notifications.notifier.listening?('endpoint_run.grape')
 
       ActiveSupport::Notifications.instrument('endpoint_run.grape', endpoint: self, env:, &)
     end
 
     def instrument_render(&)
-      return yield unless ActiveSupport::Notifications.notifier.listening?('endpoint_render.grape')
+      return yield unless @_state.instrumentation && ActiveSupport::Notifications.notifier.listening?('endpoint_render.grape')
 
       ActiveSupport::Notifications.instrument('endpoint_render.grape', endpoint: self, &)
     end
 
     def instrument_run_validators(validators, request, &)
-      return yield unless ActiveSupport::Notifications.notifier.listening?('endpoint_run_validators.grape')
+      return yield unless @_state.instrumentation && ActiveSupport::Notifications.notifier.listening?('endpoint_run_validators.grape')
 
       # The validators themselves, without the scope each runs in.
       validators = validators.map { |entry| entry.is_a?(Grape::Validations::ScopedValidator) ? entry.validator : entry }
@@ -386,7 +388,7 @@ module Grape
     end
 
     def instrument_run_filters(filters, type, &)
-      return yield unless ActiveSupport::Notifications.notifier.listening?('endpoint_run_filters.grape')
+      return yield unless @_state.instrumentation && ActiveSupport::Notifications.notifier.listening?('endpoint_run_filters.grape')
 
       ActiveSupport::Notifications.instrument('endpoint_run_filters.grape', endpoint: self, filters:, type:, &)
     end
@@ -400,7 +402,8 @@ module Grape
         callbacks: build_callbacks,
         build_params_with: inheritable_setting.build_params_with,
         undeclared_params: build_undeclared_params,
-        declared_params: build_declared_params
+        declared_params: build_declared_params,
+        instrumentation: Grape.config[:instrumentation]
       )
       @prototype = build_prototype(build_helpers)
     end

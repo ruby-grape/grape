@@ -1148,7 +1148,7 @@ describe Grape::Endpoint do
     end
   end
 
-  context 'instrumentation' do
+  context 'instrumentation', :instrumentation do
     let(:events) { [] }
     let!(:subscriber) do
       ActiveSupport::Notifications.subscribe(/grape/) do |*args|
@@ -1170,6 +1170,22 @@ describe Grape::Endpoint do
 
     after do
       ActiveSupport::Notifications.unsubscribe(subscriber)
+    end
+
+    context 'with Grape.config.instrumentation off' do
+      around do |example|
+        instrumentation = Grape.config.instrumentation
+        Grape.config.instrumentation = false
+        example.run
+      ensure
+        Grape.config.instrumentation = instrumentation
+      end
+
+      it 'publishes none of its events' do
+        get '/'
+        expect(last_response.status).to eq 200
+        expect(events).to be_empty
+      end
     end
 
     it 'notifies AS::N' do
