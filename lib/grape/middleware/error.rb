@@ -235,7 +235,7 @@ module Grape
       def render_response(payload)
         rack_response(payload.status, payload.headers, format_message(payload))
       rescue StandardError => e
-        raise if Grape.config.raise_rendering_errors
+        raise if Grape.config[:raise_rendering_errors]
 
         record_rendering_failure(e)
         render_failsafe_response
@@ -379,7 +379,7 @@ module Grape
         rescue Grape::Exceptions::Halt => e
           e.response
         rescue StandardError => e
-          raise if Grape.config.raise_rescue_handler_errors
+          raise if Grape.config[:raise_rescue_handler_errors]
 
           return redispatch(e, endpoint, redispatched)
         end

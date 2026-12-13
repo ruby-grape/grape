@@ -71,7 +71,7 @@ module Grape
       def inject_api_helpers_to_mod(mod, &block)
         mod.extend(BaseHelper) unless mod.is_a?(BaseHelper)
         yield if block
-        warn_on_endpoint_overrides(mod) if Grape.config.warn_on_helper_overrides
+        warn_on_endpoint_overrides(mod) if Grape.config[:warn_on_helper_overrides]
         mod.api_changed(self)
       end
 

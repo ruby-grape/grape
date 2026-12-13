@@ -52,6 +52,9 @@ loader.setup
 I18n.load_path << File.expand_path('grape/locale/en.yml', __dir__)
 
 module Grape
+  # Grape reads its own settings with +Grape.config[:name]+: dry-configurable
+  # answers the reader, +Grape.config.name+, from method_missing, which
+  # allocates three objects a read.
   extend Dry::Configurable
 
   setting :param_builder, default: :hash_with_indifferent_access
