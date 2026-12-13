@@ -7,7 +7,7 @@ The [grape-on-rack](https://github.com/ruby-grape/grape-on-rack) example app, se
 | File | Role |
 |---|---|
 | `Gemfile` | Resolves `grape` from the repository root (`path: '../..'`), so unstaged changes are picked up. |
-| `config.ru` | Loads the APIs, compiles `Acme::API` before serving, runs `Acme::App`. |
+| `config.ru` | Loads the APIs, turns `Grape.config.lint` and Grape's notifications (`Grape.config.instrumentation`) off, compiles `Acme::API` before serving, runs `Acme::App`. |
 | `api/` | One mounted `Grape::API` per feature: JSON in and out, path and header versioning, content types, entities, headers, `rescue_from`, streaming, uploads, a wrapping middleware. |
 | `app/` | `Acme::API` mounts them under `/api`. `Acme::App` puts `Rack::Cors` in front and serves `public/` when the API answers with `x-cascade: pass` or a 404/500. |
 | `profile_api_calls.rb` | Load generator: a thread pool that runs every test case `TOTAL_ITERATIONS` times and prints a status-code breakdown. |

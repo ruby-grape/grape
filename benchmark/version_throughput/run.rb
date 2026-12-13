@@ -137,15 +137,19 @@ def parse_result(stdout, scenario)
   _, scenario_key, ips, us, stddev, jit = line.strip.split(',')
   return nil unless scenario_key == scenario.fetch(:key)
 
-  { ips: ips.to_f, us: us.to_f, stddev: stddev.to_f, jit: jit, deps: parse_deps(stdout) }
+  {
+    ips: ips.to_f, us: us.to_f, stddev: stddev.to_f, jit: jit,
+    deps: parse_pairs(stdout, 'DEPS,'), config: parse_pairs(stdout, 'CONFIG,')
+  }
 end
 
-# The gems bench.rb ran against, as { name => version }.
-def parse_deps(stdout)
-  line = stdout.lines.reverse.find { |l| l.start_with?('DEPS,') }
+# A `<prefix><name>=<value>,...` line bench.rb printed, as { name => value }:
+# the gems it ran against for DEPS, Grape.config for CONFIG.
+def parse_pairs(stdout, prefix)
+  line = stdout.lines.reverse.find { |l| l.start_with?(prefix) }
   return {} unless line
 
-  line.strip.delete_prefix('DEPS,').split(',').to_h { |pair| pair.split('=', 2) }
+  line.strip.delete_prefix(prefix).split(',').to_h { |pair| pair.split('=', 2) }
 end
 
 # The interpreter is always available; a JIT is only usable if the flag both
@@ -327,36 +331,64 @@ File.open(report_path, 'w') do |f|
     f.puts "\nOver time, #{first_version} → #{last_version}: #{overall.join(', ')}." unless overall.empty?
   end
 
-  # Every version a gem ran at across a Grape version's passes: one, unless
-  # its passes were benched on different runs whose bundles resolved apart.
-  deps_of = versions.to_h do |version|
-    # A version that failed to install is stored as { error: '...' }, whose
-    # value is no pass.
-    passes = results.values.filter_map { |rows| rows[version] }.flat_map(&:values).grep(Hash)
-    seen = {}
-    passes.each { |pass| pass[:deps]&.each { |name, gem_version| (seen[name] ||= []) << gem_version } }
-    [version, seen.transform_values { |gem_versions| gem_versions.uniq.sort_by { |v| Gem::Version.new(v) } }]
+  # Every value a pass recorded under +field+, per Grape version, as
+  # { version => { name => [value, ...] } }: one value, unless the version's
+  # passes were benched on different runs that recorded different ones.
+  recorded_of = lambda do |field|
+    versions.to_h do |version|
+      # A version that failed to install is stored as { error: '...' }, whose
+      # value is no pass.
+      passes = results.values.filter_map { |rows| rows[version] }.flat_map(&:values).grep(Hash)
+      seen = {}
+      passes.each { |pass| pass[field]&.each { |name, value| (seen[name] ||= []) << value } }
+      [version, seen.transform_values { |values| values.uniq.sort }]
+    end
   end
-  dep_versions = versions.reject { |version| deps_of[version].empty? }
-  unless dep_versions.empty?
-    reference = deps_of.fetch('master', {})
+
+  # One row per name, one column per version that recorded any. A cell in
+  # bold differs from master's; a name a version lacks shows a dash.
+  recorded_table = lambda do |heading, recorded, names, &cell_of|
+    columns = versions.reject { |version| recorded[version].empty? }
+    reference = recorded.fetch('master', {})
+    row.call([heading] + columns)
+    row.call(Array.new(columns.size + 1, '---'))
+    names.each do |name|
+      cells = columns.map do |version|
+        seen = recorded[version][name]
+        next '—' unless seen
+
+        cell = cell_of.call(seen)
+        reference.key?(name) && reference[name] != seen ? "**#{cell}**" : cell
+      end
+      row.call([name] + cells)
+    end
+  end
+
+  config_of = recorded_of.call(:config)
+  unless config_of.values.all?(&:empty?)
+    f.puts "\n## Configuration\n\n"
+    f.puts '`Grape.config` as `bench.rb` read it on every pass, after `app.rb` turned `lint` and `instrumentation` off. ' \
+           'A version benched before the configuration was recorded shows none.'
+    f.puts
+    # In the order master declares them, then any setting master no longer has.
+    settings = versions.reverse.flat_map { |version| config_of[version].keys }.uniq
+    recorded_table.call('Setting', config_of, settings) { |values| values.map { |value| "`#{value}`" }.join(' / ') }
+    f.puts
+    f.puts '**Notifications.** Nothing in the benchmark subscribes to Grape\'s notifications. ' \
+           'A version with the `instrumentation` setting, from 4.2.0, runs with it off and publishes none. ' \
+           'A version without it, every release before 4.2.0, still asks ActiveSupport whether anyone listens ' \
+           'before each one, and that question is part of its row\'s time.'
+  end
+
+  deps_of = recorded_of.call(:deps)
+  unless deps_of.values.all?(&:empty?)
     f.puts "\n## Dependencies\n\n"
     f.puts 'The gems each version ran against, recorded by `bench.rb` on every pass. ' \
            'A version in bold differs from `master`\'s; a newer json or rack moves throughput too, ' \
            'so check this table before reading a delta as Grape\'s. A version benched before gems were recorded shows none.'
     f.puts
-    row.call(['Gem'] + dep_versions)
-    row.call(Array.new(dep_versions.size + 1, '---'))
-    dep_versions.flat_map { |version| deps_of[version].keys }.uniq.sort.each do |name|
-      cells = dep_versions.map do |version|
-        seen = deps_of[version][name]
-        next '—' unless seen
-
-        cell = seen.join(' / ')
-        reference.key?(name) && reference[name] != seen ? "**#{cell}**" : cell
-      end
-      row.call([name] + cells)
-    end
+    gems = versions.flat_map { |version| deps_of[version].keys }.uniq.sort
+    recorded_table.call('Gem', deps_of, gems) { |gem_versions| gem_versions.sort_by { |v| Gem::Version.new(v) }.join(' / ') }
   end
 
   f.puts "\n## Notes"

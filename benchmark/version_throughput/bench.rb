@@ -5,8 +5,9 @@
 # compared across versions), sanity-checks the scenario named by the first
 # argument, then prints a
 # `RESULT,<scenario>,<ips>,<us_per_iter>,<stddev_pct>,<jit>` line the
-# orchestrator parses, and a `DEPS,<gem>=<version>,...` line naming every gem
-# the bundle activated.
+# orchestrator parses, a `DEPS,<gem>=<version>,...` line naming every gem
+# the bundle activated, and a `CONFIG,<setting>=<value>,...` line with
+# `Grape.config` as the pass ran with it.
 $LOAD_PATH.unshift(File.expand_path('.', __dir__))
 require 'benchmark/ips'
 require 'app'
@@ -49,3 +50,8 @@ puts format('RESULT,%s,%.2f,%.4f,%.2f,%s', scenario_name, entry.ips, 1_000_000.0
 # different json or rack, which moves a request as much as Grape does.
 deps = Gem.loaded_specs.values.reject { |spec| spec.name == 'grape' }.sort_by(&:name)
 puts "DEPS,#{deps.map { |spec| "#{spec.name}=#{spec.version}" }.join(',')}"
+
+# Each version has its own settings, and app.rb can turn off only the ones a
+# version has. Listed as Grape declares them: Grape.config.to_h lists them in
+# the order they were first read or set.
+puts "CONFIG,#{Grape.settings.keys.map { |name| "#{name}=#{Grape.config[name].inspect}" }.join(',')}"

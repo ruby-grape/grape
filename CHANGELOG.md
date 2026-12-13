@@ -28,6 +28,7 @@
 * [#3127](https://github.com/ruby-grape/grape/pull/3127): Deprecate custom validators that read their scope or are built with it - [@ericproulx](https://github.com/ericproulx).
 * [#3150](https://github.com/ruby-grape/grape/pull/3150): Show the gems each version ran against, and bench from 3.3.5 on, in the version throughput benchmark - [@ericproulx](https://github.com/ericproulx).
 * [#3151](https://github.com/ruby-grape/grape/pull/3151): Add `Grape.config.instrumentation` to publish none of Grape's notifications and skip asking whether anyone listens - [@ericproulx](https://github.com/ericproulx).
+* [#3153](https://github.com/ruby-grape/grape/pull/3153): Turn Grape's notifications and lint off in the throughput benchmarks, and show each version's configuration - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.
 
 #### Fixes
