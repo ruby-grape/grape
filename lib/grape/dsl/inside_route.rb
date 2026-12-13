@@ -76,10 +76,10 @@ module Grape
       #
       # @param status [Integer] The HTTP Status Code to return for this request.
       def status(status = nil)
-        return @status || default_status if status.nil?
+        return @_status || default_status if status.nil?
         raise ArgumentError, 'status code must be Integer or Symbol' unless status.is_a?(Symbol) || status.is_a?(Integer)
 
-        @status = Rack::Utils.status_code(status)
+        @_status = Rack::Utils.status_code(status)
       end
 
       # Set response content-type
@@ -101,12 +101,12 @@ module Grape
       #   GET /body # => "Body"
       def body(value = nil)
         if value
-          @body = value
+          @_body = value
         elsif value == false
-          @body = ''
+          @_body = ''
           status 204
         else
-          @body
+          @_body
         end
       end
 
@@ -137,7 +137,7 @@ module Grape
         raise ArgumentError, 'argument must be a file path' unless value.is_a?(String)
 
         file_body = Grape::ServeStream::FileBody.new(value)
-        @stream = Grape::ServeStream::StreamResponse.new(file_body)
+        @_stream = Grape::ServeStream::StreamResponse.new(file_body)
       end
 
       # Allows you to define the response as a streamable object.
@@ -156,15 +156,15 @@ module Grape
       # * https://github.com/rack/rack/blob/99293fa13d86cd48021630fcc4bd5acc9de5bdc3/lib/rack/chunked.rb
       # * https://github.com/rack/rack/blob/99293fa13d86cd48021630fcc4bd5acc9de5bdc3/lib/rack/etag.rb
       def stream(value = nil)
-        return if value.nil? && @stream.nil?
+        return if value.nil? && @_stream.nil?
 
         header Rack::CONTENT_LENGTH, nil
         header Rack::TRANSFER_ENCODING, nil
         header Rack::CACHE_CONTROL, 'no-cache' # Skips ETag generation (reading the response up front)
 
-        return @stream if value.nil?
+        return @_stream if value.nil?
 
-        @stream = Grape::ServeStream::StreamResponse.new(stream_body(value))
+        @_stream = Grape::ServeStream::StreamResponse.new(stream_body(value))
       end
 
       # Returns route information for the current request.
@@ -211,7 +211,7 @@ module Grape
       def default_status
         request_method = env[Rack::REQUEST_METHOD]
         return 201 if request_method == Rack::POST
-        return 204 if request_method == Rack::DELETE && Grape::Util::Scrub.blank?(@body)
+        return 204 if request_method == Rack::DELETE && Grape::Util::Scrub.blank?(@_body)
 
         200
       end
