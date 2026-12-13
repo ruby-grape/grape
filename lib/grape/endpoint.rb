@@ -431,7 +431,7 @@ module Grape
     end
 
     def build_undeclared_params
-      return if Grape.config.allow_undeclared_params
+      return if Grape.config[:allow_undeclared_params]
 
       Grape::Validations::UndeclaredParams.new(
         declared_params: inheritable_setting.route_declared_params,

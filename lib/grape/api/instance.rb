@@ -287,7 +287,7 @@ module Grape
       # breaks a middleware that calls +to_ary+ on the body, as Rack::ETag does.
       # Called once, from the constructor.
       def lint?
-        self.class.inheritable_setting.lint? || Grape.config.lint
+        self.class.inheritable_setting.lint? || Grape.config[:lint]
       end
     end
   end

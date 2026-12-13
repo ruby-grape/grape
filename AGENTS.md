@@ -77,6 +77,7 @@ Beyond what RuboCop enforces, prefer:
 - `Rack::Headers.new(hash)` returns an empty Hash whose *default value* is `hash`. Copy with `Rack::Headers.new.merge!(hash)`, which allocates once (`merge` allocates twice).
 - Both mustermann requires in `lib/grape.rb` are needed: `mustermann/ast/pattern` alone raises `NameError` on `URI`. The suite stays green without the first one only because dry-types happens to load `uri` earlier.
 - On a request path, never read an exception's `backtrace` eagerly, and never rescue just to re-raise. At request depth either one costs about 25 µs, against 1–3 µs for a plain `raise` and `rescue`. Pass `original_exception:` along, and match in the `rescue` clause with a module that defines `self.===`.
+- In `lib/`, read a setting with `Grape.config[:name]`, never `Grape.config.name`. dry-configurable answers the reader from `method_missing`, which allocates three objects a read. Duel fails a benchmark whose allocation count rises even when its timing doesn't, so one reader call per endpoint failed every compile benchmark on #3151.
 
 ## Performance
 
