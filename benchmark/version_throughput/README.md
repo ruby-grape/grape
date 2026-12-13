@@ -6,8 +6,8 @@ Cross-version throughput benchmark for Grape. Measures `API.call(env)` requests-
 
 | File | Role |
 |---|---|
-| `app.rb` | The APIs under test, one per route shape. Kept deliberately small and version-agnostic — only DSL surface stable across Grape 3.x, so the same file can run against `3.0.1 … master` without edits. |
-| `bench.rb` | Single-scenario benchmark. `bench.rb <scenario>` loads `app.rb`, sanity-checks that scenario's response, runs `Benchmark.ips` (2s warmup + 5s measure), prints one `RESULT,<scenario>,<ips>,<μs>,<stddev>,<jit>` line for the orchestrator. The orchestrator discards a line naming a different scenario than the one it asked for, and the trailing field names the JIT that was actually enabled, so it can tell a flag that took effect from one that was silently ignored. |
+| `app.rb` | The APIs under test, one per route shape. Kept deliberately small and version-agnostic — only DSL surface stable since Grape 3.3.5, so the same file can run against `3.3.5 … master` without edits. |
+| `bench.rb` | Single-scenario benchmark. `bench.rb <scenario>` loads `app.rb`, sanity-checks that scenario's response, runs `Benchmark.ips` (2s warmup + 5s measure), prints one `RESULT,<scenario>,<ips>,<μs>,<stddev>,<jit>` line for the orchestrator, then a `DEPS,<gem>=<version>,...` line naming every gem the bundle activated. The orchestrator discards a line naming a different scenario than the one it asked for, and the trailing field names the JIT that was actually enabled, so it can tell a flag that took effect from one that was silently ignored. |
 | `run.rb` | Orchestrator. For each version it benches: writes a `Gemfile`, runs `bundle install` under `tmp/bench-versions/<version>/`, exec's `bench.rb` once per route shape and available JIT mode — plain, `--yjit`, `--zjit` — parses results, stores them in `tmp/bench-versions/results.json`, then writes `RESULTS.md` from everything stored. |
 | `RESULTS.md` | Generated report — rewritten on every run from the stored results. |
 
@@ -51,11 +51,13 @@ A released gem's numbers don't change between runs, so `run.rb` keeps every pass
 
 `RESULTS.md` has one section per route shape. Each section's table has a row per version, listed oldest to newest so it reads as a timeline:
 
-| Version | No JIT (i/s) | μs/req | vs prev | vs 3.0.1 | YJIT (i/s) | μs/req | vs prev | vs 3.0.1 | YJIT speedup | ZJIT (i/s) | μs/req | vs prev | vs 3.0.1 | ZJIT speedup |
+| Version | No JIT (i/s) | μs/req | vs prev | vs 3.3.5 | YJIT (i/s) | μs/req | vs prev | vs 3.3.5 | YJIT speedup | ZJIT (i/s) | μs/req | vs prev | vs 3.3.5 | ZJIT speedup |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | … | … | … | … | … | … | … | … | … | … | … | … | … | … | … |
 
-The two delta columns per pass are the point of the report: `vs prev` is the release-over-release change, `vs <first>` the cumulative change since the oldest version in that table (the header names it — `vs 3.0.1` with the default list). A one-line summary under each table restates first → last for every pass.
+The two delta columns per pass are the point of the report: `vs prev` is the release-over-release change, `vs <first>` the cumulative change since the oldest version in that table (the header names it — `vs 3.3.5` with the default list). A one-line summary under each table restates first → last for every pass.
+
+After the route shapes, a **Dependencies** table lists, gem by gem, the version each Grape version ran against, as `bench.rb` recorded it on each pass. A version in bold differs from `master`'s, and a version whose passes ran on different releases of a gem shows them all, as in `3.1.0 / 3.3.0`. A pass stored before gems were recorded contributes none.
 
 A JIT's columns are only emitted if the running Ruby can actually run it: `run.rb` boots `ruby <flag>` and checks `RubyVM::YJIT.enabled?` / `RubyVM::ZJIT.enabled?`, not merely that the constant exists — both are defined on a supporting build whether or not the flag was given. With no JIT available the tables fall back to the compact layout, keeping the `± stddev` column and both deltas.
 
@@ -65,11 +67,12 @@ A JIT's columns are only emitted if the running Ruby can actually run it: `run.r
 - **Noise floor is ~5-8%.** A single 5s window on macOS can easily move a few percent under thermal throttling or background load. Rerun before drawing conclusions on small deltas — a plain run re-benches `master`; name a release in `GRAPE_VERSIONS` to re-bench its row.
 - **Released rows can predate the `master` row.** They're carried over from whichever run stored them, so a change in machine load, OS or power settings since then shows up as a `master` delta. After a change like that, re-bench everything with `GRAPE_VERSIONS` set to the full list.
 - **`master` right after a release benches the same code twice.** When nothing has landed on `master` since the newest benched release, the two rows exercise identical code and their spread is a direct read of the noise floor — not a regression or a win.
+- **Check the Dependencies table before blaming Grape.** Each version's bundle under `tmp/bench-versions/<version>/` keeps its `Gemfile.lock`, so two rows can run on gems resolved months apart, and every request serializes JSON through whichever `json` its row resolved. Delete a version's `Gemfile.lock` to resolve it again, and re-bench that row.
 - **Run on a quiet machine.** Close other apps, plug in the laptop, don't touch the keyboard during the run. Every route shape takes ~7s of wall-clock measurement per JIT mode per benched version, plus bundle install on first use; narrow `GRAPE_SCENARIOS` when only one table matters.
 - **`master` vs released gems is not apples-to-apples for code paths that changed.** If a refactor moved code between files, both numbers still measure the same `app.rb` request — that's the point — but interpret deltas as "end-to-end request cost" rather than per-method.
 - **A JIT's speedup is measured against the No JIT pass on the same row.** Every pass shares the same Ruby binary; only the JIT flag differs. Ruby refuses to boot with both `--yjit` and `--zjit`, so each JIT gets its own pass rather than being stacked.
 - **Deltas are computed per pass, on i/s.** A version that failed to bench is skipped as a reference, so `vs prev` always points at the closest version that actually produced a number — an `error:` row never breaks the chain.
-- **Cumulative deltas compound the noise floor.** Read `vs 3.0.1` for the shape of the trend, not as a precise figure.
+- **Cumulative deltas compound the noise floor.** Read `vs 3.3.5` for the shape of the trend, not as a precise figure.
 
 ## Why ZJIT trails YJIT
 

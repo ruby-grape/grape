@@ -26,6 +26,7 @@
 * [#3125](https://github.com/ruby-grape/grape/pull/3125): Share each scope's attribute iterator and identical validator options between validators - [@ericproulx](https://github.com/ericproulx).
 * [#3126](https://github.com/ruby-grape/grape/pull/3126): Share Grape's validators between the scopes that declare them alike - [@ericproulx](https://github.com/ericproulx).
 * [#3127](https://github.com/ruby-grape/grape/pull/3127): Deprecate custom validators that read their scope or are built with it - [@ericproulx](https://github.com/ericproulx).
+* [#3150](https://github.com/ruby-grape/grape/pull/3150): Show the gems each version ran against, and bench from 3.3.5 on, in the version throughput benchmark - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.
 
 #### Fixes

@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 # Version-agnostic Grape APIs used by version_throughput benchmark. Kept tiny
-# and using only DSL surface that's been stable across Grape 3.x, so the same
-# script can be exec'd against 3.0.1 ... master without changes.
+# and using only DSL surface that's been stable since Grape 3.3.5, so the same
+# script can be exec'd against 3.3.5 ... master without changes.
 require 'grape'
 
 class StaticRouteBenchAPI < Grape::API
