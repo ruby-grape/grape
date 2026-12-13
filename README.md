@@ -2598,7 +2598,7 @@ class API < Grape::API
     end
   end
   post do
-    Widget.create!(owner: Owner.find_by!(params[:owner]))
+    Widget.create!(owner: Owner.find_by!(declared(params, include_missing: false)[:owner]))
   end
 end
 ```
