@@ -3,9 +3,10 @@
 # Single-version throughput bench. Invoked by `run.rb` once per route shape
 # and JIT mode for each Grape version. Loads `app.rb` (which is what gets
 # compared across versions), sanity-checks the scenario named by the first
-# argument, then prints a single
+# argument, then prints a
 # `RESULT,<scenario>,<ips>,<us_per_iter>,<stddev_pct>,<jit>` line the
-# orchestrator parses.
+# orchestrator parses, and a `DEPS,<gem>=<version>,...` line naming every gem
+# the bundle activated.
 $LOAD_PATH.unshift(File.expand_path('.', __dir__))
 require 'benchmark/ips'
 require 'app'
@@ -43,3 +44,8 @@ entry = report.entries.first
 # enabled at a time -- Ruby refuses to boot with both flags.
 jit = %w[YJIT ZJIT].find { |mod| RubyVM.const_defined?(mod) && RubyVM.const_get(mod).enabled? } || 'none'
 puts format('RESULT,%s,%.2f,%.4f,%.2f,%s', scenario_name, entry.ips, 1_000_000.0 / entry.ips, entry.error_percentage, jit.downcase)
+
+# Each version's bundle resolves on its own, so two rows can run on a
+# different json or rack, which moves a request as much as Grape does.
+deps = Gem.loaded_specs.values.reject { |spec| spec.name == 'grape' }.sort_by(&:name)
+puts "DEPS,#{deps.map { |spec| "#{spec.name}=#{spec.version}" }.join(',')}"

@@ -20,7 +20,7 @@
 #   ruby benchmark/version_throughput/run.rb
 #
 # To bench exactly these versions again, released ones included:
-#   GRAPE_VERSIONS="3.0.1,3.3.5,master" ruby benchmark/version_throughput/run.rb
+#   GRAPE_VERSIONS="3.3.5,4.1.0,master" ruby benchmark/version_throughput/run.rb
 #
 # To bench selected route shapes:
 #   GRAPE_SCENARIOS="static,parameterized" ruby benchmark/version_throughput/run.rb
@@ -41,7 +41,7 @@ HERE = __dir__
 TMP  = File.join(ROOT, 'tmp', 'bench-versions')
 STORE_PATH = File.join(TMP, 'results.json')
 
-DEFAULT_VERSIONS = %w[3.0.1 3.1.1 3.2.1 3.3.5 4.0.1 4.1.0 master].freeze
+DEFAULT_VERSIONS = %w[3.3.5 4.0.1 4.1.0 master].freeze
 requested_versions = ENV.fetch('GRAPE_VERSIONS', '').split(',').map(&:strip).reject(&:empty?)
 # Oldest to newest, master last: the delta columns compare each row against
 # the one above it and against the first row.
@@ -137,7 +137,15 @@ def parse_result(stdout, scenario)
   _, scenario_key, ips, us, stddev, jit = line.strip.split(',')
   return nil unless scenario_key == scenario.fetch(:key)
 
-  { ips: ips.to_f, us: us.to_f, stddev: stddev.to_f, jit: jit }
+  { ips: ips.to_f, us: us.to_f, stddev: stddev.to_f, jit: jit, deps: parse_deps(stdout) }
+end
+
+# The gems bench.rb ran against, as { name => version }.
+def parse_deps(stdout)
+  line = stdout.lines.reverse.find { |l| l.start_with?('DEPS,') }
+  return {} unless line
+
+  line.strip.delete_prefix('DEPS,').split(',').to_h { |pair| pair.split('=', 2) }
 end
 
 # The interpreter is always available; a JIT is only usable if the flag both
@@ -317,6 +325,38 @@ File.open(report_path, 'w') do |f|
     row.call(['---'] + Array.new(headers.size - 1, '---:'))
     table_versions.each { |version| row.call(row_for.call(version)) }
     f.puts "\nOver time, #{first_version} → #{last_version}: #{overall.join(', ')}." unless overall.empty?
+  end
+
+  # Every version a gem ran at across a Grape version's passes: one, unless
+  # its passes were benched on different runs whose bundles resolved apart.
+  deps_of = versions.to_h do |version|
+    # A version that failed to install is stored as { error: '...' }, whose
+    # value is no pass.
+    passes = results.values.filter_map { |rows| rows[version] }.flat_map(&:values).grep(Hash)
+    seen = {}
+    passes.each { |pass| pass[:deps]&.each { |name, gem_version| (seen[name] ||= []) << gem_version } }
+    [version, seen.transform_values { |gem_versions| gem_versions.uniq.sort_by { |v| Gem::Version.new(v) } }]
+  end
+  dep_versions = versions.reject { |version| deps_of[version].empty? }
+  unless dep_versions.empty?
+    reference = deps_of.fetch('master', {})
+    f.puts "\n## Dependencies\n\n"
+    f.puts 'The gems each version ran against, recorded by `bench.rb` on every pass. ' \
+           'A version in bold differs from `master`\'s; a newer json or rack moves throughput too, ' \
+           'so check this table before reading a delta as Grape\'s. A version benched before gems were recorded shows none.'
+    f.puts
+    row.call(['Gem'] + dep_versions)
+    row.call(Array.new(dep_versions.size + 1, '---'))
+    dep_versions.flat_map { |version| deps_of[version].keys }.uniq.sort.each do |name|
+      cells = dep_versions.map do |version|
+        seen = deps_of[version][name]
+        next '—' unless seen
+
+        cell = seen.join(' / ')
+        reference.key?(name) && reference[name] != seen ? "**#{cell}**" : cell
+      end
+      row.call([name] + cells)
+    end
   end
 
   f.puts "\n## Notes"
