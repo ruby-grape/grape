@@ -28,17 +28,21 @@ module Grape
         attr_reader :available_media_types, :error_headers, :versions
 
         # Read off ivars rather than delegated through +version_options+ into
-        # +config+: the versioners ask for +vendor+, +strict+ or +parameter+ on
-        # every request, and each read went two Forwardable frames and two Data
+        # +config+: the versioners ask for +vendor+ or +strict+ on every
+        # request, and each read went two Forwardable frames and two Data
         # readers deep for a value fixed when the middleware was built.
-        attr_reader :cascade, :parameter, :strict, :vendor
+        attr_reader :cascade, :strict, :vendor
 
         def_delegators :config, :mount_path, :prefix, :version_options
+        # Versioner::Param, the only versioner that reads it on a request,
+        # keeps it in an ivar of its own. The others copy themselves per
+        # request as well, and an ivar they never read counts toward the 18
+        # that a 160-byte copy embeds.
+        def_delegator :version_options, :parameter
 
         def initialize(app, **options)
           super
           @cascade = version_options.cascade
-          @parameter = version_options.parameter
           @strict = version_options.strict
           # Media types are case-insensitive, and Grape::Util::MediaType parses
           # an Accept header into lowercase; a vendor declared with capitals

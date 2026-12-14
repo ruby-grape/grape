@@ -17,6 +17,13 @@ module Grape
       #
       #   env['api.version'] => 'v1'
       class Param < Base
+        attr_reader :parameter
+
+        def initialize(app, **)
+          super
+          @parameter = version_options.parameter
+        end
+
         def before
           potential_version = try_scrub(query_params[parameter])
           return if potential_version.blank?
