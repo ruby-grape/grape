@@ -95,6 +95,7 @@
 * [#3149](https://github.com/ruby-grape/grape/pull/3149): Keep the version parameter in the param versioner only, out of the header versioner's per-request copy - [@ericproulx](https://github.com/ericproulx).
 * [#3152](https://github.com/ruby-grape/grape/pull/3152): Read Grape's own settings with `Grape.config[]`, which allocates nothing - [@ericproulx](https://github.com/ericproulx).
 * [#3154](https://github.com/ruby-grape/grape/pull/3154): Make middleware, callbacks and `rescue_from` reach an API mounted above them in a namespace - [@ericproulx](https://github.com/ericproulx).
+* [#3155](https://github.com/ruby-grape/grape/pull/3155): Make what a superclass declares after the mount reach its mounted subclass - [@ericproulx](https://github.com/ericproulx).
 * [#3156](https://github.com/ruby-grape/grape/pull/3156): Try the next of `types:` when a custom type raises, and keep a custom type's error message - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.
 

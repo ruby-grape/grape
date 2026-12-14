@@ -93,9 +93,19 @@ module Grape
           @instance = nil
         end
 
+        # Copies again what the superclass declares, which this instance took
+        # as it stood at the mount (see .superclass_settings_onto). Called by
+        # Grape::API.add_setup when the superclass declares something after
+        # the mount, so that it reaches the mounted API as it reaches the API
+        # served directly. Does nothing on an instance that was never mounted.
+        def refresh_superclass_settings
+          top_level_setting.inherit_from superclass_settings_onto(@mounted_scope) if @mounted_scope
+        end
+
         protected
 
         def inherit_settings(other_settings)
+          @mounted_scope = other_settings
           top_level_setting.inherit_from superclass_settings_onto(other_settings)
 
           # Propagate any inherited params down to our endpoints, and reset any
@@ -115,8 +125,9 @@ module Grape
         # everything the superclass declared: helpers, filters, middleware,
         # rescue_from, prefix, format. The superclass's settings are shared
         # with its other subclasses and mounts, so they are copied onto the
-        # scope rather than re-parented, as they stand at the mount: a
-        # superclass reopened afterwards doesn't reach it. The copy stops at a
+        # scope rather than re-parented, as they stand at the mount, and again
+        # whenever the superclass declares something afterwards (see
+        # .refresh_superclass_settings). The copy stops at a
         # superclass that an API this one is mounted in, however far out, also
         # inherits from: what that one declares already reaches it from there,
         # and would otherwise apply twice.
