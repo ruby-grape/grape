@@ -5,6 +5,13 @@
 # script can be exec'd against 3.3.5 ... master without changes.
 require 'grape'
 
+# Measure Grape's own request path: no Rack::Lint around each API, and no
+# asking ActiveSupport whether anyone listens to notifications nothing here
+# subscribes to. Releases before 4.2.0 have no instrumentation setting and
+# keep asking. bench.rb records the configuration each pass ran with.
+Grape.config.lint = false
+Grape.config.instrumentation = false if Grape.settings.key?(:instrumentation)
+
 class StaticRouteBenchAPI < Grape::API
   prefix :api
   format :json
