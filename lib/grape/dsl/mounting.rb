@@ -58,10 +58,21 @@ module Grape
         return inheritable_setting unless app.is_a?(Grape::Mountable)
 
         app.top_level_setting.add_mount_path(Grape::Util::PathNormalizer.call(path))
-        app.inherit_settings(inheritable_setting)
+        app.inherit_settings(mount_scope)
         app.change!
         change!
         app.top_level_setting
+      end
+
+      # The scope a Grape API is mounted in, as the API sees it. In a namespace,
+      # a Util::MountScope, so that what the namespace declares below the mount
+      # reaches it too. At the top level, a point-in-time copy: the API is
+      # mounted again after each later declaration (see
+      # Grape::API.refresh_mount_step), so the copy never falls behind.
+      def mount_scope
+        return inheritable_setting.point_in_time_copy if inheritable_setting.parent.equal?(top_level_setting)
+
+        inheritable_setting.nest(Grape::Util::MountScope.new)
       end
 
       # Re-mount +mounts+, replacing any endpoint already mounted for the same

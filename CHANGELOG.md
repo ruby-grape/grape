@@ -91,6 +91,7 @@
 * [#3145](https://github.com/ruby-grape/grape/pull/3145): Add each middleware to an endpoint's Rack stack in its own `use_` helper - [@ericproulx](https://github.com/ericproulx).
 * [#3148](https://github.com/ruby-grape/grape/pull/3148): Skip validation work for params that need none - [@ericproulx](https://github.com/ericproulx).
 * [#3152](https://github.com/ruby-grape/grape/pull/3152): Read Grape's own settings with `Grape.config[]`, which allocates nothing - [@ericproulx](https://github.com/ericproulx).
+* [#3154](https://github.com/ruby-grape/grape/pull/3154): Make middleware, callbacks and `rescue_from` reach an API mounted above them in a namespace - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.
 
 ### 4.1.0 (2026-10-31)

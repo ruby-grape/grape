@@ -96,7 +96,7 @@ module Grape
         protected
 
         def inherit_settings(other_settings)
-          top_level_setting.inherit_from superclass_settings_onto(other_settings.point_in_time_copy)
+          top_level_setting.inherit_from superclass_settings_onto(other_settings)
 
           # Propagate any inherited params down to our endpoints, and reset any
           # compiled routes.

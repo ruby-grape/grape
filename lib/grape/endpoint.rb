@@ -397,6 +397,7 @@ module Grape
       raise_on_unresolved_named_param
       app = config.app || build_rack_stack
       warn_unauthenticated_mounted_app
+      warn_registered_below_mount
       @_state = @_state.with(
         app:,
         callbacks: build_callbacks,
@@ -587,6 +588,20 @@ module Grape
 
       warn "Grape: #{config.app} is mounted under an API that declares authentication, but authentication " \
            'middleware does not wrap mounted Rack applications. Requests to this mount are not authenticated by Grape.'
+    end
+
+    # A mounted Grape API answers through its own endpoints, so the mount
+    # names their routes when the namespace it is in registered something
+    # below it (see Util::MountScope). The API's scopes hang off the mount
+    # scope, past the copies of what its superclasses declare, and the mount
+    # scope off the scopes of the API mounting it.
+    def warn_registered_below_mount
+      return unless endpoints
+
+      mounting = config.api.top_level_setting
+      scope = @scope_setting.parent
+      scope = scope.parent until scope.nil? || scope.equal?(mounting) || scope.is_a?(Grape::Util::MountScope)
+      RegistrationsBelowWarning.call_for_mount(routes:, mount_scope: scope) if scope.is_a?(Grape::Util::MountScope)
     end
 
     def build_response_cookies

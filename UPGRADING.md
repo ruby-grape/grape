@@ -76,13 +76,24 @@ after_validation { declared(params) }  # {"gizmo"=>"gadget"}
 
 #### Middleware, authentication, callbacks and `rescue_from` reach every route of their scope
 
-A `use` (or `insert`, `insert_before`, `insert_after`), an `http_basic` or other `auth`, a callback such as `before`, or a `rescue_from` used to skip the routes declared above it in the same scope. It still reached the namespaces and mounted APIs declared above it, so an `http_basic` below a route left only that route open ([#1331](https://github.com/ruby-grape/grape/issues/1331)). Since [#3105](https://github.com/ruby-grape/grape/pull/3105) it reaches every route of its scope, wherever it is declared, as `helpers` do since [#3061](https://github.com/ruby-grape/grape/pull/3061). For routes of the same scope, this reverses the 4.0.0 entry below on registrations no longer reaching routes defined above them.
+A `use` (or `insert`, `insert_before`, `insert_after`), an `http_basic` or other `auth`, a callback such as `before`, or a `rescue_from` used to skip the routes declared above it in the same scope, and in a namespace, the APIs mounted above it. It still reached the namespaces declared above it, so an `http_basic` below a route left only that route open ([#1331](https://github.com/ruby-grape/grape/issues/1331)). Since [#3105](https://github.com/ruby-grape/grape/pull/3105) it reaches every route of its scope, wherever it is declared, as `helpers` do since [#3061](https://github.com/ruby-grape/grape/pull/3061), and since [#3154](https://github.com/ruby-grape/grape/pull/3154) the routes of the APIs mounted in it too. For routes of the same scope, this reverses the 4.0.0 entry below on registrations no longer reaching routes defined above them.
 
 ```ruby
 class API < Grape::API
   get(:status) { 'ok' }                      # was open, now answers 401
   namespace(:admin) { get(:stats) { '...' } } # already answered 401
   http_basic { |username, password| ... }
+end
+```
+
+In a namespace, it also reaches the APIs mounted above it:
+
+```ruby
+class API < Grape::API
+  namespace(:reports) do
+    mount Reports::API # was open, now answers 401
+    http_basic { |username, password| ... }
+  end
 end
 ```
 
@@ -103,9 +114,10 @@ Until 5.0, Grape warns about each route this changes when the API compiles:
 
 ```
 Grape: since 4.2.0, GET /status also goes through what is declared below it in the same scope: `auth :http_basic` (see UPGRADING.md). Declare those above the route, or in a namespace holding only the routes they should cover.
+Grape: since 4.2.0, GET /reports/daily also goes through what is declared below its mount in the same scope: `auth :http_basic` (see UPGRADING.md). Declare those above the mount, or in a namespace holding only the routes they should cover.
 ```
 
-Settings such as `format`, `prefix` and `version` are unchanged.
+Settings such as `format`, `prefix` and `version` are unchanged, for mounted APIs too.
 
 #### Settings declared after a namespace no longer reach it
 

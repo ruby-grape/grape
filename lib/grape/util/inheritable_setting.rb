@@ -138,14 +138,15 @@ module Grape
       # one declared further down applies only to what follows it, as it does
       # to a route declared here. Past the API's own scopes, what it inherits
       # from the API mounting it, or from its superclass, still resolves live.
+      # A +mount+ nests a MountScope the same way.
       #
       # @example
       #   version 'v1', using: :path
       #   namespace(:a) { get { 'a' } } # GET /v1/a
       #   version 'v2', using: :path
       #   namespace(:b) { get { 'b' } } # GET /v2/b
-      def nest
-        nested = self.class.new
+      # @param nested [InheritableSetting] the blank scope to nest
+      def nest(nested = self.class.new)
         nested.inherit_from(self)
         nested.settled = point_in_time_copy
         nested
