@@ -11,7 +11,8 @@ module Grape
       # +:types+, and will return the value returned by the first coercer
       # to successfully coerce the parameter value. Therefore if +String+ is
       # an allowed type it should be declared last, since it will always
-      # successfully "coerce" the value.
+      # successfully "coerce" the value. A type whose coercion raises is
+      # skipped, as one that returns an {InvalidValue} is.
       class MultipleTypeCoercer
         extend Grape::Util::FreezeOnNew
 
@@ -37,20 +38,25 @@ module Grape
         #
         # @param val [Object] value to be coerced
         # @return [Object,InvalidValue] the coerced result, or an instance
-        #   of {InvalidValue} if the value could not be coerced.
+        #   of {InvalidValue} if the value could not be coerced. It carries
+        #   the message of the last type that rejected the value with one.
         def call(val)
           # once the value is coerced by the custom method, its type should be checked
           candidate = @method ? @method.call(val) : val
-
-          coerced_val = InvalidValue.new
+          invalid = nil
 
           @type_coercers.each do |coercer|
             coerced_val = coercer.call(candidate)
-
             return coerced_val unless coerced_val.is_a?(InvalidValue)
+
+            invalid = coerced_val if coerced_val.message
+          rescue StandardError
+            # A custom type's parse may raise on a value meant for another
+            # type, as URI.parse does on an Array.
+            next
           end
 
-          coerced_val
+          invalid || InvalidValue.new
         end
       end
     end

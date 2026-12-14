@@ -1349,7 +1349,7 @@ params do
 end
 ```
 
-An array or set of a custom type, such as `Array[SecureUri]`, accepts an `Enumerable` other than a `Hash`. Grape parses each item separately. With `types: [Array[SecureUri], SecureUri]`, a scalar skips the collection and Grape tries `SecureUri`. A `coerce_with` on `types:` receives the raw input first and can return an `Enumerator`, for example with `->(v) { v.split(',').each }`.
+An array or set of a custom type, such as `Array[SecureUri]`, accepts an `Enumerable` other than a `Hash`. Grape parses each item separately.
 
 ### Multipart File Parameters
 
@@ -1432,6 +1432,8 @@ end
 
 client.get('/', status_codes: %w(1 two)) # => [1, "two"]
 ```
+
+A [custom type](#custom-types-and-coercions) may be listed before a collection of it, as in `types: [SecureUri, Array[SecureUri]]`, as long as it rejects an Array: a type whose `parse` raises is skipped, like one that returns an `InvalidValue`. When no type accepts the value, the error carries the message of the last type that rejected it with one. A `coerce_with` given with `types:` receives the raw input first and can return an `Enumerator`, for example with `->(v) { v.split(',').each }`.
 
 ### Multiple Hash Schemas with `oneof`
 
