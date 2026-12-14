@@ -71,6 +71,7 @@
 * [#3105](https://github.com/ruby-grape/grape/pull/3105): Make `use`, `http_basic`, callbacks and `rescue_from` reach every route of their scope, including those declared above them - [@ericproulx](https://github.com/ericproulx).
 * [#3106](https://github.com/ruby-grape/grape/pull/3106): Keep a namespace to the `version`, `format`, `prefix` and other settings declared above it - [@ericproulx](https://github.com/ericproulx).
 * [#3108](https://github.com/ruby-grape/grape/pull/3108): Raise `ArgumentError` when a `values` Proc needs more than one argument - [@ericproulx](https://github.com/ericproulx).
+* [#3109](https://github.com/ruby-grape/grape/pull/3109): Let custom collections fall back to a scalar type and reject hashes previously parsed as key-value pairs - [@lee3Q](https://github.com/lee3Q).
 * [#3111](https://github.com/ruby-grape/grape/pull/3111): Keep what a mounted API's superclass declares, such as its helpers, callbacks and `prefix` - [@ericproulx](https://github.com/ericproulx).
 * [#3114](https://github.com/ruby-grape/grape/pull/3114): Deprecate calling `declared` in a `before_validation` filter, where it answers before coercion and defaults - [@ericproulx](https://github.com/ericproulx).
 * [#3117](https://github.com/ruby-grape/grape/pull/3117): Present errors with an entity that has a root, and with `Grape::Presenters::Presenter` - [@Asimmirzac](https://github.com/Asimmirzac).

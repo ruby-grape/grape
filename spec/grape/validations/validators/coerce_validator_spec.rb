@@ -397,6 +397,20 @@ describe Grape::Validations::Validators::CoerceValidator do
           expect(last_response.body).to eq('Set,URI::HTTP,1')
         end
 
+        it 'rejects a hash for a collection of a custom type' do
+          custom_type = Class.new do
+            def self.parse(value) = "#{value}haha"
+            def self.parsed?(value) = value.is_a?(String)
+          end
+          subject.params do
+            optional :a, type: Array[custom_type]
+          end
+          subject.get('/') { 'ok' }
+
+          get '/', a: { b: '1' }
+          expect(last_response.status).to eq(400)
+        end
+
         it 'Array of a custom type' do
           context = self
           subject.params do
@@ -1213,6 +1227,38 @@ describe Grape::Validations::Validators::CoerceValidator do
         get '/', a: 'anything else'
         expect(last_response).to be_successful
         expect(last_response.body).to eq('String')
+      end
+
+      it 'falls back to a custom type for scalars and preserves an Enumerator from coerce_with' do
+        custom_type = Class.new do
+          def self.parse(value) = "#{value}haha"
+          def self.parsed?(value) = value.is_a?(String)
+        end
+        subject.params do
+          optional :a, types: [Array[custom_type], custom_type]
+        end
+        subject.get('/fallback') { params[:a].to_json }
+
+        stub_const('Color', Class.new do
+          def self.parse(value) = value
+          def self.parsed?(value) = %w[red blue].include?(value)
+        end)
+        subject.params do
+          optional :a, types: [Array[Color], Integer], coerce_with: ->(v) { v.split(',').each }
+        end
+        subject.get('/') { params[:a].to_json }
+
+        get '/fallback', a: '1'
+        expect(last_response).to be_successful
+        expect(last_response.body).to eq('"1haha"')
+
+        get '/fallback', a: %w[1 2]
+        expect(last_response).to be_successful
+        expect(last_response.body).to eq('["1haha","2haha"]')
+
+        get '/?a=red,blue'
+        expect(last_response.status).to eq(200)
+        expect(last_response.body).to eq('["red","blue"]')
       end
 
       it 'fails when no coercion is possible' do

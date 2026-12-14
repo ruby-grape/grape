@@ -1349,6 +1349,8 @@ params do
 end
 ```
 
+An array or set of a custom type, such as `Array[SecureUri]`, accepts an `Enumerable` other than a `Hash`. Grape parses each item separately. With `types: [Array[SecureUri], SecureUri]`, a scalar skips the collection and Grape tries `SecureUri`. A `coerce_with` on `types:` receives the raw input first and can return an `Enumerator`, for example with `->(v) { v.split(',').each }`.
+
 ### Multipart File Parameters
 
 Grape makes use of `Rack::Request`'s built-in support for multipart file parameters. Such parameters can be declared with `type: File`:

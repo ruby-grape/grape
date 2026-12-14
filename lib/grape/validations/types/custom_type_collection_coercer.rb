@@ -36,10 +36,12 @@ module Grape
 
         # Coerces the given value.
         #
-        # @param value [Array<String>] an array of values to be coerced
-        # @return [Array,Set] the coerced result. May be an +Array+ or a
-        #   +Set+ depending on the setting given to the constructor
+        # @param value [Object] the candidate collection
+        # @return [Array,Set,InvalidValue] the parsed items as an +Array+ or a +Set+,
+        #   or an {InvalidValue} for a non-Enumerable, a Hash or an item that fails to parse
         def call(value)
+          return InvalidValue.new if !value.is_a?(Enumerable) || value.is_a?(Hash)
+
           coerced = value.map do |item|
             coerced_item = super(item)
 
