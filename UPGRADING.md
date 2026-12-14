@@ -183,7 +183,7 @@ GET /sensors(.:format)  # not authenticated, then NameError on current_user
 GET /v2/sensors(.json)  # authenticated
 ```
 
-Check the routes of the subclasses you mount: they move under the `prefix` and `version` their superclass declares, answer in its `format`, and go through its callbacks and middleware. When the API mounting one inherits from the same superclass, what that superclass declares still applies once, as it did. A workaround that repeats a superclass's callbacks or middleware in the subclass, or in the API mounting it, now runs them twice, and can go.
+Check the routes of the subclasses you mount: they move under the `prefix` and `version` their superclass declares, answer in its `format`, and go through its callbacks and middleware. That includes what the superclass declares after the subclass is mounted, which reaches it as it would the subclass served directly ([#3155](https://github.com/ruby-grape/grape/pull/3155)). When the API mounting one inherits from the same superclass, what that superclass declares still applies once, as it did. A workaround that repeats a superclass's callbacks or middleware in the subclass, or in the API mounting it, now runs them twice, and can go.
 
 #### A `values` Proc that takes more than one argument raises `ArgumentError`
 

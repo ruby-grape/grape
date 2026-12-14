@@ -131,5 +131,54 @@ describe Grape::API do
         expect(last_response.body).to eq(%w[middleware base].to_json)
       end
     end
+
+    context 'when the superclass declares something after the mount' do
+      let(:base_api) { Class.new(described_class) }
+      let(:sub_api) { Class.new(base_api) { get(:trail) { Array(env['spec.trail']).join(' ') } } }
+      let!(:mounting) do
+        api = sub_api
+        Class.new(described_class) { mount api }
+      end
+
+      def app
+        mounting
+      end
+
+      it 'goes through the authentication declared then' do
+        base_api.http_basic { |username, password| username == 'alice' && password == 'secret' }
+
+        get '/trail'
+        expect(last_response.status).to eq(401)
+        basic_authorize 'alice', 'secret'
+        get '/trail'
+        expect(last_response.status).to eq(200)
+      end
+
+      it 'takes the prefix declared then' do
+        base_api.prefix 'v2'
+
+        get '/v2/trail'
+        expect(last_response.status).to eq(200)
+      end
+
+      it 'reaches a mounted subclass of its subclass' do
+        top = Class.new(described_class)
+        leaf = Class.new(Class.new(top)) { get(:leaf) { Array(env['spec.trail']).join(' ') } }
+        mounting = Class.new(described_class) { mount leaf }
+        top.before { (env['spec.trail'] ||= []) << 'top' }
+
+        expect(Rack::MockRequest.new(mounting).get('/leaf').body).to eq('top')
+      end
+
+      it 'applies what each superclass declares then once when the mounting API inherits from one too' do
+        middle = Class.new(base_api)
+        leaf = Class.new(middle) { get(:leaf) { env['spec.trail'].join(' ') } }
+        mounting = Class.new(base_api) { mount leaf }
+        base_api.before { (env['spec.trail'] ||= []) << 'base' }
+        middle.before { env['spec.trail'] << 'middle' }
+
+        expect(Rack::MockRequest.new(mounting).get('/leaf').body).to eq('base middle')
+      end
+    end
   end
 end
