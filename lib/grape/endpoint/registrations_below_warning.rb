@@ -2,10 +2,11 @@
 
 module Grape
   class Endpoint
-    # Remove in 5.0. Before 4.2.0 a route went through only the middleware,
-    # filters and rescue handlers declared above it in its scope, the ones
-    # its settings copy holds. Those declared below it now reach it too, and
-    # for most of them nothing else would tell.
+    # Remove in 5.0, with Util::MountScope. Before 4.2.0 a route went through
+    # only the middleware, filters and rescue handlers declared above it in
+    # its scope, the ones its settings copy holds, and a mounted route only
+    # those declared above the +mount+ in a namespace. Those declared below
+    # either now reach it too, and for most of them nothing else would tell.
     module RegistrationsBelowWarning
       # The settings stores +use+ (and so +auth+), the callbacks and
       # +rescue_from+ each add an entry to on every call.
@@ -17,12 +18,22 @@ module Grape
       # +above+ is the route's settings copy, +scope+ the live settings of the
       # scope it was declared in.
       def call(routes:, above:, scope:)
-        return unless scope.registered_after?(above, STORE_KEYS)
+        warn_below(routes, above, scope, 'it', 'the route') if scope.registered_after?(above, STORE_KEYS)
+      end
 
+      # +routes+ are those of a Grape API mounted in a namespace, as
+      # +mount_scope+ (see DSL::Mounting#mount_scope).
+      def call_for_mount(routes:, mount_scope:)
+        above = mount_scope.settled
+        scope = mount_scope.parent
+        warn_below(routes, above, scope, 'its mount', 'the mount') if scope.registered_after?(above, STORE_KEYS)
+      end
+
+      def warn_below(routes, above, scope, below, declare_above)
         warn(
-          "Grape: since 4.2.0, #{route_names(routes)} also goes through what is declared below it in the same scope: " \
+          "Grape: since 4.2.0, #{route_names(routes)} also goes through what is declared below #{below} in the same scope: " \
           "#{declared_below(above, scope).join(', ')} (see UPGRADING.md). " \
-          'Declare those above the route, or in a namespace holding only the routes they should cover.'
+          "Declare those above #{declare_above}, or in a namespace holding only the routes they should cover."
         )
       end
 
