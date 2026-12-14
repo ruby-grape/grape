@@ -1278,6 +1278,46 @@ describe Grape::Validations::Validators::CoerceValidator do
         expect(last_response.body).to eq('a is invalid')
       end
 
+      it 'tries the next type when a custom type raises' do
+        uri_type = Class.new do
+          def self.parse(value) = URI.parse(value)
+          def self.parsed?(value) = value.is_a?(URI::HTTPS)
+        end
+        subject.params do
+          requires :a, types: [uri_type, Array[uri_type]]
+        end
+        subject.get('/') { params[:a].map(&:host).join(',') }
+
+        get '/', a: %w[https://a.example https://b.example]
+        expect(last_response).to be_successful
+        expect(last_response.body).to eq('a.example,b.example')
+      end
+
+      it 'keeps the message of a custom type that rejects the value' do
+        color = Class.new do
+          def self.parse(value)
+            return value if %w[red blue].include?(value)
+
+            Grape::Validations::Types::InvalidValue.new('is not a color')
+          end
+
+          def self.parsed?(value) = %w[red blue].include?(value)
+        end
+        subject.params do
+          optional :a, types: [color, Array[color]]
+          optional :b, types: [color, Integer]
+        end
+        subject.get('/') { 'ok' }
+
+        get '/', a: 'green'
+        expect(last_response).to be_bad_request
+        expect(last_response.body).to eq('a is not a color')
+
+        get '/', b: 'green'
+        expect(last_response).to be_bad_request
+        expect(last_response.body).to eq('b is not a color')
+      end
+
       context 'for primitive collections' do
         before do
           subject.params do
