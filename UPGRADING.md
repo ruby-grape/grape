@@ -1,6 +1,39 @@
 Upgrading Grape
 ===============
 
+### Upgrading to >= 4.0.2
+
+#### A mounted API keeps what its superclass declares
+
+An API that subclasses another one inherits what that one declares, but used to only when it was the Rack app itself. Mounted, it lost all of it: the superclass's helpers, callbacks, middleware, `auth`, `rescue_from` handlers, and settings such as `prefix`, `version` and `format` ([#1820](https://github.com/ruby-grape/grape/issues/1820)). A helper call raised `NameError`, and a `before` callback that authenticated was skipped, so the routes answered without it. A mounted API now keeps them ([#3111](https://github.com/ruby-grape/grape/pull/3111)):
+
+```ruby
+class Authenticated < Grape::API
+  prefix 'v2'
+  format :json
+  helpers AuthHelpers
+  before { authenticate! }
+end
+
+class Sensors < Authenticated
+  get(:sensors) { current_user.sensors }
+end
+
+class API < Grape::API
+  mount Sensors
+end
+```
+
+```
+# Before
+GET /sensors(.:format)  # not authenticated, then NameError on current_user
+
+# After
+GET /v2/sensors(.json)  # authenticated
+```
+
+Check the routes of the subclasses you mount: they move under the `prefix` and `version` their superclass declares, answer in its `format`, and go through its callbacks and middleware. That includes what the superclass declares after the subclass is mounted, which reaches it as it would the subclass served directly ([#3155](https://github.com/ruby-grape/grape/pull/3155)). When the API mounting one inherits from the same superclass, what that superclass declares still applies once, as it did. A workaround that repeats a superclass's callbacks or middleware in the subclass, or in the API mounting it, now runs them twice, and can go.
+
 ### Upgrading to >= 4.0.0
 
 #### A positional options Hash is no longer accepted by `auth`, `http_basic` or `desc`
