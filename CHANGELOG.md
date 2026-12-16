@@ -1,3 +1,14 @@
+### 3.3.6 (Next)
+
+#### Features
+
+* Your contribution here.
+
+#### Fixes
+
+* [#3157](https://github.com/ruby-grape/grape/pull/3157): Release 3.3 patches from this branch with ruby-gem-release - [@dblock](https://github.com/dblock).
+* Your contribution here.
+
 ### 3.3.5 (2026-07-30)
 
 #### Fixes
