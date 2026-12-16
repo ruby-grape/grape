@@ -342,6 +342,25 @@ class ConditionalEndpoint::API < Grape::API
 end
 ```
 
+Pass `given` the configuration value itself. Where the API is declared, `configuration[:some_setting]` has no value yet: it stands for what the mount will supply, and is always truthy and equal to nothing. Ruby's `if`, `unless`, `||` and `? :` therefore decide the same way whatever the configuration holds, and comparing or negating the value with `==`, `!=` or `!` raises `Grape::Exceptions::UnevaluatedConfiguration`. Write such logic in a `mounted` or `namespace` block, where `configuration` is a Hash.
+
+```ruby
+class ConditionalAuth::API < Grape::API
+  # bad: always truthy, so http_basic is never declared
+  http_basic { |username, password| ... } unless configuration[:public]
+
+  # bad: raises Grape::Exceptions::UnevaluatedConfiguration
+  given(configuration[:env] == 'production') do
+    http_basic { |username, password| ... }
+  end
+
+  # good
+  mounted do
+    http_basic { |username, password| ... } unless configuration[:public]
+  end
+end
+```
+
 If you want a block of logic running every time an endpoint is mounted (within which you can access the `configuration` Hash)
 
 
@@ -627,6 +646,8 @@ end
 ```
 
 This will be available inside the API with `configuration`, as if it were [mount configuration](#mount-configuration).
+
+A declaration that reads it at class level, such as `http_basic realm: configuration[:realm]`, takes the value it has when the API serves its first request.
 
 ## Parameters
 

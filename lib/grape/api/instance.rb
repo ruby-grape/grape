@@ -22,6 +22,7 @@ module Grape
 
       class << self
         attr_accessor :configuration
+        attr_reader :base
 
         def to_s
           @base&.to_s || super
@@ -124,6 +125,26 @@ module Grape
 
           stop = shared.inheritable_setting unless shared == Grape::API::Instance
           copy_settings_onto(superclass.inheritable_setting, stop, mounted_scope)
+        end
+
+        # Runs the block with the DSL writing where what the superclass declares
+        # reaches this instance: its top-level setting, below the copy of the
+        # superclass's settings (see .superclass_settings_onto) and above the
+        # scope its own routes were declared in, which go through it from
+        # there. A subclass keeps what its superclass declares, not its routes
+        # (see .inherited), so the routes, mounts and params the block declares
+        # are dropped.
+        def declare_as_superclass
+          own = inheritable_setting
+          declared = endpoints.size
+          self.inheritable_setting = top_level_setting
+          begin
+            yield
+          ensure
+            reset_validations!
+            self.inheritable_setting = own
+            endpoints.slice!(declared..)
+          end
         end
 
         def mounting_apis
