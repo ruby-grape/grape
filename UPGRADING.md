@@ -424,6 +424,15 @@ Code that read or set Grape's variables directly, such as `@status` in an `after
 
 `@env` and `@request` keep their names until 5.0, when they become `@_env` and `@_request`. Code that reads them, such as `@request.headers` in a helper, keeps working until then; call `env` and `request` instead. Until 5.0, a route that sets `@env` or `@request` still replaces Grape's.
 
+#### A `:sse` format you declared now gets Grape's server-sent events formatter and error formatter
+
+Grape now renders server-sent events under `:sse` ([#3113](https://github.com/ruby-grape/grape/pull/3113)). An API that declared `content_type :sse, ...` itself, with nothing of its own registered for it, gets Grape's:
+
+* A response body that is not a String renders as events. A String is still served as it is, and so is a body passed to `stream`.
+* An error renders as an `error` event instead of through `default_error_formatter`.
+
+A formatter or error formatter you register for `:sse` with `formatter` or `error_formatter` still takes precedence. A formatter class of your own named `Sse` that inherits `Grape::Formatter::Base` now replaces Grape's globally, with a warning that `sse` is already registered.
+
 ### Upgrading to >= 4.1.0
 
 #### `Rack::Head` wraps the router instead of each endpoint's stack
