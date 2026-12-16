@@ -10,7 +10,8 @@ Grape is a REST-like API framework for Ruby. It's designed to run on Rack or com
 
 ## Stable Release
 
-You're reading the documentation for the stable release of Grape, 4.0.1.
+You're reading the documentation for the next release of Grape, which should be 4.0.2.
+The current stable release is [4.0.1](https://github.com/ruby-grape/grape/blob/v4.0.1/README.md).
 
 ## Project Resources
 
@@ -249,6 +250,46 @@ class Twitter::API < Grape::API
 end
 ```
 
+A Rack application mounted with `mount` is different: it is called directly, and does not go through what the API declares. Its authentication, callbacks and middleware do not run, so requests to the application are not authenticated by Grape. Grape warns when one is mounted under an API that declares authentication. Wrap the application with what it needs before mounting it.
+
+```ruby
+class Twitter::API < Grape::API
+  http_basic do |username, password|
+    # verify user's password here
+  end
+
+  mount Twitter::Users # authenticated by http_basic
+
+  dashboard = Rack::Builder.new do
+    use Rack::Auth::Basic, 'Dashboard' do |username, password|
+      # verify user's password here
+    end
+
+    run Dashboard::Web
+  end
+
+  mount dashboard => '/dashboard' # authenticated by Rack::Auth::Basic, not by http_basic
+end
+```
+
+A mounted API also keeps what the API it subclasses declares: its helpers, callbacks, middleware, `rescue_from` handlers, and settings such as `prefix` and `format`, as it does when it is the Rack app itself. When the API mounting it inherits from the same API, what that one declares applies once.
+
+```ruby
+class Twitter::Authenticated < Grape::API
+  format :json
+  helpers Twitter::AuthHelpers
+  before { authenticate! }
+end
+
+class Twitter::Timeline < Twitter::Authenticated
+  get(:timeline) { current_user.timeline }
+end
+
+class Twitter::API < Grape::API
+  mount Twitter::Timeline # GET /timeline authenticates, and answers JSON
+end
+```
+
 ## Remounting
 
 You can mount the same endpoints in two different locations.
@@ -319,6 +360,25 @@ class ConditionalEndpoint::API < Grape::API
     get 'mount_this_endpoint_conditionally' do
       configuration[:configurable_response]
     end
+  end
+end
+```
+
+Pass `given` the configuration value itself. Where the API is declared, `configuration[:some_setting]` has no value yet: it stands for what the mount will supply, and is always truthy and equal to nothing. Ruby's `if`, `unless`, `||` and `? :` therefore decide the same way whatever the configuration holds, and comparing or negating the value with `==`, `!=` or `!` raises `Grape::Exceptions::UnevaluatedConfiguration`. Write such logic in a `mounted` or `namespace` block, where `configuration` is a Hash.
+
+```ruby
+class ConditionalAuth::API < Grape::API
+  # bad: always truthy, so http_basic is never declared
+  http_basic { |username, password| ... } unless configuration[:public]
+
+  # bad: raises Grape::Exceptions::UnevaluatedConfiguration
+  given(configuration[:env] == 'production') do
+    http_basic { |username, password| ... }
+  end
+
+  # good
+  mounted do
+    http_basic { |username, password| ... } unless configuration[:public]
   end
 end
 ```
@@ -609,6 +669,8 @@ end
 ```
 
 This will be available inside the API with `configuration`, as if it were [mount configuration](#mount-configuration).
+
+A declaration that reads it at class level, such as `http_basic realm: configuration[:realm]`, takes the value it has when the API serves its first request.
 
 ## Parameters
 
@@ -3671,7 +3733,7 @@ end
 
 ### Basic Auth
 
-Grape has built-in Basic authentication (the given `block` is executed in the context of the current `Endpoint`).  Authentication applies to the current namespace and any children, but not parents.
+Grape has built-in Basic authentication (the given `block` is executed in the context of the current `Endpoint`).  Authentication applies to the current namespace and any children, but not parents. It does not cover a Rack application mounted there, which is called directly (see [Mounting](#mounting)).
 
 ```ruby
 http_basic do |username, password|
