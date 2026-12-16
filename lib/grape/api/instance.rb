@@ -140,6 +140,28 @@ module Grape
           copy_settings_onto(superclass.inheritable_setting, stop, mounted_scope)
         end
 
+        # Runs the block with the DSL writing where what the superclass declares
+        # reaches this instance: its top-level setting, below the copy of the
+        # superclass's settings (see .superclass_settings_onto) and above the
+        # scope its own routes were declared in, which go through it from
+        # there. A subclass keeps what its superclass declares, not its routes
+        # (see .inherited), so the routes, mounts and params the block declares
+        # are dropped.
+        def declare_as_superclass
+          own = inheritable_setting
+          declared = endpoints.size
+          by_path = @endpoints_by_path.transform_values(&:dup)
+          self.inheritable_setting = top_level_setting
+          begin
+            yield
+          ensure
+            self.inheritable_setting = own
+            endpoints.slice!(declared..).each { |endpoint| release_mount_instance(endpoint.mounted_app) }
+            @endpoints_by_path = by_path
+            top_level_setting.reset_validations!
+          end
+        end
+
         def mounting_apis
           apis = []
           api = mounted_in

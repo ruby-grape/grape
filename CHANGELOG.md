@@ -98,6 +98,8 @@
 * [#3154](https://github.com/ruby-grape/grape/pull/3154): Make middleware, callbacks and `rescue_from` reach an API mounted above them in a namespace - [@ericproulx](https://github.com/ericproulx).
 * [#3155](https://github.com/ruby-grape/grape/pull/3155): Make what a superclass declares after the mount reach its mounted subclass - [@ericproulx](https://github.com/ericproulx).
 * [#3156](https://github.com/ruby-grape/grape/pull/3156): Try the next of `types:` when a custom type raises, and keep a custom type's error message - [@ericproulx](https://github.com/ericproulx).
+* [GHSA-5xm8-8cc5-hhjg](https://github.com/ruby-grape/grape/security/advisories/GHSA-5xm8-8cc5-hhjg): Fix an API served directly, or one subclassing another, skipping declarations that read `configuration`, such as `http_basic` - [@dblock](https://github.com/dblock).
+* [GHSA-5xm8-8cc5-hhjg](https://github.com/ruby-grape/grape/security/advisories/GHSA-5xm8-8cc5-hhjg): List the routes an API served directly declares with `configuration` in `API.routes` - [@dblock](https://github.com/dblock).
 * Your contribution here.
 
 ### 4.1.0 (2026-10-31)

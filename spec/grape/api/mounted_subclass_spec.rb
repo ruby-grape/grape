@@ -179,6 +179,104 @@ describe Grape::API do
 
         expect(Rack::MockRequest.new(mounting).get('/leaf').body).to eq('base middle')
       end
+
+      context 'when it waits for the configuration of the mount' do
+        let(:credentials) { proc { |username, password| username == 'alice' && password == 'secret' } }
+
+        it 'goes through the authentication a mounted block declares then' do
+          check = credentials
+          base_api.mounted { http_basic(&check) }
+
+          get '/trail'
+          expect(last_response.status).to eq(401)
+          basic_authorize 'alice', 'secret'
+          get '/trail'
+          expect(last_response.status).to eq(200)
+        end
+
+        it 'asks for credentials in the realm the mount configures' do
+          api = Class.new(base_api) { get(:secret) { 'secret' } }
+          mounting = Class.new(described_class) { mount api, with: { realm: 'Mounted' } }
+          base_api.http_basic(realm: base_api.configuration[:realm], &credentials)
+
+          response = Rack::MockRequest.new(mounting).get('/secret')
+          expect(response.status).to eq(401)
+          expect(response.headers['www-authenticate']).to eq('Basic realm="Mounted"')
+        end
+
+        it 'reaches a mount in a namespace' do
+          api = sub_api
+          mounting = Class.new(described_class) { namespace(:admin) { mount api } }
+          check = credentials
+          base_api.mounted { http_basic(&check) }
+
+          expect(Rack::MockRequest.new(mounting).get('/admin/trail').status).to eq(401)
+        end
+
+        it 'reaches a mounted subclass of its subclass' do
+          leaf = Class.new(Class.new(base_api)) { get(:leaf) { 'leaf' } }
+          mounting = Class.new(described_class) { mount leaf }
+          check = credentials
+          base_api.mounted { http_basic(&check) }
+
+          expect(Rack::MockRequest.new(mounting).get('/leaf').status).to eq(401)
+        end
+
+        it 'runs the filters a mounted block declares then ahead of those of the subclass, without a warning' do
+          leaf = Class.new(base_api) do
+            before { env['spec.trail'] << 'leaf' }
+
+            get(:leaf) { env['spec.trail'].join(' ') }
+          end
+          mounting = Class.new(described_class) { mount leaf }
+          base_api.mounted { before { (env['spec.trail'] ||= []) << 'base' } }
+
+          response = nil
+          expect { response = Rack::MockRequest.new(mounting).get('/leaf') }.not_to output.to_stderr
+          expect(response.body).to eq('base leaf')
+        end
+
+        it 'runs a mounted block declared then once when an API the subclass is mounted in inherits from it too' do
+          leaf = Class.new(base_api) { get(:leaf) { env['spec.trail'].join(' ') } }
+          middle = Class.new(base_api) { mount leaf }
+          mounting = Class.new(described_class) { mount middle }
+          base_api.mounted { before { (env['spec.trail'] ||= []) << 'base' } }
+
+          expect(Rack::MockRequest.new(mounting).get('/leaf').body).to eq('base')
+        end
+
+        it 'runs a mounted block declared then once where the subclass is mounted or served afterwards' do
+          base_api.mounted { before { (env['spec.trail'] ||= []) << 'base' } }
+          api = sub_api
+          later = Class.new(described_class) { mount api }
+
+          expect(Rack::MockRequest.new(later).get('/trail').body).to eq('base')
+          expect(Rack::MockRequest.new(sub_api).get('/trail').body).to eq('base')
+        end
+
+        it 'does not take the routes a mounted block declares then' do
+          base_api.mounted { get(:internal) { 'internal' } }
+
+          get '/internal'
+          expect(last_response.status).to eq(404)
+        end
+
+        it 'serves a route the subclass declares afterwards on the path of one a mounted block declared then' do
+          base_api.mounted { get(:shadowed) { 'superclass' } }
+          sub_api.get(:shadowed) { 'subclass' }
+
+          get '/shadowed'
+          expect(last_response.body).to eq('subclass')
+        end
+
+        it 'does not hold a route the subclass declares afterwards to the params a mounted block declared then' do
+          base_api.mounted { params { requires :token } }
+          sub_api.get(:later) { 'later' }
+
+          get '/later'
+          expect(last_response.status).to eq(200)
+        end
+      end
     end
   end
 end
