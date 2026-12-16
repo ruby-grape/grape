@@ -21,6 +21,28 @@ module Grape
           @value
         end
 
+        # A read has no value where an API is declared, so it cannot be
+        # compared or negated there: it is an object, always truthy and equal
+        # to nothing, whatever the configuration turns out to hold. Answering
+        # would quietly decide <tt>given(configuration[:secure] == true)</tt>
+        # and <tt>given(!configuration[:public])</tt> against the declaration,
+        # so these raise instead.
+        #
+        # @raise [Grape::Exceptions::UnevaluatedConfiguration]
+        def ==(_other)
+          raise Grape::Exceptions::UnevaluatedConfiguration.new(@access_keys, '==')
+        end
+
+        # (see #==)
+        def !=(_other)
+          raise Grape::Exceptions::UnevaluatedConfiguration.new(@access_keys, '!=')
+        end
+
+        # (see #==)
+        def !
+          raise Grape::Exceptions::UnevaluatedConfiguration.new(@access_keys, '!')
+        end
+
         def reached_by(parent_access_keys, access_key)
           @access_keys = parent_access_keys + [access_key]
           self

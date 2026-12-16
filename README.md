@@ -10,7 +10,8 @@ Grape is a REST-like API framework for Ruby. It's designed to run on Rack or com
 
 ## Stable Release
 
-You're reading the documentation for the stable release of Grape, 3.3.5.
+You're reading the documentation for the next release of Grape, which should be 3.3.6.
+The current stable release is [3.3.5](https://github.com/ruby-grape/grape/blob/v3.3.5/README.md).
 
 ## Project Resources
 
@@ -249,6 +250,24 @@ class Twitter::API < Grape::API
 end
 ```
 
+A mounted API also keeps what the API it subclasses declares: its helpers, callbacks, middleware, authentication, `rescue_from` handlers, and settings such as `prefix` and `format`, as it does when it is the Rack app itself. When the API mounting it inherits from the same API, what that one declares applies once.
+
+```ruby
+class Twitter::Authenticated < Grape::API
+  format :json
+  helpers Twitter::AuthHelpers
+  before { authenticate! }
+end
+
+class Twitter::Timeline < Twitter::Authenticated
+  get(:timeline) { current_user.timeline }
+end
+
+class Twitter::API < Grape::API
+  mount Twitter::Timeline # GET /timeline authenticates, and answers JSON
+end
+```
+
 ## Remounting
 
 You can mount the same endpoints in two different locations.
@@ -319,6 +338,25 @@ class ConditionalEndpoint::API < Grape::API
     get 'mount_this_endpoint_conditionally' do
       configuration[:configurable_response]
     end
+  end
+end
+```
+
+Pass `given` the configuration value itself. Where the API is declared, `configuration[:some_setting]` has no value yet: it stands for what the mount will supply, and is always truthy and equal to nothing. Ruby's `if`, `unless`, `||` and `? :` therefore decide the same way whatever the configuration holds, and comparing or negating the value with `==`, `!=` or `!` raises `Grape::Exceptions::UnevaluatedConfiguration`. Write such logic in a `mounted` or `namespace` block, where `configuration` is a Hash.
+
+```ruby
+class ConditionalAuth::API < Grape::API
+  # bad: always truthy, so http_basic is never declared
+  http_basic { |username, password| ... } unless configuration[:public]
+
+  # bad: raises Grape::Exceptions::UnevaluatedConfiguration
+  given(configuration[:env] == 'production') do
+    http_basic { |username, password| ... }
+  end
+
+  # good
+  mounted do
+    http_basic { |username, password| ... } unless configuration[:public]
   end
 end
 ```
@@ -608,6 +646,8 @@ end
 ```
 
 This will be available inside the API with `configuration`, as if it were [mount configuration](#mount-configuration).
+
+A declaration that reads it at class level, such as `http_basic realm: configuration[:realm]`, takes the value it has when the API serves its first request.
 
 ## Parameters
 

@@ -50,6 +50,9 @@ en:
         unknown_auth_strategy: 'unknown auth strategy: %{strategy}'
         unknown_options: 'unknown options: %{options}'
         unknown_parameter: 'unknown parameter: %{param}'
+        unevaluated_configuration:
+          problem: '%{read} has no value yet where it is read, so `%{operator}` cannot answer for it'
+          resolution: 'the configuration is read when the API is mounted or served. Use `given %{read}`, or read it in a `mounted` block, where `configuration` is a Hash'
         unknown_params_builder: 'unknown params_builder: %{params_builder_type}'
         unknown_validator: 'unknown validator: %{validator_type}'
         unsupported_group_type: 'group type must be Array, Hash, JSON or Array[JSON]'
