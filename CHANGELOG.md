@@ -1,3 +1,14 @@
+### 4.0.2 (Next)
+
+#### Features
+
+* Your contribution here.
+
+#### Fixes
+
+* [#3158](https://github.com/ruby-grape/grape/pull/3158): Release 4.0 patches from this branch with ruby-gem-release - [@dblock](https://github.com/dblock).
+* Your contribution here.
+
 ### 4.0.1 (2026-09-15)
 
 #### Fixes
