@@ -34,6 +34,56 @@ GET /v2/sensors(.json)  # authenticated
 
 Check the routes of the subclasses you mount: they move under the `prefix` and `version` their superclass declares, answer in its `format`, and go through its callbacks and middleware. That includes what the superclass declares after the subclass is mounted, which reaches it as it would the subclass served directly ([#3155](https://github.com/ruby-grape/grape/pull/3155)). When the API mounting one inherits from the same superclass, what that superclass declares still applies once, as it did. A workaround that repeats a superclass's callbacks or middleware in the subclass, or in the API mounting it, now runs them twice, and can go.
 
+#### An API served directly runs the declarations that read its configuration
+
+A declaration that reads `configuration` at class level, and a `mounted` or `given` block, wait for a mount to supply the configuration. An API used as the Rack app itself is not mounted, so it was served without them, whatever `API.configure` set.
+
+```ruby
+class API < Grape::API
+  http_basic(realm: configuration[:realm]) { |user, password| ... }
+
+  get('/secret') { 'secret' }
+end
+
+API.configure { |config| config[:realm] = 'Example' }
+
+run API
+```
+
+`GET /secret` used to answer `200` without credentials. It now asks for them. Such an API is served with those declarations, from its configuration as it stands when it is first compiled or served. It does not matter how the configuration was set: `API.configure { |config| ... }`, `API.configure[:key] = value` and `API.configuration[:key] = value` all count. A block that read the configuration before it was set, such as `params { requires :role, values: configuration[:roles] }`, now uses what was set.
+
+An API served directly now runs its `mounted` blocks, and its `given` blocks whose condition holds. That includes those declared inside a `namespace`, `resource` or `route_param` block.
+
+A declaration that needs a configuration the API is not given now raises on the first request. For example, `mounted { get configuration[:path].to_sym }` with no `:path` configured raises `NoMethodError`. The route used to be left out. Configure the API before it is served, or mount it with `with:`.
+
+An API that subclasses one with such declarations now inherits them too, served directly or mounted, including those the superclass declares after the subclass is mounted. It used to lose them either way. It inherits what they set, such as authentication, callbacks and middleware. It does not inherit the routes they declare, as a subclass never inherits its superclass's routes.
+
+Check the APIs that read `configuration` at class level, or use `mounted` or `given`: served directly, their routes may now ask for credentials, validate params or exist where they did not. See [GHSA-5xm8-8cc5-hhjg](https://github.com/ruby-grape/grape/security/advisories/GHSA-5xm8-8cc5-hhjg).
+
+#### Comparing a `configuration` value where an API is declared raises
+
+Where an API is declared, `configuration[:key]` has no value yet: it stands for what the mount will supply. It used to compare as an ordinary object, equal to nothing, so a condition written with it was decided the same way whatever the configuration held:
+
+```ruby
+class API < Grape::API
+  given(configuration[:secure] == true) do # never ran, even mounted with: { secure: true }
+    http_basic { |username, password| ... }
+  end
+end
+```
+
+`==`, `!=` and `!` on such a value now raise `Grape::Exceptions::UnevaluatedConfiguration` when the API is declared. Pass the value itself, as in `given configuration[:secure]`, or write the condition in a `mounted` or `namespace` block, where `configuration` is a Hash:
+
+```ruby
+class API < Grape::API
+  mounted do
+    http_basic { |username, password| ... } if configuration[:secure] == true
+  end
+end
+```
+
+Ruby gives no way to catch `if`, `unless`, `||` and `? :` on such a value. It is always truthy, so `http_basic { ... } unless configuration[:public]` never declares the authentication. Check the APIs that read `configuration` for those, and move them into a `mounted` block too.
+
 ### Upgrading to >= 4.0.0
 
 #### A positional options Hash is no longer accepted by `auth`, `http_basic` or `desc`
