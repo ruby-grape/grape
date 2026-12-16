@@ -7,6 +7,8 @@
 #### Fixes
 
 * [#3157](https://github.com/ruby-grape/grape/pull/3157): Release 3.3 patches from this branch with ruby-gem-release - [@dblock](https://github.com/dblock).
+* [#3160](https://github.com/ruby-grape/grape/pull/3160): Keep what a mounted API's superclass declares, such as its helpers, callbacks and `prefix` - [@ericproulx](https://github.com/ericproulx).
+* [#3160](https://github.com/ruby-grape/grape/pull/3160): Make what a superclass declares after the mount reach its mounted subclass - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.
 
 ### 3.3.5 (2026-07-30)

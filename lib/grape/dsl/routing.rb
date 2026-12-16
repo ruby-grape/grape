@@ -128,7 +128,7 @@ module Grape
         mounts.each_pair do |app, path|
           if app.respond_to?(:mount_instance)
             opts_with = opts.any? ? opts.first[:with] : {}
-            mount({ app.mount_instance(configuration: opts_with) => path }, *opts)
+            mount({ app.mount_instance(configuration: opts_with, mounted_in: self) => path }, *opts)
             next
           end
           in_setting = inheritable_setting
