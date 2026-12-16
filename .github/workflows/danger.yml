@@ -14,3 +14,5 @@ jobs:
       ruby-version: '3.4'
       gemfile: gemfiles/danger.gemfile
       bundler-cache: true
+      # Compare with the branch the pull request targets; Danger's dry run compares with master otherwise.
+      danger-args: dry_run --base=origin/${{ github.base_ref }}
