@@ -38,9 +38,6 @@ module Grape
       def_delegators :base_instance, :configuration
       def_delegators :served_instance, :new, :compile!, :recognize_path
 
-      # Guards building {.served_instance}, which the first requests race for.
-      SERVED_LOCK = Mutex.new
-
       # This is the interface point between Rack and Grape; it accepts a request
       # from Rack and ultimately returns an array of three values: the status,
       # the headers, and the body. See [the rack specification]
@@ -66,7 +63,7 @@ module Grape
       # does not inherit, and one whose configuration holds anything, since
       # its blocks may have read the configuration before it was set.
       def served_instance
-        @served_instance || SERVED_LOCK.synchronize { @served_instance ||= resolve_served_instance }
+        @served_instance || served_lock.synchronize { @served_instance ||= resolve_served_instance }
       end
 
       # Discards what the instance serving this API compiled. It does not
@@ -81,7 +78,7 @@ module Grape
       # Like {.change!}, it does not settle on the base instance: the API can
       # still be configured before its first request.
       def routes
-        (@served_instance || (serve_base_instance? ? @base_instance : served_instance)).routes
+        (@served_instance || (serve_base_instance? ? @base_instance : listed_instance)).routes
       end
 
       # Initialize the instance variables on the remountable class, and the base_instance
@@ -171,7 +168,16 @@ module Grape
         replay_inherited_deferred_steps_on(instance)
         replay_setup_on(instance)
         superclass.subclass_mounted! if mounted_in
-        instance
+        built = instance
+      ensure
+        # Every later step replays onto each of @instances, so a failed build is not kept there.
+        @instances.delete(instance) unless built
+      end
+
+      # The lock Grape::API::Instance.compile! takes. With a lock of its own,
+      # a build that compiles an API and a compilation that lists one deadlock.
+      def served_lock
+        Instance.singleton_class::LOCK
       end
 
       # Runs what the superclasses' base instances left out (see
@@ -196,8 +202,29 @@ module Grape
       # configuration before it held what it holds now, however it was set.
       def resolve_served_instance
         return @base_instance if serve_base_instance?
+        raise "#{self} is being built: one of its declarations cannot compile, serve or instantiate it" if @building_served_instance
 
-        build_instance(@base_instance.configuration)
+        begin
+          @building_served_instance = true
+          build_instance(@base_instance.configuration)
+        ensure
+          @building_served_instance = false
+        end
+      end
+
+      # The base instance lists the routes when the served instance cannot be
+      # built, or is being built by this thread. It never serves a request.
+      def listed_instance
+        served_lock.synchronize do
+          next @base_instance if @building_served_instance
+
+          served_instance
+        rescue StandardError => e
+          warning = "Grape: #{self}.routes lists the routes declared without a configuration, because the API cannot be served by itself: #{e.class}: #{e.message}"
+          warn warning unless @routes_warning == warning
+          @routes_warning = warning
+          @base_instance
+        end
       end
 
       def serve_base_instance?

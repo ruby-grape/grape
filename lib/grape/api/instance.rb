@@ -44,8 +44,9 @@ module Grape
         end
 
         # A class-level lock to ensure the API is not compiled by multiple
-        # threads simultaneously within the same process.
-        LOCK = Mutex.new
+        # threads simultaneously within the same process. Grape::API builds
+        # the instance it serves under it too, so it is re-entrant.
+        LOCK = Monitor.new
 
         # Clears all defined routes, endpoints, etc., on this API.
         def reset!
@@ -66,7 +67,7 @@ module Grape
         def compile!
           return if @instance
 
-          LOCK.synchronize { @instance ||= new }
+          LOCK.synchronize { @instance ||= compile }
         end
 
         # see Grape::Router#recognize_path
@@ -106,6 +107,18 @@ module Grape
         end
 
         private
+
+        # A middleware's +initialize+ that compiles or calls this API re-enters the lock.
+        def compile
+          raise "#{self} is being compiled: what runs then cannot compile or call it" if @compiling
+
+          begin
+            @compiling = true
+            new
+          ensure
+            @compiling = false
+          end
+        end
 
         # A mounted API inherits what its superclass declares, then what the
         # scope it is mounted in does. Inheriting that scope alone dropped
