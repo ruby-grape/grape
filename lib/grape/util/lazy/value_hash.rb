@@ -4,11 +4,11 @@ module Grape
   module Util
     module Lazy
       class ValueHash < ValueEnumerable
-        def initialize(hash)
+        def initialize(hash, access_keys = [], on_write = nil)
           super
           @value_hash = ActiveSupport::HashWithIndifferentAccess.new
           hash.each do |key, value|
-            self[key] = value
+            store(key, value)
           end
         end
 

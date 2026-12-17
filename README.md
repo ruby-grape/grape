@@ -364,7 +364,7 @@ class ConditionalEndpoint::API < Grape::API
 end
 ```
 
-Pass `given` the configuration value itself. Where the API is declared, `configuration[:some_setting]` has no value yet: it stands for what the mount will supply, and is always truthy and equal to nothing. Ruby's `if`, `unless`, `||` and `? :` therefore decide the same way whatever the configuration holds, and comparing or negating the value with `==`, `!=` or `!` raises `Grape::Exceptions::UnevaluatedConfiguration`. Write such logic in a `mounted` or `namespace` block, where `configuration` is a Hash.
+Pass `given` the configuration value itself. Inside an API class body, `configuration[:some_setting]` is a placeholder, not the value. `if`, `unless`, `||` and `? :` treat the placeholder as true. `==`, `!=` and `!` raise `Grape::Exceptions::UnevaluatedConfiguration`. Compare inside a `mounted` or `namespace` block, where `configuration` is a Hash.
 
 ```ruby
 class ConditionalAuth::API < Grape::API
@@ -668,9 +668,11 @@ API.configure do |config|
 end
 ```
 
-This will be available inside the API with `configuration`, as if it were [mount configuration](#mount-configuration).
+`configuration` reads these values inside the API, like [mount configuration](#mount-configuration). The API served directly reads them, and so does each mount and each subclass. A subclass's own values replace its superclass's. A mount's `with:` values replace both.
 
-A declaration that reads it at class level, such as `http_basic realm: configuration[:realm]`, takes the value it has when the API is first built: on the first request, or on the first call to `API.routes`, `API.compile!`, `API.recognize_path` or `API.new`.
+The next request reads a value written later. Such a write is not free once the API has served a request: the next request builds and compiles the API again, with every API that mounts it, and the first requests to other APIs wait for it. Configure at boot, before the API is mounted or served.
+
+A `with:` key read from the mounting API's configuration in its class body, as in `mount Admin, with: { secure: configuration[:secure] }`, is passed only when the mounting API holds it. When it does not, the value set with `Admin.configure` stays. Inside a `mounted`, `given` or `namespace` block, `configuration` is a Hash and an absent key is passed as `nil`: write `mounted { mount Admin, with: configuration.slice(:secure) }` there.
 
 ## Parameters
 

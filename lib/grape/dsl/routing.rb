@@ -319,8 +319,23 @@ module Grape
       # the base API both of them share.
       def drop_endpoints_mounted_for(mounts)
         normalize_mounts(mounts).each_key do |app|
-          endpoints.delete_if { |endpoint| same_mounted_app?(endpoint.mounted_app, app) }
+          endpoints.delete_if do |endpoint|
+            dropped = same_mounted_app?(endpoint.mounted_app, app)
+            release_mount_instance(endpoint.mounted_app) if dropped
+            dropped
+          end
         end
+      end
+
+      # A Grape API keeps every instance +mount+ builds for it, so that steps
+      # recorded later replay onto each (see Grape::API::Instance.base=). Once
+      # the endpoint serving one is dropped, nothing serves it: its API lets go
+      # of it, and of the instances built for the APIs mounted inside it.
+      def release_mount_instance(mounted)
+        return unless mounted.respond_to?(:base) && mounted.base.respond_to?(:instances)
+
+        mounted.base.instances.delete(mounted)
+        mounted.endpoints.each { |endpoint| release_mount_instance(endpoint.mounted_app) }
       end
 
       # A bare app mounts at the root. The test is +Hash+ rather than
