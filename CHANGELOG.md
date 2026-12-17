@@ -6,6 +6,7 @@
 
 #### Fixes
 
+* [#3185](https://github.com/ruby-grape/grape/pull/3185): Fix mounting an API when a module is prepended to `Grape::API::Instance` - [@dblock](https://github.com/dblock).
 * Your contribution here.
 
 ### 3.3.6 (2026-12-17)

@@ -130,10 +130,12 @@ module Grape
         # .refresh_superclass_settings). The copy stops at a superclass that an
         # API this one is mounted in, however far out, also inherits from: what
         # that one declares already reaches it from there, and would otherwise
-        # apply twice.
+        # apply twice. Only classes can be the shared superclass: a module
+        # prepended to one, such as an APM's instrumentation, is among the
+        # ancestors too, holds no settings, and every subclass is <= it.
         def superclass_settings_onto(mounted_scope)
           mounting = mounting_apis
-          shared = superclass.ancestors.find { |klass| klass == Grape::API::Instance || mounting.any? { |api| api <= klass } }
+          shared = superclass.ancestors.find { |klass| klass.is_a?(Class) && (klass == Grape::API::Instance || mounting.any? { |api| api <= klass }) }
           return mounted_scope if shared == superclass
 
           stop = shared.inheritable_setting unless shared == Grape::API::Instance
