@@ -103,6 +103,7 @@
 * [#3156](https://github.com/ruby-grape/grape/pull/3156): Try the next of `types:` when a custom type raises, and keep a custom type's error message - [@ericproulx](https://github.com/ericproulx).
 * Fix an API served directly, or one subclassing another, skipping declarations that read `configuration`, such as `http_basic` ([GHSA-5xm8-8cc5-hhjg](https://github.com/ruby-grape/grape/security/advisories/GHSA-5xm8-8cc5-hhjg)) - [@dblock](https://github.com/dblock).
 * List the routes an API served directly declares with `configuration` in `API.routes` ([GHSA-5xm8-8cc5-hhjg](https://github.com/ruby-grape/grape/security/advisories/GHSA-5xm8-8cc5-hhjg)) - [@dblock](https://github.com/dblock).
+* [#3170](https://github.com/ruby-grape/grape/pull/3170): Delete the upload tempfiles of a multipart body that fails to parse - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.
 
 ### 4.1.0 (2026-10-31)
