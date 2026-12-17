@@ -4899,7 +4899,8 @@ describe Grape::API do
 
   describe '.change!' do
     it 'invalidates any compiled instance' do
-      expect(Grape::API::Instance.singleton_class::LOCK).to receive(:synchronize).and_call_original.twice
+      # Once to settle on the instance that serves the API, which shares the lock, then once for each compilation.
+      expect(Grape::API::Instance.singleton_class::LOCK).to receive(:synchronize).and_call_original.exactly(3).times
       subject.compile!
       subject.change!
       subject.compile!
@@ -5306,6 +5307,50 @@ describe Grape::API do
     end
   end
 
+  describe 'a configuration compared where the API is declared' do
+    let(:mountable) { Class.new(described_class) }
+
+    it 'raises rather than leave out an http_basic declared in a given' do
+      expect do
+        mountable.given(mountable.configuration[:secure] == true) { http_basic { |_user, _password| false } }
+      end.to raise_error(Grape::Exceptions::UnevaluatedConfiguration)
+    end
+
+    it 'raises rather than leave out a given whose condition is negated' do
+      expect do
+        mountable.given(!mountable.configuration[:public]) { http_basic { |_user, _password| false } }
+      end.to raise_error(Grape::Exceptions::UnevaluatedConfiguration)
+    end
+
+    it 'compares the value in a mounted block' do
+      mountable.mounted { http_basic { |_user, _password| false } if configuration[:secure] == true }
+      mountable.get('/secret') { 'secret' }
+      subject.mount mountable, with: { secure: true }
+
+      get '/secret'
+      expect(last_response).to be_unauthorized
+    end
+
+    it 'compares the value in a namespace block' do
+      mountable.namespace(:admin) do
+        http_basic { |_user, _password| false } unless configuration[:public] == true
+        get('/secret') { 'secret' }
+      end
+      subject.mount mountable, with: { public: false }
+
+      get '/admin/secret'
+      expect(last_response).to be_unauthorized
+    end
+
+    it 'compares the value in a route' do
+      mountable.get('/secure') { (configuration[:secure] == true).to_s }
+      subject.mount mountable, with: { secure: true }
+
+      get '/secure'
+      expect(last_response.body).to eq 'true'
+    end
+  end
+
   describe '.configure' do
     context 'when given a block' do
       it 'returns self' do
@@ -5341,6 +5386,250 @@ describe Grape::API do
 
       get '/hello-bread'
       expect(last_response.body).to eq 'hello bread'
+    end
+
+    it 'still applies a configuration set after its routes were listed' do
+      subject.params { requires :role, values: configuration[:roles] }
+      subject.get('/secret') { 'secret' }
+
+      expect(subject.routes.map(&:path)).to eq ['/secret(.:format)']
+      subject.configuration[:roles] = %w[user]
+
+      get '/secret', role: 'admin'
+      expect(last_response).to be_bad_request
+    end
+
+    context 'when a class-level declaration reads the configuration' do
+      let(:credentials) { proc { |user, password| user == 'admin' && password == 'secret' } }
+
+      before do
+        subject.http_basic(realm: subject.configuration[:realm], &credentials)
+        subject.get('/secret') { configuration[:realm] }
+        subject.configure { |config| config[:realm] = 'Configured' }
+      end
+
+      it 'asks for the credentials of an http_basic declared with it' do
+        get '/secret'
+        expect(last_response).to be_unauthorized
+        expect(last_response.headers['www-authenticate']).to eq 'Basic realm="Configured"'
+      end
+
+      it 'rejects the wrong credentials' do
+        basic_authorize 'admin', 'wrong'
+        get '/secret'
+        expect(last_response).to be_unauthorized
+      end
+
+      it 'serves the right credentials' do
+        basic_authorize 'admin', 'secret'
+        get '/secret'
+        expect(last_response).to be_ok
+        expect(last_response.body).to eq 'Configured'
+      end
+
+      it 'asks for them from an instance of the API' do
+        response = Rack::MockRequest.new(subject.new).get('/secret')
+        expect(response).to be_unauthorized
+      end
+
+      it 'lists a route whose path is read from it' do
+        subject.get(subject.configuration[:path]) { 'found' }
+        subject.configure { |config| config[:path] = '/found' }
+
+        expect(subject.routes.map(&:path)).to eq ['/secret(.:format)', '/found(.:format)']
+      end
+
+      it 'recognizes a route whose path is read from it' do
+        subject.get(subject.configuration[:path]) { 'found' }
+        subject.configure { |config| config[:path] = '/found' }
+
+        expect(subject.recognize_path('/found')).not_to be_nil
+        basic_authorize 'admin', 'secret'
+        get '/found'
+        expect(last_response.body).to eq 'found'
+      end
+    end
+
+    it 'asks for the credentials of an http_basic declared after it' do
+      subject.configure { |config| config[:realm] = 'Configured' }
+      subject.http_basic(realm: subject.configuration[:realm]) { |_user, _password| true }
+      subject.get('/secret') { 'secret' }
+
+      get '/secret'
+      expect(last_response).to be_unauthorized
+      expect(last_response.headers['www-authenticate']).to eq 'Basic realm="Configured"'
+    end
+
+    it 'asks for the credentials of an http_basic declared in a mounted block' do
+      subject.mounted { http_basic { |_user, _password| true } }
+      subject.get('/secret') { 'secret' }
+
+      get '/secret'
+      expect(last_response).to be_unauthorized
+    end
+
+    it 'asks for the credentials of an http_basic declared in a given block' do
+      subject.configure { |config| config[:secure] = true }
+      subject.given(subject.configuration[:secure]) { http_basic { |_user, _password| true } }
+      subject.get('/secret') { 'secret' }
+
+      get '/secret'
+      expect(last_response).to be_unauthorized
+    end
+
+    it 'leaves out a given block whose condition is not configured' do
+      subject.given(subject.configuration[:secure]) { http_basic { |_user, _password| true } }
+      subject.get('/secret') { 'secret' }
+
+      get '/secret'
+      expect(last_response).to be_ok
+    end
+
+    it 'applies the values a params block read from it before it was set' do
+      subject.params { requires :role, values: configuration[:roles] }
+      subject.get('/secret') { 'secret' }
+      subject.configure { |config| config[:roles] = %w[user] }
+
+      get '/secret', role: 'admin'
+      expect(last_response).to be_bad_request
+      get '/secret', role: 'user'
+      expect(last_response).to be_ok
+    end
+
+    context 'when a superclass declaration reads the configuration' do
+      let(:parent) do
+        Class.new(described_class) do
+          http_basic(realm: configuration[:realm]) { |_user, _password| true }
+        end
+      end
+
+      it 'asks an API that subclasses it for credentials' do
+        api = Class.new(parent) { get('/secret') { 'secret' } }
+        api.configure { |config| config[:realm] = 'Subclass' }
+
+        response = Rack::MockRequest.new(api).get('/secret')
+        expect(response).to be_unauthorized
+        expect(response.headers['www-authenticate']).to eq 'Basic realm="Subclass"'
+      end
+
+      it 'asks an API that subclasses a subclass of it for credentials' do
+        api = Class.new(Class.new(parent)) { get('/secret') { 'secret' } }
+
+        expect(Rack::MockRequest.new(api).get('/secret')).to be_unauthorized
+      end
+
+      it 'asks a mounted API that subclasses it for credentials, with the configuration of the mount' do
+        api = Class.new(parent) { get('/secret') { 'secret' } }
+        subject.mount api, with: { realm: 'Mounted' }
+
+        get '/secret'
+        expect(last_response).to be_unauthorized
+        expect(last_response.headers['www-authenticate']).to eq 'Basic realm="Mounted"'
+      end
+
+      it 'asks an API that subclassed it before the declaration for credentials' do
+        open_parent = Class.new(described_class)
+        api = Class.new(open_parent) { get('/secret') { 'secret' } }
+        open_parent.http_basic(realm: open_parent.configuration[:realm]) { |_user, _password| true }
+
+        expect(Rack::MockRequest.new(api).get('/secret')).to be_unauthorized
+      end
+
+      it 'runs it once for an API mounted in one that subclasses it too' do
+        runs = 0
+        counting = Class.new(described_class) do
+          mounted { before { runs += 1 } }
+        end
+        api = Class.new(counting) { get('/counted') { 'counted' } }
+        root = Class.new(counting) { mount api }
+
+        expect(Rack::MockRequest.new(root).get('/counted').body).to eq 'counted'
+        expect(runs).to eq 1
+      end
+
+      it 'answers a route an API that subclasses it declares on the path of one its mounted block declares' do
+        shadowing = Class.new(described_class) do
+          mounted { get('/secret') { 'superclass' } }
+        end
+        api = Class.new(shadowing) { get('/secret') { 'subclass' } }
+
+        expect(Rack::MockRequest.new(api).get('/secret').body).to eq 'subclass'
+      end
+
+      it 'does not give an API that subclasses it the routes its mounted block declares' do
+        internal = Class.new(described_class) do
+          mounted { get('/internal') { 'internal' } }
+        end
+        api = Class.new(internal) { get('/public') { 'public' } }
+        subject.mount api
+
+        get '/internal'
+        expect(last_response).to be_not_found
+        get '/public'
+        expect(last_response.body).to eq 'public'
+      end
+    end
+
+    context 'when a mounted or given block is declared in a namespace' do
+      it 'asks for the credentials of an http_basic declared in a mounted block' do
+        subject.namespace(:admin) do
+          mounted { http_basic { |_user, _password| true } }
+          get('/secret') { 'secret' }
+        end
+
+        get '/admin/secret'
+        expect(last_response).to be_unauthorized
+      end
+
+      it 'asks for the credentials of an http_basic declared in a given block with a literal condition' do
+        subject.namespace(:admin) do
+          given(true) { http_basic { |_user, _password| true } }
+          get('/secret') { 'secret' }
+        end
+
+        get '/admin/secret'
+        expect(last_response).to be_unauthorized
+      end
+
+      it 'asks for the credentials of an http_basic declared in a given block read from a configuration set first' do
+        subject.configure { |config| config[:secure] = true }
+        subject.namespace(:admin) do
+          given(configuration[:secure]) { http_basic { |_user, _password| true } }
+          get('/secret') { 'secret' }
+        end
+
+        get '/admin/secret'
+        expect(last_response).to be_unauthorized
+      end
+    end
+
+    context 'when the configuration is set without a block' do
+      before do
+        subject.params { requires :role, values: configuration[:roles] }
+        subject.get('/secret') { 'secret' }
+      end
+
+      it 'applies the values a params block read from configure before it was set' do
+        subject.configure[:roles] = %w[user]
+
+        get '/secret', role: 'admin'
+        expect(last_response).to be_bad_request
+      end
+
+      it 'applies the values a params block read from configuration before it was set' do
+        subject.configuration[:roles] = %w[user]
+
+        get '/secret', role: 'admin'
+        expect(last_response).to be_bad_request
+      end
+
+      it 'applies the values set after change!' do
+        subject.change!
+        subject.configuration[:roles] = %w[user]
+
+        get '/secret', role: 'admin'
+        expect(last_response).to be_bad_request
+      end
     end
   end
 
