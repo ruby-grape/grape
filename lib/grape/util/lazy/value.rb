@@ -6,10 +6,13 @@ module Grape
       class Value < Base
         attr_reader :access_keys
 
-        def initialize(value, access_keys = [])
+        # @param on_write [#call, nil] called after each write to a
+        #   ValueEnumerable, at any depth.
+        def initialize(value, access_keys = [], on_write = nil)
           super()
           @value = value
           @access_keys = access_keys
+          @on_write = on_write
         end
 
         def evaluate_from(configuration)
@@ -19,6 +22,12 @@ module Grape
 
         def evaluate
           @value
+        end
+
+        # @return [Boolean] whether +configuration+ holds what this reads,
+        #   whatever the value there, +nil+ included.
+        def set_in?(configuration)
+          configuration.set?(@access_keys)
         end
 
         # A read has no value where an API is declared, so it cannot be

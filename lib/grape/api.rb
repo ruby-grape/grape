@@ -13,6 +13,9 @@ module Grape
       refresh_superclass_settings reset! routes top_level_setting= top_level_setting
     ].freeze
 
+    # The steps that mount an API, whose +with:+ is forwarded (see {.forwarded}).
+    MOUNT_STEPS = %i[mount refresh_mounted_api].freeze
+
     Helpers = Grape::DSL::Helpers::BaseHelper
 
     class Boolean
@@ -31,12 +34,19 @@ module Grape
 
       attr_accessor :base_instance, :instances
 
+      # The values set on this API. Do not read them from the base instance:
+      # <tt>get(mounted { ... })</tt> leaves one mount's +with:+ values there.
+      attr_reader :configuration
+
       delegate_missing_to :base_instance
 
       # +call+, +change!+ and +routes+ are written out below, and what compiles
       # or serves the API goes to {.served_instance}.
-      def_delegators :base_instance, :configuration
       def_delegators :served_instance, :new, :compile!, :recognize_path
+
+      # {.served_instance} is built under the compile lock. A build compiles and
+      # a compilation can build, so two locks could deadlock.
+      SERVED_LOCK = Instance.singleton_class::LOCK
 
       # This is the interface point between Rack and Grape; it accepts a request
       # from Rack and ultimately returns an array of three values: the status,
@@ -63,7 +73,7 @@ module Grape
       # does not inherit, and one whose configuration holds anything, since
       # its blocks may have read the configuration before it was set.
       def served_instance
-        @served_instance || served_lock.synchronize { @served_instance ||= resolve_served_instance }
+        @served_instance || SERVED_LOCK.synchronize { @served_instance ||= resolve_served_instance }
       end
 
       # Discards what the instance serving this API compiled. It does not
@@ -77,8 +87,23 @@ module Grape
       # base instance leaves out, such as <tt>get configuration[:path]</tt>.
       # Like {.change!}, it does not settle on the base instance: the API can
       # still be configured before its first request.
+      #
+      # When that instance cannot be built, lists the base instance's routes
+      # and warns, without repeating its last warning. It builds again on the
+      # next call.
       def routes
-        (@served_instance || (serve_base_instance? ? @base_instance : listed_instance)).routes
+        return (@served_instance || @base_instance).routes if @served_instance || serve_base_instance?
+
+        SERVED_LOCK.synchronize do
+          next @base_instance.routes if @building
+
+          served_instance.routes
+        rescue StandardError => e
+          warning = "Grape: #{self}.routes lists the routes declared without a configuration, because the API cannot be served by itself: #{e.class}: #{e.message}"
+          warn warning unless @routes_warning == warning
+          @routes_warning = warning
+          @base_instance.routes
+        end
       end
 
       # Initialize the instance variables on the remountable class, and the base_instance
@@ -88,7 +113,8 @@ module Grape
         @setup = []
         @deferred_steps = []
         @base_parent = base_instance_parent
-        @base_instance = mount_instance
+        @configuration = Grape::Util::EndpointConfiguration.new({}, method(:configuration_changed))
+        @base_instance = build_instance
       end
 
       # Redefines all methods so that are forwarded to add_setup and be recorded
@@ -105,12 +131,14 @@ module Grape
       # API. If no block is given, returns the configuration hash.
       # The configuration set here is accessible from inside an API with
       # `configuration` as normal.
+      #
+      # Every mount and subclass of this API reads these values. A mount's
+      # +with:+ replaces them. The next request reads a new value.
       def configure
-        config = @base_instance.configuration
-        return config unless block_given?
+        return @configuration unless block_given?
 
-        yield config
-        mark_deferred unless @setup.empty?
+        yield @configuration
+        configuration_changed
         self
       end
 
@@ -119,7 +147,7 @@ module Grape
       # depending on where the endpoint is mounted. Use with care, if you find yourself using configuration
       # too much, you may actually want to provide a new API rather than remount it.
       def mount_instance(configuration: nil, mounted_in: nil)
-        build_instance(Grape::Util::EndpointConfiguration.new(configuration || {}), mounted_in:)
+        build_instance(configuration || {}, mounted_in:)
       end
 
       # Has this API, and every API that subclasses it, served from an
@@ -135,6 +163,26 @@ module Grape
       end
 
       protected
+
+      # The values set on the superclasses, then those set on this API.
+      def configured
+        return ActiveSupport::HashWithIndifferentAccess.new if equal?(Grape::API)
+
+        superclass.configured.merge!(@configuration.evaluate)
+      end
+
+      # The next request builds a new {.served_instance}. Call with SERVED_LOCK held.
+      def discard_served_instance
+        served = @served_instance
+        @served_instance = nil
+        served.__send__(:release_mount_instance, served) unless served.nil? || served.equal?(@base_instance)
+      end
+
+      # {.configured}, then +with+. Each instance gets its own Hashes and
+      # Arrays, as Grape::Util::EndpointConfiguration builds them.
+      def instance_configuration(with = {})
+        Grape::Util::EndpointConfiguration.new(configured.merge!(with))
+      end
 
       # The steps the base instances of this API and of its superclasses left
       # out, oldest first. An API that subclasses this one inherits from this
@@ -160,24 +208,20 @@ module Grape
 
       private
 
-      def build_instance(configuration, mounted_in: nil)
+      # The instance joins +instances+ before it copies the configuration. A write
+      # made after the copy then finds the instance, and discards what holds it.
+      def build_instance(with = {}, mounted_in: nil)
         instance = Class.new(@base_parent)
-        instance.configuration = configuration
-        instance.base = self
         instance.mounted_in = mounted_in
+        instance.base = self
+        instance.configuration = instance_configuration(with)
         replay_inherited_deferred_steps_on(instance)
         replay_setup_on(instance)
         superclass.subclass_mounted! if mounted_in
         built = instance
       ensure
-        # Every later step replays onto each of @instances, so a failed build is not kept there.
-        @instances.delete(instance) unless built
-      end
-
-      # The lock Grape::API::Instance.compile! takes. With a lock of its own,
-      # a build that compiles an API and a compilation that lists one deadlock.
-      def served_lock
-        Instance.singleton_class::LOCK
+        # Without this, an instance whose setup raised stays in +instances+.
+        instance&.__send__(:release_mount_instance, instance) unless built
       end
 
       # Runs what the superclasses' base instances left out (see
@@ -201,34 +245,57 @@ module Grape
       # step it did not run (see {.mark_deferred}), or a block that read the
       # configuration before it held what it holds now, however it was set.
       def resolve_served_instance
-        return @base_instance if serve_base_instance?
-        raise "#{self} is being built: one of its declarations cannot compile, serve or instantiate it" if @building_served_instance
+        if serve_base_instance?
+          # Assigned before the second look, which sees a write made since the first.
+          @served_instance = @base_instance
+          return @base_instance if serve_base_instance?
 
-        begin
-          @building_served_instance = true
-          build_instance(@base_instance.configuration)
-        ensure
-          @building_served_instance = false
+          @served_instance = nil
         end
-      end
+        # The lock is re-entrant. Without this, a +mounted+ block that calls its own API recurses.
+        raise "#{self} is being built: one of its declarations cannot compile, call or instantiate it" if @building
 
-      # The base instance lists the routes when the served instance cannot be
-      # built, or is being built by this thread. It never serves a request.
-      def listed_instance
-        served_lock.synchronize do
-          next @base_instance if @building_served_instance
-
-          served_instance
-        rescue StandardError => e
-          warning = "Grape: #{self}.routes lists the routes declared without a configuration, because the API cannot be served by itself: #{e.class}: #{e.message}"
-          warn warning unless @routes_warning == warning
-          @routes_warning = warning
-          @base_instance
+        @building = true
+        begin
+          build_instance
+        ensure
+          @building = false
         end
       end
 
       def serve_base_instance?
-        !@deferred && @base_instance.configuration.evaluate.empty?
+        !@deferred && configured.empty?
+      end
+
+      # Runs after every write. A mount keeps the configuration it was built
+      # with, so every API that mounts +api+ or a subclass is rebuilt.
+      #
+      # An API written to never serves its base instance again: its +namespace+
+      # blocks ran with the old values.
+      def configuration_changed
+        mark_deferred
+        # No lock while only base instances exist: a build that autoloads this class holds it.
+        return rebuild_configured unless built?
+
+        SERVED_LOCK.synchronize { rebuild_configured }
+      end
+
+      # Whether +api+ or a subclass has an instance other than its base instance.
+      def built?(api = self)
+        api.instances.to_a.size > 1 || api.subclasses.any? { |subclass| built?(subclass) }
+      end
+
+      def rebuild_configured(api = self)
+        # A subclass that another thread is still defining has no base instance yet.
+        return unless api.base_instance
+
+        api.discard_served_instance
+        api.base_instance.configuration = api.instance_configuration
+        api.instances.flat_map { |instance| mounting_apis(instance) }.uniq.each do |mounting|
+          mounting.mark_deferred
+          mounting.discard_served_instance
+        end
+        api.subclasses.each { |subclass| rebuild_configured(subclass) }
       end
 
       def mounting_apis(instance)
@@ -320,13 +387,33 @@ module Grape
       def replay_step_on(instance, method:, args:, kwargs:, block:)
         return defer(method:, args:, kwargs:, block:) if skip_immediate_run?(instance, args, kwargs)
 
-        eval_args = evaluate_arguments(instance.configuration, *args)
-        eval_kwargs = kwargs.deep_transform_values { |v| evaluate_arguments(instance.configuration, v).first }
+        eval_args, eval_kwargs = step_arguments(instance.configuration, method, args, kwargs)
         response = instance.__send__(method, *eval_args, **eval_kwargs, &block)
 
         return defer(response, method:, args:, kwargs:, block:) if skip_immediate_run?(instance, [response], kwargs)
 
         evaluate_arguments(instance.configuration, response).first
+      end
+
+      # The arguments of a step, with what they read from +configuration+.
+      def step_arguments(configuration, method, args, kwargs)
+        eval_args = evaluate_arguments(configuration, *args)
+        eval_kwargs = kwargs.deep_transform_values { |v| evaluate_arguments(configuration, v).first }
+        return [eval_args, eval_kwargs] unless MOUNT_STEPS.include?(method)
+
+        eval_args[1] = forwarded(configuration, args[1], eval_args[1]) if args.size > 1
+        [eval_args, forwarded(configuration, kwargs, eval_kwargs)]
+      end
+
+      # The options of a mount as +evaluated+, with their +with:+ less the keys
+      # read from a configuration that does not hold them. Passed as +nil+,
+      # they would replace what the mounted API was configured with (see
+      # {.configure}). A key the configuration holds is passed, +nil+ included.
+      def forwarded(configuration, options, evaluated)
+        return evaluated unless options.is_a?(Hash) && options[:with].is_a?(Hash)
+
+        declared = options[:with]
+        evaluated.merge(with: evaluated[:with].reject { |key, _value| declared[key].is_a?(Grape::Util::Lazy::Value) && !declared[key].set_in?(configuration) })
       end
 
       # Keeps a step the base instance left out, or whose block it answered
@@ -336,7 +423,16 @@ module Grape
       def defer(response = nil, **step)
         @deferred_steps << step
         mark_deferred
+        # A subclass built before this step must be rebuilt to run it.
+        SERVED_LOCK.synchronize { discard_served_subclasses } if subclasses.any? { |subclass| built?(subclass) }
         response
+      end
+
+      def discard_served_subclasses(api = self)
+        api.subclasses.each do |subclass|
+          subclass.discard_served_instance
+          discard_served_subclasses(subclass)
+        end
       end
 
       # Skips steps that contain arguments to be lazily executed (on re-mount time)
