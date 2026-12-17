@@ -106,6 +106,7 @@
 * List the routes an API served directly declares with `configuration` in `API.routes` ([GHSA-5xm8-8cc5-hhjg](https://github.com/ruby-grape/grape/security/advisories/GHSA-5xm8-8cc5-hhjg)) - [@dblock](https://github.com/dblock).
 * [#3170](https://github.com/ruby-grape/grape/pull/3170): Delete the upload tempfiles of a multipart body that fails to parse - [@ericproulx](https://github.com/ericproulx).
 * [#3173](https://github.com/ruby-grape/grape/pull/3173): Apply `API.configure` values to every mount and subclass of the API, whenever they are set ([GHSA-5xm8-8cc5-hhjg](https://github.com/ruby-grape/grape/security/advisories/GHSA-5xm8-8cc5-hhjg)) - [@dblock](https://github.com/dblock).
+* [#3180](https://github.com/ruby-grape/grape/pull/3180): Ignore `vendor/bundle`, which the release workflow installs into, so that it finds a clean checkout - [@dblock](https://github.com/dblock).
 * Your contribution here.
 
 ### 4.1.0 (2026-10-31)
