@@ -146,6 +146,52 @@ describe Rack do
       end
     end
 
+    context 'when the multipart body fails to parse' do
+      let(:file_part) { "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\n\r\ndata\r\n" }
+      let(:cut_short) { "#{file_part}--b\r\nContent-Disposition: form-data" }
+      let(:recording_factory) do
+        paths = uploaded_paths
+        lambda do |*|
+          tempfile = Tempfile.new('grape')
+          paths << tempfile.path
+          tempfile
+        end
+      end
+
+      def post_multipart(body, content_type: 'multipart/form-data; boundary=b', **env)
+        post '/upload', {}, { input: body, 'CONTENT_TYPE' => content_type, **env }
+      end
+
+      it 'unlinks the tempfile of a body cut short' do
+        post_multipart(cut_short, 'rack.multipart.tempfile_factory' => recording_factory)
+        expect(last_response.status).to eq(400)
+        expect(uploaded_paths.size).to eq(1)
+        expect(File.exist?(uploaded_paths.first)).to be(false)
+      end
+
+      it "unlinks the tempfile that Rack's own factory creates" do
+        extension = ".grape#{SecureRandom.hex(8)}"
+        post_multipart(cut_short.sub('a.txt', "a#{extension}"))
+        expect(last_response.status).to eq(400)
+        expect(Dir.glob(File.join(Dir.tmpdir, "*#{extension}"))).to be_empty
+      end
+
+      it 'unlinks the tempfiles of a body with too many files' do
+        allow(Rack::Utils).to receive(:multipart_file_limit).and_return(3)
+        post_multipart("#{file_part * 4}--b--\r\n", 'rack.multipart.tempfile_factory' => recording_factory)
+        expect(last_response.status).to eq(400)
+        expect(uploaded_paths.size).to eq(3)
+        expect(uploaded_paths.select { |path| File.exist?(path) }).to be_empty
+      end
+
+      it 'unlinks the tempfile whatever the case of the media type' do
+        post_multipart(cut_short, content_type: 'Multipart/Form-Data; boundary=b', 'rack.multipart.tempfile_factory' => recording_factory)
+        expect(last_response.status).to eq(400)
+        expect(uploaded_paths.size).to eq(1)
+        expect(File.exist?(uploaded_paths.first)).to be(false)
+      end
+    end
+
     context 'when Rack::TempfileReaper wraps the API too, as in a Rails application' do
       let(:grape_api) do
         paths = uploaded_paths
