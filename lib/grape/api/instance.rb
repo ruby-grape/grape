@@ -47,8 +47,9 @@ module Grape
         end
 
         # A class-level lock to ensure the API is not compiled by multiple
-        # threads simultaneously within the same process.
-        LOCK = Mutex.new
+        # threads simultaneously within the same process. Re-entrant, because
+        # Grape::API.served_instance builds under it, and a build can compile.
+        LOCK = Monitor.new
 
         # Clears all defined routes, endpoints, etc., on this API.
         def reset!
@@ -69,7 +70,7 @@ module Grape
         # compiled rather than re-reading @instance — +change!+ can nil it
         # between the two reads (see #call / #recognize_path).
         def compile!
-          @instance || LOCK.synchronize { @instance ||= new }
+          @instance || LOCK.synchronize { @instance ||= compile }
         end
 
         # Compiles the API and loads I18n's translations, which its first
@@ -119,6 +120,18 @@ module Grape
         end
 
         private
+
+        # The lock is re-entrant. Without this, a middleware +initialize+ that calls its own API recurses.
+        def compile
+          raise "#{self} is being compiled: what runs then cannot compile or call it" if @compiling
+
+          @compiling = true
+          begin
+            new
+          ensure
+            @compiling = false
+          end
+        end
 
         # A mounted API inherits what its superclass declares, then what the
         # scope it is mounted in does. Inheriting that scope alone dropped
