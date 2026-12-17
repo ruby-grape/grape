@@ -279,4 +279,39 @@ describe Grape::API do
       end
     end
   end
+
+  context 'when a module is prepended to an instance class' do
+    let(:prepended) { Module.new }
+    let(:base_api) { Class.new(described_class).tap { |api| api.base_instance.prepend(prepended) } }
+    let(:shared_api) { Class.new(base_api) { format :json } }
+    let(:sub_api) { Class.new(shared_api) { get(:ping) { { ping: 'pong' } } } }
+
+    context 'above the superclass of the mounted API' do
+      def app
+        api = sub_api
+        Class.new(base_api) { mount api }
+      end
+
+      it 'mounts the API with what its superclass declares' do
+        get '/ping'
+        expect(last_response.status).to eq(200)
+        expect(last_response.body).to eq({ ping: 'pong' }.to_json)
+      end
+    end
+
+    context 'on the superclass of the mounted API' do
+      let(:shared_api) { Class.new(base_api) { format :json }.tap { |api| api.base_instance.prepend(prepended) } }
+
+      def app
+        api = sub_api
+        Class.new(shared_api) { mount api }
+      end
+
+      it 'mounts the API' do
+        get '/ping'
+        expect(last_response.status).to eq(200)
+        expect(last_response.body).to eq({ ping: 'pong' }.to_json)
+      end
+    end
+  end
 end
