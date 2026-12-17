@@ -30,6 +30,7 @@ pkg
 .ruby-gemset
 .rspec_status
 .bundle
+/vendor/bundle/
 .byebug_history
 dist
 Gemfile.lock
