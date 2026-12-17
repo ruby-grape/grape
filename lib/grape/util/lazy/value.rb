@@ -44,6 +44,28 @@ module Grape
           evaluate[key] = value
         end
 
+        # A read has no value where an API is declared, so it cannot be
+        # compared or negated there: it is an object, always truthy and equal
+        # to nothing, whatever the configuration turns out to hold. Answering
+        # would quietly decide <tt>given(configuration[:secure] == true)</tt>
+        # and <tt>given(!configuration[:public])</tt> against the declaration,
+        # so these raise instead.
+        #
+        # @raise [Grape::Exceptions::UnevaluatedConfiguration]
+        def ==(_other)
+          raise Grape::Exceptions::UnevaluatedConfiguration.new(@path, '==')
+        end
+
+        # (see #==)
+        def !=(_other)
+          raise Grape::Exceptions::UnevaluatedConfiguration.new(@path, '!=')
+        end
+
+        # (see #==)
+        def !
+          raise Grape::Exceptions::UnevaluatedConfiguration.new(@path, '!')
+        end
+
         # @return [Object] what this path holds in the configuration it was read
         #   from, or +nil+ where the path leads nowhere - which is every path on
         #   a base instance, whose configuration stays empty until it is mounted.

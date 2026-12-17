@@ -47,8 +47,9 @@ module Grape
         end
 
         # A class-level lock to ensure the API is not compiled by multiple
-        # threads simultaneously within the same process.
-        LOCK = Mutex.new
+        # threads simultaneously within the same process. Re-entrant: Grape::API
+        # builds the instance it serves under it, and that build may compile.
+        LOCK = Monitor.new
 
         # Clears all defined routes, endpoints, etc., on this API.
         def reset!
@@ -69,7 +70,7 @@ module Grape
         # compiled rather than re-reading @instance — +change!+ can nil it
         # between the two reads (see #call / #recognize_path).
         def compile!
-          @instance || LOCK.synchronize { @instance ||= new }
+          @instance || LOCK.synchronize { @instance ||= compile }
         end
 
         # see Grape::Router#recognize_path
@@ -109,6 +110,19 @@ module Grape
 
         private
 
+        # A middleware's +initialize+ that compiles this API re-enters here.
+        # Private: Grape::API records every public method as a declaration.
+        def compile
+          raise "#{self} is being compiled: what runs then cannot compile or call it" if @compiling
+
+          @compiling = true
+          begin
+            new
+          ensure
+            @compiling = false
+          end
+        end
+
         # A mounted API inherits what its superclass declares, then what the
         # scope it is mounted in does. Inheriting that scope alone dropped
         # everything the superclass declared: helpers, filters, middleware,
@@ -127,6 +141,26 @@ module Grape
 
           stop = shared.inheritable_setting unless shared == Grape::API::Instance
           copy_settings_onto(superclass.inheritable_setting, stop, mounted_scope)
+        end
+
+        # Runs the block with the DSL writing where what the superclass declares
+        # reaches this instance: its top-level setting, below the copy of the
+        # superclass's settings (see .superclass_settings_onto) and above the
+        # scope its own routes were declared in, which go through it from
+        # there. A subclass keeps what its superclass declares, not its routes
+        # (see .inherited), so the routes, mounts and params the block declares
+        # are dropped.
+        def declare_as_superclass
+          own = inheritable_setting
+          declared = endpoints.size
+          self.inheritable_setting = top_level_setting
+          begin
+            yield
+          ensure
+            self.inheritable_setting = own
+            endpoints.slice!(declared..).each { |endpoint| release_mount_instance(endpoint.mounted_app) }
+            top_level_setting.reset_validations!
+          end
         end
 
         def mounting_apis
