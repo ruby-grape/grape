@@ -31,6 +31,7 @@
 * [#3151](https://github.com/ruby-grape/grape/pull/3151): Add `Grape.config.instrumentation` to publish none of Grape's notifications and skip asking whether anyone listens - [@ericproulx](https://github.com/ericproulx).
 * [#3153](https://github.com/ruby-grape/grape/pull/3153): Turn Grape's notifications and lint off in the throughput benchmarks, and show each version's configuration - [@ericproulx](https://github.com/ericproulx).
 * [#3165](https://github.com/ruby-grape/grape/pull/3165): Compare a pull request with the branch it targets in Danger, not always with `master` - [@dblock](https://github.com/dblock).
+* [#3169](https://github.com/ruby-grape/grape/pull/3169): Release 4.1 patches from `4-1-stable` with ruby-gem-release - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.
 
 #### Fixes
