@@ -25,7 +25,7 @@ module Grape
 
         normalize_mounts(mounts).each_pair do |app, path|
           if app.respond_to?(:mount_instance)
-            mount({ app.mount_instance(configuration: mount_opts[:with] || {}) => path }, mount_opts)
+            mount({ app.mount_instance(configuration: mount_opts[:with] || {}, mounted_in: self) => path }, mount_opts)
             next
           end
 
