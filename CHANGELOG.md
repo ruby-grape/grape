@@ -6,6 +6,7 @@
 
 #### Fixes
 
+* [#3181](https://github.com/ruby-grape/grape/pull/3181): Add the 3.3.6, 4.0.2 and 4.1.1 release notes to the changelog - [@dblock](https://github.com/dblock).
 * Your contribution here.
 
 ### 4.2.0 (2026-12-17)
@@ -117,6 +118,18 @@
 * [#3173](https://github.com/ruby-grape/grape/pull/3173): Apply `API.configure` values to every mount and subclass of the API, whenever they are set ([GHSA-5xm8-8cc5-hhjg](https://github.com/ruby-grape/grape/security/advisories/GHSA-5xm8-8cc5-hhjg)) - [@dblock](https://github.com/dblock).
 * [#3180](https://github.com/ruby-grape/grape/pull/3180): Ignore `vendor/bundle`, which the release workflow installs into, so that it finds a clean checkout - [@dblock](https://github.com/dblock).
 
+### 4.1.1 (2026-12-17)
+
+#### Fixes
+
+* [#3166](https://github.com/ruby-grape/grape/pull/3166): Release 4.1 patches from this branch with ruby-gem-release - [@ericproulx](https://github.com/ericproulx).
+* [#3167](https://github.com/ruby-grape/grape/pull/3167): Keep what a mounted API's superclass declares, such as its helpers, callbacks and `prefix` - [@ericproulx](https://github.com/ericproulx).
+* [#3167](https://github.com/ruby-grape/grape/pull/3167): Make what a superclass declares after the mount reach its mounted subclass - [@ericproulx](https://github.com/ericproulx).
+* [#3168](https://github.com/ruby-grape/grape/pull/3168): Fix an API served directly, or one subclassing another, skipping declarations that read `configuration`, such as `http_basic` ([GHSA-5xm8-8cc5-hhjg](https://github.com/ruby-grape/grape/security/advisories/GHSA-5xm8-8cc5-hhjg)) - [@dblock](https://github.com/dblock).
+* [#3168](https://github.com/ruby-grape/grape/pull/3168): List the routes an API served directly declares with `configuration` in `API.routes` ([GHSA-5xm8-8cc5-hhjg](https://github.com/ruby-grape/grape/security/advisories/GHSA-5xm8-8cc5-hhjg)) - [@dblock](https://github.com/dblock).
+* [#3174](https://github.com/ruby-grape/grape/pull/3174): Apply `API.configure` values to every mount and subclass of the API, whenever they are set ([GHSA-5xm8-8cc5-hhjg](https://github.com/ruby-grape/grape/security/advisories/GHSA-5xm8-8cc5-hhjg)) - [@dblock](https://github.com/dblock).
+* [#3179](https://github.com/ruby-grape/grape/pull/3179): Ignore `vendor/bundle`, which the release workflow installs into, so that it finds a clean checkout - [@dblock](https://github.com/dblock).
+
 ### 4.1.0 (2026-10-31)
 
 #### Features
@@ -218,6 +231,18 @@
 * [#3031](https://github.com/ruby-grape/grape/pull/3031): Define `InheritableSetting`'s scalar settings and scope flags by key - [@ericproulx](https://github.com/ericproulx).
 * [#3032](https://github.com/ruby-grape/grape/pull/3032): Keep each API's content type order when negotiating a browser's `*/*` - [@ericproulx](https://github.com/ericproulx).
 * [#3042](https://github.com/ruby-grape/grape/pull/3042): Answer `HEAD` without a body from a mounted Rack app by wrapping the router in `Rack::Head` - [@ericproulx](https://github.com/ericproulx).
+
+### 4.0.2 (2026-12-17)
+
+#### Fixes
+
+* [#3158](https://github.com/ruby-grape/grape/pull/3158): Release 4.0 patches from this branch with ruby-gem-release - [@dblock](https://github.com/dblock).
+* [#3159](https://github.com/ruby-grape/grape/pull/3159): Keep what a mounted API's superclass declares, such as its helpers, callbacks and `prefix` - [@ericproulx](https://github.com/ericproulx).
+* [#3159](https://github.com/ruby-grape/grape/pull/3159): Make what a superclass declares after the mount reach its mounted subclass - [@ericproulx](https://github.com/ericproulx).
+* [#3161](https://github.com/ruby-grape/grape/pull/3161): Fix an API served directly, or one subclassing another, skipping declarations that read `configuration`, such as `http_basic` ([GHSA-5xm8-8cc5-hhjg](https://github.com/ruby-grape/grape/security/advisories/GHSA-5xm8-8cc5-hhjg)) - [@dblock](https://github.com/dblock).
+* [#3161](https://github.com/ruby-grape/grape/pull/3161): List the routes an API served directly declares with `configuration` in `API.routes` ([GHSA-5xm8-8cc5-hhjg](https://github.com/ruby-grape/grape/security/advisories/GHSA-5xm8-8cc5-hhjg)) - [@dblock](https://github.com/dblock).
+* [#3175](https://github.com/ruby-grape/grape/pull/3175): Apply `API.configure` values to every mount and subclass of the API, whenever they are set ([GHSA-5xm8-8cc5-hhjg](https://github.com/ruby-grape/grape/security/advisories/GHSA-5xm8-8cc5-hhjg)) - [@dblock](https://github.com/dblock).
+* [#3178](https://github.com/ruby-grape/grape/pull/3178): Ignore `vendor/bundle`, which the release workflow installs into, so that it finds a clean checkout - [@dblock](https://github.com/dblock).
 
 ### 4.0.1 (2026-09-15)
 
@@ -344,6 +369,18 @@
 * [#2911](https://github.com/ruby-grape/grape/pull/2911): Copy response headers with `merge!` instead of `merge` in `Grape::API::Instance#call` and `Grape::Middleware::Error`, which allocated a `Grape::Util::Header` only to discard it - [@ericproulx](https://github.com/ericproulx).
 * [#2907](https://github.com/ruby-grape/grape/pull/2907): Stop `Grape::Endpoint::Options` from appending the default `'/'` into the path Array it was given, so declaring a route with an empty Array of paths inside a `namespace`, `resource`, `group` or `route_param` block no longer mutates the caller's Array — and raises `FrozenError` at boot when it is frozen - [@ericproulx](https://github.com/ericproulx).
 * [#2912](https://github.com/ruby-grape/grape/pull/2912): Correct the 4.0.0 release notes and file the `http_digest` removal note under `Upgrading to >= 4.0.0` - [@ericproulx](https://github.com/ericproulx).
+
+### 3.3.6 (2026-12-17)
+
+#### Fixes
+
+* [#3157](https://github.com/ruby-grape/grape/pull/3157): Release 3.3 patches from this branch with ruby-gem-release - [@dblock](https://github.com/dblock).
+* [#3160](https://github.com/ruby-grape/grape/pull/3160): Keep what a mounted API's superclass declares, such as its helpers, callbacks and `prefix` - [@ericproulx](https://github.com/ericproulx).
+* [#3160](https://github.com/ruby-grape/grape/pull/3160): Make what a superclass declares after the mount reach its mounted subclass - [@ericproulx](https://github.com/ericproulx).
+* [#3162](https://github.com/ruby-grape/grape/pull/3162): Fix an API served directly, or one subclassing another, skipping declarations that read `configuration`, such as `http_basic` ([GHSA-5xm8-8cc5-hhjg](https://github.com/ruby-grape/grape/security/advisories/GHSA-5xm8-8cc5-hhjg)) - [@dblock](https://github.com/dblock).
+* [#3162](https://github.com/ruby-grape/grape/pull/3162): List the routes an API served directly declares with `configuration` in `API.routes` ([GHSA-5xm8-8cc5-hhjg](https://github.com/ruby-grape/grape/security/advisories/GHSA-5xm8-8cc5-hhjg)) - [@dblock](https://github.com/dblock).
+* [#3176](https://github.com/ruby-grape/grape/pull/3176): Apply `API.configure` values to every mount and subclass of the API, whenever they are set ([GHSA-5xm8-8cc5-hhjg](https://github.com/ruby-grape/grape/security/advisories/GHSA-5xm8-8cc5-hhjg)) - [@dblock](https://github.com/dblock).
+* [#3177](https://github.com/ruby-grape/grape/pull/3177): Ignore `vendor/bundle`, which the release workflow installs into, so that it finds a clean checkout - [@dblock](https://github.com/dblock).
 
 ### 3.3.5 (2026-07-30)
 
