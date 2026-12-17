@@ -34,6 +34,39 @@ GET /v2/sensors(.json)  # authenticated
 
 Check the routes of the subclasses you mount: they move under the `prefix` and `version` their superclass declares, answer in its `format`, and go through its callbacks and middleware. That includes what the superclass declares after the subclass is mounted, which reaches it as it would the subclass served directly ([#3155](https://github.com/ruby-grape/grape/pull/3155)). When the API mounting one inherits from the same superclass, what that superclass declares still applies once, as it did. A workaround that repeats a superclass's callbacks or middleware in the subclass, or in the API mounting it, now runs them twice, and can go.
 
+#### An API served directly applies its `configuration`
+
+```ruby
+class API < Grape::API
+  http_basic(realm: configuration[:realm]) { |user, password| ... }
+  get('/secret') { 'secret' }
+end
+
+API.configure { |config| config[:realm] = 'Example' }
+run API # GET /secret was 200 without credentials, now 401
+```
+
+An API served directly, and a subclass of it served directly or mounted, now run what they skipped: each declaration that reads `configuration` in the class body, each `mounted` block, and each `given` block whose condition is truthy. Check each such API: its routes may now answer `401`, validate params, or exist for the first time. See [GHSA-5xm8-8cc5-hhjg](https://github.com/ruby-grape/grape/security/advisories/GHSA-5xm8-8cc5-hhjg).
+
+A block that needs a missing value, such as `mounted { get(configuration[:path].to_sym) { 'x' } }` with no `:path`, was skipped. Every request to the API served directly now raises `NoMethodError`. Configure `:path`, or use `mount API, with: { path: 'x' }`.
+
+`mounted { API.compile! }` inside `API` worked when `API` was mounted. `API.compile!`, `API.new`, `API.call` and `API.recognize_path` in a `mounted` or `given` block of `API` now raise `RuntimeError`.
+
+#### Comparing `configuration[:key]` in the class body raises
+
+```ruby
+class API < Grape::API
+  given(configuration[:secure] == true) { ... }      # was always false, now raises Grape::Exceptions::UnevaluatedConfiguration
+  given(configuration[:secure]) { ... }              # write this
+  mounted { ... if configuration[:secure] == true }  # or this
+end
+
+API.configuration == { secure: true }               # in a spec: was false, now raises
+API.configuration.evaluate == { 'secure' => true }  # write this
+```
+
+`!=` and `!` raise too, and so do other comparisons, such as `1 == configuration[:key]` and `case configuration[:key] when 1`.
+
 ### Upgrading to >= 4.1.0
 
 #### `Rack::Head` wraps the router instead of each endpoint's stack

@@ -136,13 +136,24 @@ module Grape
         lazy_block = Grape::Util::Lazy::Block.new do |configuration|
           value_for_configuration = configuration
           self.configuration = value_for_configuration.evaluate if value_for_configuration.is_a?(Grape::Util::Lazy::Base)
-          response = instance_eval(&block)
-          self.configuration = value_for_configuration
-          response
+          begin
+            instance_eval(&block)
+          ensure
+            self.configuration = value_for_configuration
+          end
         end
-        return lazy_block if @base && base_instance? && lazy
+        return leave_to_mount(lazy_block) if lazy && @base && base_instance?
 
         lazy_block.evaluate_from(configuration)
+      end
+
+      # The base instance leaves a +mounted+ or +given+ block for a mount to
+      # run. Its API is then served from an instance that runs it (see
+      # Grape::API.served_instance), whether the block was declared at class
+      # level or inside a +namespace+, which the API does not record.
+      def leave_to_mount(lazy_block)
+        @base.mark_deferred
+        lazy_block
       end
     end
   end
