@@ -12,7 +12,10 @@ module Grape
     # protected methods too, so it has to be named here for {.override_all_methods!}
     # to leave it alone. +base+ is read on the API class itself whenever a mount
     # is refreshed, so recording it would refresh every mount below it again.
-    NON_OVERRIDABLE = %i[base base= base_instance? call change! configuration compile! inherit_settings recognize_path reset! routes top_level_setting].freeze
+    NON_OVERRIDABLE = %i[
+      base base= base_instance? call change! configuration compile! inherit_settings mounted_in mounted_in=
+      recognize_path refresh_superclass_settings reset! routes top_level_setting
+    ].freeze
 
     # DSL methods that answer a setting when called with nothing to set -- no
     # argument, keyword or block -- and change none. Such a call is a read, and
@@ -47,7 +50,7 @@ module Grape
       # a delegator would raise NoMethodError just as the missing one does.
       # +call+ is written out below.
       def_delegators :base_instance, :new, :configuration, :change!, :compile!, :recognize_path, :routes,
-                     :base, :base=, :base_instance?, :reset!, :top_level_setting
+                     :base, :base=, :base_instance?, :mounted_in, :mounted_in=, :refresh_superclass_settings, :reset!, :top_level_setting
 
       # The interface point between Rack and Grape; it accepts a request from
       # Rack and ultimately returns an array of three values: the status, the
@@ -102,12 +105,27 @@ module Grape
       # For instance, a description could be done using: `desc configuration[:description]` if it may vary
       # depending on where the endpoint is mounted. Use with care, if you find yourself using configuration
       # too much, you may actually want to provide a new API rather than remount it.
-      def mount_instance(configuration: nil)
+      def mount_instance(configuration: nil, mounted_in: nil)
         instance = Class.new(@base_parent)
         instance.configuration = Grape::Util::EndpointConfiguration.new(configuration || {})
         instance.base = self
+        instance.mounted_in = mounted_in
         replay_setup_on(instance)
+        superclass.subclass_mounted! if mounted_in
         instance
+      end
+
+      protected
+
+      # Marks this API, and every API it inherits from, as having a subclass
+      # mounted somewhere, so that what it declares from then on is copied
+      # again onto that mount (see .refresh_mounted_subclasses). Every other
+      # API skips that walk.
+      def subclass_mounted!
+        return if @subclass_mounted || equal?(Grape::API)
+
+        @subclass_mounted = true
+        superclass.subclass_mounted!
       end
 
       private
@@ -138,7 +156,19 @@ module Grape
         end
 
         refresh_mount_step if step[:method] != :mount
+        refresh_mounted_subclasses if @subclass_mounted
         last_response
+      end
+
+      # A subclass of +api+ mounted before this step holds a copy of what
+      # +api+ declared up to its mount (see Grape::API::Instance.superclass_settings_onto).
+      # Served directly, the subclass would see the step; mounted, it would
+      # not, so each of its mounts, and of its own subclasses, copies again.
+      def refresh_mounted_subclasses(api = self)
+        api.subclasses.each do |subclass|
+          subclass.instances.each(&:refresh_superclass_settings)
+          refresh_mounted_subclasses(subclass)
+        end
       end
 
       # Updating all previously mounted classes in the case that new methods have been executed.
