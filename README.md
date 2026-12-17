@@ -11,8 +11,7 @@ Grape is a REST-like API framework for Ruby. It's designed to run on Rack or com
 
 ## Stable Release
 
-You're reading the documentation for the stable release of Grape, which should be 4.2.0.
-The current stable release is [4.1.0](https://github.com/ruby-grape/grape/blob/v4.1.0/README.md).
+You're reading the documentation for the stable release of Grape, 4.2.0.
 
 ## Project Resources
 

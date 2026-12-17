@@ -1,4 +1,4 @@
-### 4.2.0 (Next)
+### 4.2.0 (2026-12-17)
 
 #### Features
 
@@ -32,7 +32,6 @@
 * [#3153](https://github.com/ruby-grape/grape/pull/3153): Turn Grape's notifications and lint off in the throughput benchmarks, and show each version's configuration - [@ericproulx](https://github.com/ericproulx).
 * [#3165](https://github.com/ruby-grape/grape/pull/3165): Compare a pull request with the branch it targets in Danger, not always with `master` - [@dblock](https://github.com/dblock).
 * [#3169](https://github.com/ruby-grape/grape/pull/3169): Release 4.1 patches from `4-1-stable` with ruby-gem-release - [@ericproulx](https://github.com/ericproulx).
-* Your contribution here.
 
 #### Fixes
 
@@ -107,7 +106,6 @@
 * [#3170](https://github.com/ruby-grape/grape/pull/3170): Delete the upload tempfiles of a multipart body that fails to parse - [@ericproulx](https://github.com/ericproulx).
 * [#3173](https://github.com/ruby-grape/grape/pull/3173): Apply `API.configure` values to every mount and subclass of the API, whenever they are set ([GHSA-5xm8-8cc5-hhjg](https://github.com/ruby-grape/grape/security/advisories/GHSA-5xm8-8cc5-hhjg)) - [@dblock](https://github.com/dblock).
 * [#3180](https://github.com/ruby-grape/grape/pull/3180): Ignore `vendor/bundle`, which the release workflow installs into, so that it finds a clean checkout - [@dblock](https://github.com/dblock).
-* Your contribution here.
 
 ### 4.1.0 (2026-10-31)
 
