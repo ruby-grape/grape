@@ -52,6 +52,32 @@ A block that needs a missing value, such as `mounted { get(configuration[:path].
 
 `mounted { API.compile! }` inside `API` worked when `API` was mounted. `API.compile!`, `API.new`, `API.call` and `API.recognize_path` in a `mounted` or `given` block of `API` now raise `RuntimeError`.
 
+#### `API.configure` values apply to mounts and subclasses
+
+```ruby
+class Admin < Grape::API
+  mounted { http_basic { |username, password| ... } unless configuration[:public] }
+
+  get('/secret') { 'secret' }
+end
+
+Admin.configure { |config| config[:public] = true }
+
+class Root < Grape::API
+  mount Admin # GET /secret: was 401, now 200
+end
+```
+
+`API.configure` values applied only to requests served by `Admin` itself. Mounts and subclasses of `Admin` now read them too. With `given(configuration[:secure]) { http_basic { ... } }` and `config[:secure] = true`, `GET /secret` on `Root` was `200` and is now `401`. A value written after the first request was ignored. It now applies. Check every key you set with `API.configure`. To keep a mount as it was, pass the key: `mount Admin, with: { public: false }`.
+
+Configure an API at boot, before another API mounts it and before it serves a request. A value written later applies too, at a cost. The next request builds and compiles the API again, with every API that mounts it, and the first requests to other APIs wait for it. An API that mounted it before the write then stays in memory as two built copies: the one declared, and the one rebuilt.
+
+A `with:` key read from the mounting API's configuration in its class body, as in `mount Admin, with: { secure: configuration[:secure] }`, is passed only when the mounting API holds `:secure`. When it does not, the value set with `Admin.configure` stays. A `nil` or `false` the mounting API holds is passed, and so is a literal one. This covers a key of `with:` itself, in a `mount` outside any block. Inside a `mounted`, `given` or `namespace` block, and for a read nested deeper in `with:`, an absent key is still passed as `nil`: write `mounted { mount Admin, with: configuration.slice(:secure) }` there.
+
+`Sub.configuration.evaluate` holds the values set on `Sub` alone. The values `Sub` reads from its superclass are not in it, so a spec that compares it with a Hash misses them.
+
+`configuration[:key] = value` inside a route or a `namespace` block changed `API.configuration`. It no longer does. Use `API.configure`.
+
 #### Comparing `configuration[:key]` in the class body raises
 
 ```ruby
@@ -66,6 +92,8 @@ API.configuration.evaluate == { 'secure' => true }  # write this
 ```
 
 `!=` and `!` raise too, and so do other comparisons, such as `1 == configuration[:key]` and `case configuration[:key] when 1`.
+
+Ruby gives no way to catch `if`, `unless`, `||` and `? :` on `configuration[:key]` in the class body, and these still do not raise. It is always truthy, so a class-level `http_basic { ... } unless configuration[:public]` never declares the authentication, also with `public: false` configured. Check the APIs that read `configuration` for those, and move them into a `mounted` block.
 
 ### Upgrading to >= 4.1.0
 

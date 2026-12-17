@@ -6,8 +6,8 @@ module Grape
     # that reads taken before the mount happened can be replayed against it
     # afterwards. Keys are indifferent at every depth.
     class EndpointConfiguration < Lazy::Value
-      def initialize(config)
-        super(config.with_indifferent_access)
+      def initialize(config, on_write = nil)
+        super(config.with_indifferent_access, [], on_write)
       end
     end
   end
