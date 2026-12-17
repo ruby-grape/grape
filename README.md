@@ -647,7 +647,7 @@ end
 
 This will be available inside the API with `configuration`, as if it were [mount configuration](#mount-configuration).
 
-A declaration that reads it at class level, such as `http_basic realm: configuration[:realm]`, takes the value it has when the API serves its first request.
+A declaration in the class body, such as `http_basic realm: configuration[:realm]`, reads the value once: on the first request, or on the first call to `API.routes`, `API.compile!`, `API.recognize_path` or `API.new`. Configure the API before that.
 
 ## Parameters
 
