@@ -15,6 +15,36 @@ module Grape
         end
 
         def []=(key, value)
+          store(key, value)
+          @on_write&.call
+        end
+
+        # @return [Boolean] whether a value is held at +access_keys+, +nil+ included.
+        def set?(access_keys)
+          node = self
+          access_keys.all? do |key|
+            held = node.is_a?(ValueEnumerable) && node.holds?(key)
+            node = node.held(key) if held
+            held
+          end
+        end
+
+        protected
+
+        def holds?(key)
+          return @value_hash.key?(key) if @value_hash.is_a?(Hash)
+
+          key.is_a?(Integer) && key.between?(-@value_hash.size, @value_hash.size - 1)
+        end
+
+        def held(key)
+          @value_hash[key]
+        end
+
+        private
+
+        # Writes without reporting it, as building the value does.
+        def store(key, value)
           value_class = case value
                         when Hash
                           ValueHash
@@ -23,7 +53,7 @@ module Grape
                         else
                           Value
                         end
-          @value_hash[key] = value_class.new(value)
+          @value_hash[key] = value_class.new(value, [], @on_write)
         end
       end
     end
