@@ -5593,7 +5593,8 @@ describe Grape::API do
 
   describe '.change!' do
     it 'invalidates any compiled instance' do
-      expect(Grape::API::Instance.singleton_class::LOCK).to receive(:synchronize).and_call_original.twice
+      # Once to pick the served instance, then once per compile!.
+      expect(Grape::API::Instance.singleton_class::LOCK).to receive(:synchronize).and_call_original.exactly(3).times
       subject.compile!
       subject.change!
       subject.compile!

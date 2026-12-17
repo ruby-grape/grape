@@ -187,8 +187,6 @@ Check the routes of the subclasses you mount: they move under the `prefix` and `
 
 #### An API served directly runs the declarations that read its configuration
 
-A declaration that reads `configuration` at class level, and a `mounted` or `given` block, wait for a mount to supply the configuration. An API used as the Rack app itself is not mounted, so it was served without them, whatever `API.configure` set.
-
 ```ruby
 class API < Grape::API
   http_basic(realm: configuration[:realm]) { |user, password| ... }
@@ -196,44 +194,52 @@ class API < Grape::API
   get('/secret') { 'secret' }
 end
 
-API.configure { |config| config[:realm] = 'Example' }
-
-run API
+run API # GET /secret: was 200, now 401
 ```
 
-`GET /secret` used to answer `200` without credentials. It now asks for them. Such an API is served with those declarations, from its configuration as it stands when it is first compiled or served. It does not matter how the configuration was set: `API.configure { |config| ... }`, `API.configure[:key] = value` and `API.configuration[:key] = value` all count. A block that read the configuration before it was set, such as `params { requires :role, values: configuration[:roles] }`, now uses what was set.
+In an API served directly, and in its subclasses, Grape skipped a declaration with a `configuration[:key]` argument, a `mounted` block, and a `given` block. Grape now runs them. Check each API that uses one: its routes can now answer `401`, validate params, or exist.
 
-An API served directly now runs its `mounted` blocks, and its `given` blocks whose condition holds. That includes those declared inside a `namespace`, `resource` or `route_param` block.
+`mounted { get configuration[:path].to_sym }` left the route out when `:path` was not set. Every request to that API now raises `NoMethodError`. Set `:path` with `API.configure`. A `mounted` block or a middleware `initialize` that calls `compile!` on its own API now raises `RuntimeError`. See [GHSA-5xm8-8cc5-hhjg](https://github.com/ruby-grape/grape/security/advisories/GHSA-5xm8-8cc5-hhjg).
 
-A declaration that needs a configuration the API is not given now raises on the first request. For example, `mounted { get configuration[:path].to_sym }` with no `:path` configured raises `NoMethodError`. The route used to be left out. Configure the API before it is served, or mount it with `with:`.
-
-An API that subclasses one with such declarations now inherits them too, served directly or mounted, including those the superclass declares after the subclass is mounted. It used to lose them either way. It inherits what they set, such as authentication, callbacks and middleware. It does not inherit the routes they declare, as a subclass never inherits its superclass's routes.
-
-Check the APIs that read `configuration` at class level, or use `mounted` or `given`: served directly, their routes may now ask for credentials, validate params or exist where they did not. See [GHSA-5xm8-8cc5-hhjg](https://github.com/ruby-grape/grape/security/advisories/GHSA-5xm8-8cc5-hhjg).
-
-#### Comparing a `configuration` value where an API is declared raises
-
-Where an API is declared, `configuration[:key]` has no value yet: it stands for what the mount will supply. It used to compare as an ordinary object, equal to nothing, so a condition written with it was decided the same way whatever the configuration held:
+#### `API.configure` values apply to mounts and subclasses
 
 ```ruby
-class API < Grape::API
-  given(configuration[:secure] == true) do # never ran, even mounted with: { secure: true }
-    http_basic { |username, password| ... }
-  end
+class Admin < Grape::API
+  mounted { http_basic { |username, password| ... } unless configuration[:public] }
+
+  get('/secret') { 'secret' }
+end
+
+Admin.configure { |config| config[:public] = true }
+
+class Root < Grape::API
+  mount Admin # GET /secret: was 401, now 200
 end
 ```
 
-`==`, `!=` and `!` on such a value now raise `Grape::Exceptions::UnevaluatedConfiguration` when the API is declared. Pass the value itself, as in `given configuration[:secure]`, or write the condition in a `mounted` or `namespace` block, where `configuration` is a Hash:
+`API.configure` values applied only to requests served by `Admin` itself. Mounts and subclasses of `Admin` now read them too. With `given(configuration[:secure]) { http_basic { ... } }` and `config[:secure] = true`, `GET /secret` on `Root` was `200` and is now `401`. A value written after the first request was ignored. It now applies. Check every key you set with `API.configure`. To keep a mount as it was, pass the key: `mount Admin, with: { public: false }`.
+
+Configure an API at boot, before another API mounts it and before it serves a request. A value written later applies too, at a cost. The next request builds and compiles the API again, with every API that mounts it, and the first requests to other APIs wait for it. An API that mounted it before the write then stays in memory as two built copies: the one declared, and the one rebuilt.
+
+A `with:` key read from the mounting API's configuration in its class body, as in `mount Admin, with: { secure: configuration[:secure] }`, is passed only when the mounting API holds `:secure`. When it does not, the value set with `Admin.configure` stays. A `nil` or `false` the mounting API holds is passed, and so is a literal one. This covers a key of `with:` itself, in a `mount` outside any block. Inside a `mounted`, `given` or `namespace` block, and for a read nested deeper in `with:`, an absent key is still passed as `nil`: write `mounted { mount Admin, with: configuration.slice(:secure) }` there.
+
+`Sub.configuration.evaluate` holds the values set on `Sub` alone. The values `Sub` reads from its superclass are not in it, so a spec that compares it with a Hash misses them.
+
+`configuration[:key] = value` inside a route or a `namespace` block changed `API.configuration`. It no longer does. Use `API.configure`.
+
+#### Comparing a `configuration` value in an API class body raises
 
 ```ruby
 class API < Grape::API
-  mounted do
-    http_basic { |username, password| ... } if configuration[:secure] == true
-  end
+  given(configuration[:secure] == true) { http_basic { ... } } # was always false, now raises
+  given(configuration[:secure]) { http_basic { ... } } # use this
+  mounted { http_basic { ... } if configuration[:secure] == true } # or this
 end
 ```
 
-Ruby gives no way to catch `if`, `unless`, `||` and `? :` on such a value. It is always truthy, so `http_basic { ... } unless configuration[:public]` never declares the authentication. Check the APIs that read `configuration` for those, and move them into a `mounted` block too.
+In an API class body, `configuration[:secure]` is a placeholder, not the value. `==`, `!=` and `!` on it now raise `Grape::Exceptions::UnevaluatedConfiguration`.
+
+Ruby gives no way to catch `if`, `unless`, `||` and `? :` on the placeholder, and these still do not raise. It is always truthy, so a class-level `http_basic { ... } unless configuration[:public]` never declares the authentication, also with `public: false` configured. Check the APIs that read `configuration` for those, and move them into a `mounted` block, as above.
 
 #### A `values` Proc that takes more than one argument raises `ArgumentError`
 

@@ -27,21 +27,24 @@ module Grape
       class Value < Base
         attr_reader :path
 
-        def initialize(config, path = [])
+        # @param on_write [#call, nil] called after each {#[]=} on this Value and on the Values {#[]} returns.
+        def initialize(config, path = [], on_write = nil)
           super()
           @config = config
           @path = path
+          @on_write = on_write
         end
 
         # @return [Value] the same read, one key deeper.
         def [](key)
-          Value.new(@config, @path + [key])
+          Value.new(@config, @path + [key], @on_write)
         end
 
         # Writes back to the configuration this was read from, backing
         # <tt>API.configure { |config| config[:key] = value }</tt>.
         def []=(key, value)
           evaluate[key] = value
+          @on_write&.call
         end
 
         # A read has no value where an API is declared, so it cannot be
@@ -79,7 +82,28 @@ module Grape
           configuration.at(@path)
         end
 
+        # @return [Boolean] whether +configuration+ holds this path, whatever
+        #   the value there, +nil+ included.
+        def set_in?(configuration)
+          configuration.set?(@path)
+        end
+
         protected
+
+        def set?(keys)
+          node = @config
+          keys.all? do |key|
+            held = node.is_a?(Hash) ? node.key?(key) : node.is_a?(Array) && in_array?(node, key)
+            node = node[key] if held
+            held
+          end
+        end
+
+        # An index within the Array, or anything else Array#[] takes, such
+        # as a Range, that finds something there.
+        def in_array?(array, key)
+          key.is_a?(Integer) ? key.between?(-array.size, array.size - 1) : !array[key].nil?
+        end
 
         def at(keys)
           keys.reduce(@config) do |node, key|
