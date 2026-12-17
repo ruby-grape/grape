@@ -7,6 +7,7 @@
 #### Fixes
 
 * [#3181](https://github.com/ruby-grape/grape/pull/3181): Add the 3.3.6, 4.0.2 and 4.1.1 release notes to the changelog - [@dblock](https://github.com/dblock).
+* [#3182](https://github.com/ruby-grape/grape/pull/3182): Fix mounting an API when a module is prepended to `Grape::API::Instance` - [@dblock](https://github.com/dblock).
 * Your contribution here.
 
 ### 4.2.0 (2026-12-17)
