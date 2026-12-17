@@ -12,6 +12,7 @@
 * [#3161](https://github.com/ruby-grape/grape/pull/3161): Fix an API served directly, or one subclassing another, skipping declarations that read `configuration`, such as `http_basic` ([GHSA-5xm8-8cc5-hhjg](https://github.com/ruby-grape/grape/security/advisories/GHSA-5xm8-8cc5-hhjg)) - [@dblock](https://github.com/dblock).
 * [#3161](https://github.com/ruby-grape/grape/pull/3161): List the routes an API served directly declares with `configuration` in `API.routes` ([GHSA-5xm8-8cc5-hhjg](https://github.com/ruby-grape/grape/security/advisories/GHSA-5xm8-8cc5-hhjg)) - [@dblock](https://github.com/dblock).
 * [#3175](https://github.com/ruby-grape/grape/pull/3175): Apply `API.configure` values to every mount and subclass of the API, whenever they are set ([GHSA-5xm8-8cc5-hhjg](https://github.com/ruby-grape/grape/security/advisories/GHSA-5xm8-8cc5-hhjg)) - [@dblock](https://github.com/dblock).
+* [#3178](https://github.com/ruby-grape/grape/pull/3178): Ignore `vendor/bundle`, which the release workflow installs into, so that it finds a clean checkout - [@dblock](https://github.com/dblock).
 * Your contribution here.
 
 ### 4.0.1 (2026-09-15)
