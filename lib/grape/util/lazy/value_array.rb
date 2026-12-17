@@ -4,11 +4,11 @@ module Grape
   module Util
     module Lazy
       class ValueArray < ValueEnumerable
-        def initialize(array)
+        def initialize(array, access_keys = [], on_write = nil)
           super
           @value_hash = []
           array.each_with_index do |value, index|
-            self[index] = value
+            store(index, value)
           end
         end
 

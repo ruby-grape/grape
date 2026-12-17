@@ -150,11 +150,7 @@ module Grape
           # When trying to mount multiple times the same endpoint, remove the previous ones
           # from the list of endpoints if refresh_already_mounted parameter is true
           refresh_already_mounted = opts.any? ? opts.first[:refresh_already_mounted] : false
-          if refresh_already_mounted && !endpoints.empty?
-            endpoints.delete_if do |endpoint|
-              endpoint.options[:app].to_s == app.to_s
-            end
-          end
+          drop_endpoints_mounted_for(app) if refresh_already_mounted && !endpoints.empty?
 
           endpoints << Grape::Endpoint.new(
             in_setting,
@@ -275,6 +271,26 @@ module Grape
       def refresh_mounted_api(mounts, *opts)
         opts << { refresh_already_mounted: true }
         mount(mounts, *opts)
+      end
+
+      # Drops the endpoints that mount +app+, and lets go of the instances they served.
+      def drop_endpoints_mounted_for(app)
+        endpoints.delete_if do |endpoint|
+          dropped = endpoint.options[:app].to_s == app.to_s
+          release_mount_instance(endpoint.options[:app]) if dropped
+          dropped
+        end
+      end
+
+      # A Grape API keeps every instance +mount+ builds for it, so that steps
+      # recorded later replay onto each (see Grape::API::Instance.base=). Once
+      # the endpoint serving one is dropped, nothing serves it: its API lets go
+      # of it, and of the instances built for the APIs mounted inside it.
+      def release_mount_instance(mounted)
+        return unless mounted.respond_to?(:base) && mounted.base.respond_to?(:instances)
+
+        mounted.base.instances.delete(mounted)
+        mounted.endpoints.each { |endpoint| release_mount_instance(endpoint.options[:app]) }
       end
 
       # Execute first the provided block, then each of the
