@@ -1,14 +1,9 @@
-### 4.3.0 (Next)
-
-#### Features
-
-* Your contribution here.
+### 4.2.2 (2026-12-18)
 
 #### Fixes
 
 * [#3188](https://github.com/ruby-grape/grape/pull/3188): Add the 3.3.7, 4.0.3 and 4.1.2 release notes to the changelog - [@dblock](https://github.com/dblock).
 * [#3190](https://github.com/ruby-grape/grape/pull/3190): Fix `Grape::Railtie` raising `NoMethodError` on a code reload - [@lumpenop](https://github.com/lumpenop).
-* Your contribution here.
 
 ### 4.2.1 (2026-12-17)
 
