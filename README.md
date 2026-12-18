@@ -1321,6 +1321,7 @@ The following are all valid types, supported out of the box by Grape:
 * Symbol
 * Rack::Multipart::UploadedFile (alias `File`)
 * JSON
+* Grape::API::RelativePath (see [Relative Path Parameters](#relative-path-parameters))
 
 ### Custom Types and Coercions
 
@@ -1412,6 +1413,31 @@ end
 ```
 
 Grape closes and deletes the tempfiles of an upload once the response is closed, or once an exception escapes the API, as Rails does. To keep an uploaded file, copy or move it before the response is closed.
+
+### Relative Path Parameters
+
+A parameter that names a file under a directory of the API's choosing can be declared with `type: Grape::API::RelativePath`, so that joining it onto that directory cannot reach outside it.
+
+```ruby
+params do
+  requires :filename, type: Grape::API::RelativePath
+end
+get 'uploads/:filename' do
+  File.read(File.join(UPLOADS_DIR, params[:filename]))
+end
+```
+
+It rejects a path that:
+
+* is absolute: it starts with `/` or `\`, as in `/etc/passwd`;
+* has a `.` or `..` segment, as in `../secrets` or `a/./b`;
+* holds a control character, such as a newline or a NUL byte.
+
+A backslash counts as a separator as well as a slash, so `..\secrets` is rejected too. A parameter is percent-decoded once on its way in, and code that hands it on, in a URL or to another service, can decode it again: the path is checked at every further level of decoding as well, so `%2e%2e%2fsecrets` is rejected like `../secrets`. A path that passes reaches the endpoint as it was sent, a String.
+
+`Array[Grape::API::RelativePath]` and `Set[Grape::API::RelativePath]` check each element. A value that is not a String, such as a Hash in a JSON body, is rejected. `null` and an empty String pass: use `allow_blank: false` to reject those. With `coerce_with`, the path is checked as that method returns it.
+
+The type reads the path as text. It does not look at the file system, so a symbolic link inside the directory can still lead outside it.
 
 ### First-Class `JSON` Types
 
