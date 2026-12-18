@@ -6,6 +6,7 @@
 
 #### Fixes
 
+* [#3193](https://github.com/ruby-grape/grape/pull/3193): Prefer a message given with a custom type over the one its `InvalidValue` carries - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.
 
 ### 4.2.2 (2026-12-18)

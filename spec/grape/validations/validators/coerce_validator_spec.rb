@@ -343,6 +343,20 @@ describe Grape::Validations::Validators::CoerceValidator do
             expect(last_response).to be_bad_request
             expect(last_response.body).to eq('name must be unique')
           end
+
+          it 'uses the message given with the type over it' do
+            type = custom_type
+
+            subject.params do
+              requires :name, type: { value: type, message: 'is taken' }
+            end
+            subject.get('/whatever') { 'ok' }
+
+            get 'whatever', name: 'Bob'
+
+            expect(last_response).to be_bad_request
+            expect(last_response.body).to eq('name is taken')
+          end
         end
       end
 
@@ -1316,6 +1330,26 @@ describe Grape::Validations::Validators::CoerceValidator do
         get '/', b: 'green'
         expect(last_response).to be_bad_request
         expect(last_response.body).to eq('b is not a color')
+      end
+
+      it 'uses the message given with the types over the one a custom type rejects with' do
+        color = Class.new do
+          def self.parse(value)
+            return value if %w[red blue].include?(value)
+
+            Grape::Validations::Types::InvalidValue.new('is not a color')
+          end
+
+          def self.parsed?(value) = %w[red blue].include?(value)
+        end
+        subject.params do
+          optional :a, types: { value: [color, Integer], message: 'is not a color or a number' }
+        end
+        subject.get('/') { 'ok' }
+
+        get '/', a: 'green'
+        expect(last_response).to be_bad_request
+        expect(last_response.body).to eq('a is not a color or a number')
       end
 
       context 'for primitive collections' do
