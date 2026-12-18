@@ -1352,6 +1352,8 @@ get '/stuff' do
 end
 ```
 
+A message given with the type, as in `type: { value: Color, message: 'is not a color' }`, takes precedence over the one the `InvalidValue` carries.
+
 Alternatively, a custom coercion method may be supplied for any type of parameter using `coerce_with`. Any class or object may be given that implements a `parse` or `call` method, in that order of precedence. The method must accept a single string parameter, and the return value must match the given `type`.
 
 ```ruby
