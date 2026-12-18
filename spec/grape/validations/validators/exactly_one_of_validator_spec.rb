@@ -17,8 +17,7 @@ describe Grape::Validations::Validators::ExactlyOneOfValidator do
             optional :grapefruit
             exactly_one_of :beer, :wine, :grapefruit
           end
-          post do
-          end
+          post
         end
       end
 
@@ -86,8 +85,7 @@ describe Grape::Validations::Validators::ExactlyOneOfValidator do
             optional :other
             exactly_one_of :beer, :wine, :grapefruit
           end
-          post 'mixed-params' do
-          end
+          post 'mixed-params'
         end
       end
 
@@ -116,8 +114,7 @@ describe Grape::Validations::Validators::ExactlyOneOfValidator do
             optional :grapefruit
             exactly_one_of :beer, :wine, :grapefruit, message: 'you should choose one'
           end
-          post '/custom-message' do
-          end
+          post '/custom-message'
         end
       end
 
@@ -148,8 +145,7 @@ describe Grape::Validations::Validators::ExactlyOneOfValidator do
               exactly_one_of :beer, :wine, :grapefruit
             end
           end
-          post '/nested-hash' do
-          end
+          post '/nested-hash'
         end
       end
 
@@ -180,8 +176,7 @@ describe Grape::Validations::Validators::ExactlyOneOfValidator do
               exactly_one_of :beer, :wine, :grapefruit
             end
           end
-          post '/nested-optional-hash' do
-          end
+          post '/nested-optional-hash'
         end
       end
 
@@ -224,8 +219,7 @@ describe Grape::Validations::Validators::ExactlyOneOfValidator do
               exactly_one_of :beer, :wine, :grapefruit
             end
           end
-          post '/nested-array' do
-          end
+          post '/nested-array'
         end
       end
 
@@ -261,8 +255,7 @@ describe Grape::Validations::Validators::ExactlyOneOfValidator do
               end
             end
           end
-          post '/deeply-nested-array' do
-          end
+          post '/deeply-nested-array'
         end
       end
 
@@ -297,8 +290,7 @@ describe Grape::Validations::Validators::ExactlyOneOfValidator do
               end
             end
           end
-          post '/given-array' do
-          end
+          post '/given-array'
         end
       end
 
@@ -344,8 +336,7 @@ describe Grape::Validations::Validators::ExactlyOneOfValidator do
               end
             end
           end
-          post '/optional-hash-array' do
-          end
+          post '/optional-hash-array'
         end
       end
 
@@ -391,8 +382,7 @@ describe Grape::Validations::Validators::ExactlyOneOfValidator do
             optional :wine
             exactly_one_of(*%i[beer beer wine])
           end
-          post do
-          end
+          post
         end
       end
 

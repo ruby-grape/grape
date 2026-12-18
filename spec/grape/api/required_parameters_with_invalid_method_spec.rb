@@ -12,8 +12,7 @@ describe Grape::Endpoint do
       params do
         requires :id, desc: 'Identifier.'
       end
-      get ':id' do
-      end
+      get ':id'
     end
   end
 

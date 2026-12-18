@@ -15,8 +15,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
             optional :beer, :wine, :grapefruit
             at_least_one_of :beer, :wine, :grapefruit
           end
-          post do
-          end
+          post
         end
       end
 
@@ -75,8 +74,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
             optional :beer, :wine, :grapefruit, :other
             at_least_one_of :beer, :wine, :grapefruit
           end
-          post 'mixed-params' do
-          end
+          post 'mixed-params'
         end
       end
 
@@ -100,8 +98,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
             optional :beer, :wine, :grapefruit
             at_least_one_of :beer, :wine, :grapefruit, message: 'you should choose something'
           end
-          post '/custom-message' do
-          end
+          post '/custom-message'
         end
       end
 
@@ -130,8 +127,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
               at_least_one_of :beer, :wine, :grapefruit, message: 'fail'
             end
           end
-          post '/nested-hash' do
-          end
+          post '/nested-hash'
         end
       end
 
@@ -172,8 +168,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
               at_least_one_of :beer, :wine, :grapefruit, message: 'fail'
             end
           end
-          post '/nested-array' do
-          end
+          post '/nested-array'
         end
       end
 
@@ -216,8 +211,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
               end
             end
           end
-          post '/deeply-nested-array' do
-          end
+          post '/deeply-nested-array'
         end
       end
 
@@ -263,8 +257,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
               end
             end
           end
-          post '/optional-hash-array' do
-          end
+          post '/optional-hash-array'
         end
       end
 
@@ -310,8 +303,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
               end
             end
           end
-          post '/nested-optional-array' do
-          end
+          post '/nested-optional-array'
         end
       end
 
@@ -343,8 +335,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
               end
             end
           end
-          post '/given-optional-array' do
-          end
+          post '/given-optional-array'
         end
       end
 
@@ -374,8 +365,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
             optional :wine
             at_least_one_of 'beer', 'wine'
           end
-          post do
-          end
+          post
         end
       end
 
@@ -400,8 +390,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
             optional :wine
             at_least_one_of(*%i[beer beer wine])
           end
-          post do
-          end
+          post
         end
       end
 

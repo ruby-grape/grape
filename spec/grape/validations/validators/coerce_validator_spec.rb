@@ -1584,8 +1584,7 @@ describe Grape::Validations::Validators::CoerceValidator do
         subject.params do
           requires :something, type: Array[String]
         end
-        subject.get do
-        end
+        subject.get
 
         expect(Grape::Validations::Types::ArrayCoercer).to(
           receive(:new).at_most(:once).and_call_original

@@ -15,8 +15,7 @@ describe Grape::Validations::Validators::AllOrNoneOfValidator do
             optional :beer, :wine, type: Grape::API::Boolean
             all_or_none_of :beer, :wine
           end
-          post do
-          end
+          post
         end
       end
 
@@ -65,8 +64,7 @@ describe Grape::Validations::Validators::AllOrNoneOfValidator do
             optional :beer, :wine, :other, type: Grape::API::Boolean
             all_or_none_of :beer, :wine
           end
-          post 'mixed-params' do
-          end
+          post 'mixed-params'
         end
       end
 
@@ -90,8 +88,7 @@ describe Grape::Validations::Validators::AllOrNoneOfValidator do
             optional :beer, :wine, type: Grape::API::Boolean
             all_or_none_of :beer, :wine, message: 'choose all or none'
           end
-          post '/custom-message' do
-          end
+          post '/custom-message'
         end
       end
 
@@ -120,8 +117,7 @@ describe Grape::Validations::Validators::AllOrNoneOfValidator do
               all_or_none_of :beer, :wine
             end
           end
-          post '/nested-hash' do
-          end
+          post '/nested-hash'
         end
       end
 
@@ -150,8 +146,7 @@ describe Grape::Validations::Validators::AllOrNoneOfValidator do
               all_or_none_of :beer, :wine
             end
           end
-          post '/nested-array' do
-          end
+          post '/nested-array'
         end
       end
 
@@ -182,8 +177,7 @@ describe Grape::Validations::Validators::AllOrNoneOfValidator do
               end
             end
           end
-          post '/deeply-nested-array' do
-          end
+          post '/deeply-nested-array'
         end
       end
 
@@ -213,8 +207,7 @@ describe Grape::Validations::Validators::AllOrNoneOfValidator do
             optional :wine
             all_or_none_of(*%i[beer beer wine])
           end
-          post do
-          end
+          post
         end
       end
 

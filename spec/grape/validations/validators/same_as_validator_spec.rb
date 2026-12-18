@@ -8,8 +8,7 @@ describe Grape::Validations::Validators::SameAsValidator do
           requires :password
           requires :password_confirmation, same_as: :password
         end
-        post do
-        end
+        post
       end
     end
 
@@ -45,8 +44,7 @@ describe Grape::Validations::Validators::SameAsValidator do
           requires :password
           requires :password_confirmation, same_as: { value: :password }
         end
-        post '/value-hash' do
-        end
+        post '/value-hash'
       end
     end
 
@@ -74,8 +72,7 @@ describe Grape::Validations::Validators::SameAsValidator do
           requires :password
           requires :password_confirmation, same_as: { value: :password, message: 'not match' }
         end
-        post '/custom-message' do
-        end
+        post '/custom-message'
       end
     end
 
@@ -104,8 +101,7 @@ describe Grape::Validations::Validators::SameAsValidator do
             requires :a, same_as: :b
           end
         end
-        post 'nested' do
-        end
+        post 'nested'
       end
     end
 
