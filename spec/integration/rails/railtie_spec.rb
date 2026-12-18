@@ -65,8 +65,8 @@ if defined?(Rails)
 
       before do
         stub_const('GrapeApi', api)
-        # Rails 8 hands after_routes_loaded Rails.application, which is memoized
-        # to the first application this process initialized.
+        # The hook reads Rails.application, which is memoized to the first
+        # application this process initialized.
         allow(Rails).to receive(:application).and_return(test_app.instance)
       end
 
