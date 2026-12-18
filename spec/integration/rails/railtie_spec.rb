@@ -75,6 +75,14 @@ if defined?(Rails)
           expect(api).to receive(:compile!).and_call_original
           test_app.initialize!
         end
+
+        # On each code reload Rails runs after_routes_loaded again, handing it
+        # the reloader rather than the application.
+        it 'compiles them again when the code reloads' do
+          test_app.initialize!
+          expect(api).to receive(:compile!).and_call_original
+          test_app.reloader.reload!
+        end
       end
 
       context 'when Rails does not eager load' do
