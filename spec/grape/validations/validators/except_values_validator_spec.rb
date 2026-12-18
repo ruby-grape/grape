@@ -242,6 +242,40 @@ describe Grape::Validations::Validators::ExceptValuesValidator do
     end
   end
 
+  describe 'without a type' do
+    let(:app) do
+      Class.new(Grape::API) do
+        default_format :json
+
+        params do
+          optional :port, except_values: [0]
+          optional :code, except_values: 400..599
+        end
+        get do
+          params.to_h { |name, value| [name, value] }
+        end
+      end
+    end
+
+    it 'rejects a query value among them' do
+      get '/?port=0'
+      expect(last_response.status).to eq 400
+      expect(last_response.body).to eq({ error: 'port has a value not allowed' }.to_json)
+    end
+
+    it 'rejects a query value in a Range of them' do
+      get '/?code=404'
+      expect(last_response.status).to eq 400
+      expect(last_response.body).to eq({ error: 'code has a value not allowed' }.to_json)
+    end
+
+    it 'coerces a query value outside them to their class' do
+      get '/?port=8080&code=200'
+      expect(last_response.status).to eq 200
+      expect(last_response.body).to eq({ port: 8080, code: 200 }.to_json)
+    end
+  end
+
   describe 'uncommon declarations' do
     def response_to(body, &declaration)
       app = Class.new(Grape::API) do
