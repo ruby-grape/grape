@@ -27,6 +27,7 @@ module Grape
           @treat_empty_as_nil = type != String
           @integer = type == Integer
           @boolean = type == Grape::API::Boolean
+          @time = type == Time
         end
 
         def call(val)
@@ -53,6 +54,7 @@ module Grape
         # breaking changes.
         def reject?(val)
           return fractional?(val) if @integer
+          return nonexistent_date?(val) if @time
           return false unless @rejected_inputs
 
           @rejected_inputs.any? { |klass| val.is_a?(klass) }
@@ -65,6 +67,24 @@ module Grape
         # numbers have no fractional part to test and are left to dry-types.
         def fractional?(val)
           val.is_a?(Numeric) && val.real? && !(val % 1).zero?
+        end
+
+        # Time.parse (and so dry-types) rolls a day that the month does not
+        # have over into the next month: '2026-02-30' becomes March 2, while
+        # Date and DateTime reject it. Refuse such a date instead, reading the
+        # calendar fields the way Time.parse does. A date given without a year
+        # is checked against the current year, which Time.parse fills in.
+        def nonexistent_date?(val)
+          return false unless val.respond_to?(:to_str)
+
+          date = Date._parse(val.to_str)
+          mon = date[:mon]
+          mday = date[:mday]
+          return false unless mon && mday
+
+          !Date.valid_date?(date[:year] || Date.today.year, mon, mday)
+        rescue ArgumentError
+          false
         end
 
         # Dry-Types treats an empty string as invalid. However, Grape considers an empty string as

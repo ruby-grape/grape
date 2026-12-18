@@ -6,6 +6,7 @@
 
 #### Fixes
 
+* [#3187](https://github.com/ruby-grape/grape/pull/3187): Reject nonexistent calendar dates in `Time` params - [@minilan677-netizen](https://github.com/minilan677-netizen).
 * Your contribution here.
 
 ### 4.2.2 (2026-12-18)

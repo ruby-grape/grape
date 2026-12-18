@@ -1,6 +1,12 @@
 Upgrading Grape
 ===============
 
+### Upgrading to >= 4.3.0
+
+#### `type: Time` rejects a date that does not exist
+
+A `type: Time` param given a calendar date that does not exist, such as `2026-02-30` or `April 31`, now answers `400` ([#3187](https://github.com/ruby-grape/grape/pull/3187)). `Time.parse` used to roll such a day over into the next month, so `2026-02-30` was accepted as March 2. `Date` and `DateTime` params already rejected these values. A date given without a year, such as `Feb 29`, is checked against the current year.
+
 ### Upgrading to >= 4.2.0
 
 #### A format with no formatter answers only a String as it is
