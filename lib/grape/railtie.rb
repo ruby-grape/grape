@@ -10,6 +10,8 @@ module Grape
     # the APIs mounted in them then too, rather than on the first request each
     # process answers.
     config.after_routes_loaded do |app|
+      # On a code reload Rails runs this hook with its reloader, not the application.
+      app = Rails.application unless app.is_a?(Rails::Application)
       compile_mounted_apis(app.routes) if app.config.eager_load
     end
 
