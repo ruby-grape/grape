@@ -121,7 +121,22 @@ describe Grape::Validations::Types::PrimitiveCoercer do
         ['Feb 30', 'April 31', '2/30'].each do |val|
           expect(subject.call(val)).to be_instance_of(Grape::Validations::Types::InvalidValue), val
         end
-        expect(subject.call('Feb 29')).to be_a(Time) if Date.leap?(Date.today.year)
+      end
+
+      # A date without a year is read in the current year, which Time.parse
+      # takes from Time.now and the calendar check from Date.today.
+      it 'accepts Feb 29 without a year in a leap year' do
+        allow(Time).to receive(:now).and_return(Time.new(2024, 6, 1))
+        allow(Date).to receive(:today).and_return(Date.new(2024, 6, 1))
+
+        expect(subject.call('Feb 29')).to eq(Time.new(2024, 2, 29))
+      end
+
+      it 'rejects Feb 29 without a year in a year that is not a leap year' do
+        allow(Time).to receive(:now).and_return(Time.new(2023, 6, 1))
+        allow(Date).to receive(:today).and_return(Date.new(2023, 6, 1))
+
+        expect(subject.call('Feb 29')).to be_instance_of(Grape::Validations::Types::InvalidValue)
       end
     end
 
