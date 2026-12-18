@@ -101,6 +101,28 @@ describe Grape::Validations::Types::PrimitiveCoercer do
       it 'coerces an empty string to nil' do
         expect(subject.call('')).to be_nil
       end
+
+      it 'coerces a valid date and time' do
+        expect(subject.call('2024-02-29T10:00:00Z')).to eq(Time.utc(2024, 2, 29, 10))
+        expect(subject.call('2026-12-18 10:00')).to eq(Time.new(2026, 12, 18, 10))
+        expect(subject.call('10:00')).to be_a(Time)
+      end
+
+      # Time.parse rolls a day that the month does not have over into the next
+      # month, so '2026-02-30' became March 2. Date and DateTime reject it.
+      it 'rejects a date that does not exist' do
+        ['2026-02-30', '2026-02-30T10:00:00', '2023-02-29', '2026-04-31', 'Feb 30 2026', '30-02-2026',
+         '2026/02/30', 'Fri, 30 Feb 2026 10:00:00 GMT', '2026-02-30T10:00:00+02:00'].each do |val|
+          expect(subject.call(val)).to be_instance_of(Grape::Validations::Types::InvalidValue), val
+        end
+      end
+
+      it 'rejects a date without a year that the current year does not have' do
+        ['Feb 30', 'April 31', '2/30'].each do |val|
+          expect(subject.call(val)).to be_instance_of(Grape::Validations::Types::InvalidValue), val
+        end
+        expect(subject.call('Feb 29')).to be_a(Time) if Date.leap?(Date.today.year)
+      end
     end
 
     context 'String' do
