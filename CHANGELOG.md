@@ -6,6 +6,7 @@
 
 #### Fixes
 
+* [#3188](https://github.com/ruby-grape/grape/pull/3188): Add the 3.3.7, 4.0.3 and 4.1.2 release notes to the changelog - [@dblock](https://github.com/dblock).
 * Your contribution here.
 
 ### 4.2.1 (2026-12-17)
@@ -124,6 +125,12 @@
 * [#3173](https://github.com/ruby-grape/grape/pull/3173): Apply `API.configure` values to every mount and subclass of the API, whenever they are set ([GHSA-5xm8-8cc5-hhjg](https://github.com/ruby-grape/grape/security/advisories/GHSA-5xm8-8cc5-hhjg)) - [@dblock](https://github.com/dblock).
 * [#3180](https://github.com/ruby-grape/grape/pull/3180): Ignore `vendor/bundle`, which the release workflow installs into, so that it finds a clean checkout - [@dblock](https://github.com/dblock).
 
+### 4.1.2 (2026-12-17)
+
+#### Fixes
+
+* [#3183](https://github.com/ruby-grape/grape/pull/3183): Fix mounting an API when a module is prepended to `Grape::API::Instance` - [@dblock](https://github.com/dblock).
+
 ### 4.1.1 (2026-12-17)
 
 #### Fixes
@@ -237,6 +244,12 @@
 * [#3031](https://github.com/ruby-grape/grape/pull/3031): Define `InheritableSetting`'s scalar settings and scope flags by key - [@ericproulx](https://github.com/ericproulx).
 * [#3032](https://github.com/ruby-grape/grape/pull/3032): Keep each API's content type order when negotiating a browser's `*/*` - [@ericproulx](https://github.com/ericproulx).
 * [#3042](https://github.com/ruby-grape/grape/pull/3042): Answer `HEAD` without a body from a mounted Rack app by wrapping the router in `Rack::Head` - [@ericproulx](https://github.com/ericproulx).
+
+### 4.0.3 (2026-12-18)
+
+#### Fixes
+
+* [#3184](https://github.com/ruby-grape/grape/pull/3184): Fix mounting an API when a module is prepended to `Grape::API::Instance` - [@dblock](https://github.com/dblock).
 
 ### 4.0.2 (2026-12-17)
 
@@ -375,6 +388,12 @@
 * [#2911](https://github.com/ruby-grape/grape/pull/2911): Copy response headers with `merge!` instead of `merge` in `Grape::API::Instance#call` and `Grape::Middleware::Error`, which allocated a `Grape::Util::Header` only to discard it - [@ericproulx](https://github.com/ericproulx).
 * [#2907](https://github.com/ruby-grape/grape/pull/2907): Stop `Grape::Endpoint::Options` from appending the default `'/'` into the path Array it was given, so declaring a route with an empty Array of paths inside a `namespace`, `resource`, `group` or `route_param` block no longer mutates the caller's Array — and raises `FrozenError` at boot when it is frozen - [@ericproulx](https://github.com/ericproulx).
 * [#2912](https://github.com/ruby-grape/grape/pull/2912): Correct the 4.0.0 release notes and file the `http_digest` removal note under `Upgrading to >= 4.0.0` - [@ericproulx](https://github.com/ericproulx).
+
+### 3.3.7 (2026-12-18)
+
+#### Fixes
+
+* [#3185](https://github.com/ruby-grape/grape/pull/3185): Fix mounting an API when a module is prepended to `Grape::API::Instance` - [@dblock](https://github.com/dblock).
 
 ### 3.3.6 (2026-12-17)
 
