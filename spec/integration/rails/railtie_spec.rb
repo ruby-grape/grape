@@ -92,6 +92,12 @@ if defined?(Rails)
           expect(api).not_to receive(:compile!)
           test_app.initialize!
         end
+
+        it 'leaves them to the first request after the code reloads' do
+          test_app.initialize!
+          expect(api).not_to receive(:compile!)
+          test_app.reloader.reload!
+        end
       end
 
       context 'when an engine mounts the API' do
