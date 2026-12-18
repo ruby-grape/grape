@@ -1347,6 +1347,7 @@ The following are all valid types, supported out of the box by Grape:
 * Symbol
 * Rack::Multipart::UploadedFile (alias `File`)
 * JSON
+* Grape::API::RelativePath (see [Relative Path Parameters](#relative-path-parameters))
 
 ### Custom Types and Coercions
 
@@ -1440,6 +1441,35 @@ end
 ```
 
 Grape closes and deletes the tempfiles of an upload once the response is closed, or once an exception escapes the API, as Rails does. To keep an uploaded file, copy or move it before the response is closed.
+
+### Relative Path Parameters
+
+A parameter that names a file under a directory of the API's choosing can be declared with `type: Grape::API::RelativePath`, so that joining it onto that directory cannot reach outside it.
+
+```ruby
+params do
+  requires :filename, type: Grape::API::RelativePath
+end
+get :download do
+  File.read(File.join(UPLOADS_DIR, params[:filename]))
+end
+```
+
+`GET /download?filename=docs/report.pdf` reads that file under `UPLOADS_DIR`. In the path of a route, as in `get 'uploads/:filename'`, a name with a dot or a slash needs a requirement that admits them (see [Dots in a path segment](#dots-in-a-path-segment)).
+
+It rejects a path that:
+
+* is absolute: it starts with `/`, `\`, a drive letter or the scheme of a URL, as in `/etc/passwd`, `C:/Windows` or `https://example.com`;
+* starts with `~`, which `File.expand_path` reads as a home directory;
+* has a `.` or `..` segment, as in `../secrets` or `a/./b`;
+* holds a control character, such as a newline or a NUL byte;
+* holds bytes that are not UTF-8.
+
+A backslash counts as a separator as well as a slash, so `..\secrets` is rejected too. A parameter is percent-decoded once on its way in, and a service it is handed on to can decode it again: the path is checked as it reads after up to five more decodings, so `%2e%2e%2fsecrets` is rejected like `../secrets`, and so is a path still encoded after that. A path that passes reaches the endpoint as it was sent, a String.
+
+`Array[Grape::API::RelativePath]` and `Set[Grape::API::RelativePath]` check each element. A value that is not a String, such as a Hash in a JSON body, is rejected. `null` and an empty String pass: use `allow_blank: false` to reject those. With `coerce_with`, the path is checked as that method returns it.
+
+The type reads the path as text. It does not look at the file system, so a symbolic link inside the directory can still lead outside it. Nor is the path ready to go in a URL, where `?`, `#` and `:` have a meaning of their own: percent-encode each of its segments first. And it accepts any other name, whether it holds an invisible or right-to-left character or means something else to Windows, as `CON` and `report.pdf::$DATA` do.
 
 ### First-Class `JSON` Types
 
