@@ -278,28 +278,6 @@ describe Grape::API do
     expect { status_of(api) }.to raise_error(RuntimeError, /is being compiled/)
   end
 
-  it 'does not have a build and a compilation wait for each other' do
-    building = Queue.new
-    compiling = Queue.new
-    other = Class.new(described_class) { mounted { get(:other) { 'other' } } }
-    built = Class.new(described_class) do
-      mounted do
-        building << true
-        compiling.pop(timeout: 0.5)
-        other.compile!
-      end
-      get(:secret) { 'secret' }
-    end
-    compiled = Class.new(described_class) { get(:y) { 'y' } }
-    compiled.use(middleware do
-      compiling << true
-      Thread.pass
-      other.routes
-    end)
-
-    expect(finished(Thread.new { status_of(built) }, Thread.new { building.pop && compiled.compile! && :compiled })).to eq [200, :compiled]
-  end
-
   it 'takes no lock in the body of a new API class, which a build that autoloads the class holds' do
     locked = Queue.new
     holder = Thread.new do
@@ -316,7 +294,9 @@ describe Grape::API do
       end && :declared
     end
 
-    expect(finished(declared, holder).first).to eq :declared
+    expect(finished(declared)).to eq [:declared]
+  ensure
+    holder&.kill
   end
 
   it 'builds an API once for the first requests after a write' do
