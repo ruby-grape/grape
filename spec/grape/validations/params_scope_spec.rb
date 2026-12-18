@@ -712,68 +712,94 @@ describe Grape::Validations::ParamsScope do
       expect(last_response.body).to eq('b is missing')
     end
 
-    it 'applies the validations of multiple parameters' do
-      subject.params do
-        optional :a, :b
-        given :a, :b do
-          requires :c
+    context 'applies the validations of multiple parameters' do
+      before do
+        subject.params do
+          optional :a, :b
+          given :a, :b do
+            requires :c
+          end
         end
+        subject.get('/multiple') { declared(params).to_json }
       end
-      subject.get('/multiple') { declared(params).to_json }
 
-      get '/multiple'
-      expect(last_response.status).to eq(200)
+      it 'does not require c when neither is present' do
+        get '/multiple'
+        expect(last_response.status).to eq(200)
+      end
 
-      get '/multiple', a: true
-      expect(last_response.status).to eq(200)
+      it 'does not require c when only a is present' do
+        get '/multiple', a: true
+        expect(last_response.status).to eq(200)
+      end
 
-      get '/multiple', b: true
-      expect(last_response.status).to eq(200)
+      it 'does not require c when only b is present' do
+        get '/multiple', b: true
+        expect(last_response.status).to eq(200)
+      end
 
-      get '/multiple', a: true, b: true
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('c is missing')
+      it 'requires c when both are present' do
+        get '/multiple', a: true, b: true
+        expect(last_response.status).to eq(400)
+        expect(last_response.body).to eq('c is missing')
+      end
 
-      get '/multiple', a: true, b: true, c: true
-      expect(last_response.status).to eq(200)
+      it 'accepts c when both are present' do
+        get '/multiple', a: true, b: true, c: true
+        expect(last_response.status).to eq(200)
+      end
     end
 
-    it 'applies only the appropriate validation' do
-      subject.params do
-        optional :a
-        optional :b
-        mutually_exclusive :a, :b
-        given :a do
-          requires :c, type: String
+    context 'applies only the appropriate validation' do
+      before do
+        subject.params do
+          optional :a
+          optional :b
+          mutually_exclusive :a, :b
+          given :a do
+            requires :c, type: String
+          end
+          given :b do
+            requires :c, type: Integer
+          end
         end
-        given :b do
-          requires :c, type: Integer
-        end
+        subject.get('/multiple') { declared(params).to_json }
       end
-      subject.get('/multiple') { declared(params).to_json }
 
-      get '/multiple'
-      expect(last_response.status).to eq(200)
+      it 'requires nothing when neither is present' do
+        get '/multiple'
+        expect(last_response.status).to eq(200)
+      end
 
-      get '/multiple', a: true, c: 'test'
-      expect(last_response.status).to eq(200)
-      expect(JSON.parse(last_response.body).symbolize_keys).to eq a: 'true', b: nil, c: 'test'
+      it 'coerces c to a String when a is present' do
+        get '/multiple', a: true, c: 'test'
+        expect(last_response.status).to eq(200)
+        expect(JSON.parse(last_response.body).symbolize_keys).to eq a: 'true', b: nil, c: 'test'
+      end
 
-      get '/multiple', b: true, c: '3'
-      expect(last_response.status).to eq(200)
-      expect(JSON.parse(last_response.body).symbolize_keys).to eq a: nil, b: 'true', c: 3
+      it 'coerces c to an Integer when b is present' do
+        get '/multiple', b: true, c: '3'
+        expect(last_response.status).to eq(200)
+        expect(JSON.parse(last_response.body).symbolize_keys).to eq a: nil, b: 'true', c: 3
+      end
 
-      get '/multiple', a: true
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('c is missing')
+      it 'requires c when a is present' do
+        get '/multiple', a: true
+        expect(last_response.status).to eq(400)
+        expect(last_response.body).to eq('c is missing')
+      end
 
-      get '/multiple', b: true
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('c is missing')
+      it 'requires c when b is present' do
+        get '/multiple', b: true
+        expect(last_response.status).to eq(400)
+        expect(last_response.body).to eq('c is missing')
+      end
 
-      get '/multiple', a: true, b: true, c: 'test'
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('a, b are mutually exclusive, c is invalid')
+      it 'applies both validations when a and b are present' do
+        get '/multiple', a: true, b: true, c: 'test'
+        expect(last_response.status).to eq(400)
+        expect(last_response.body).to eq('a, b are mutually exclusive, c is invalid')
+      end
     end
 
     it 'raises an error if the dependent parameter was never specified' do
@@ -838,31 +864,39 @@ describe Grape::Validations::ParamsScope do
       end.not_to raise_error
     end
 
-    it 'allows nested dependent parameters' do
-      subject.params do
-        optional :a
-        given a: ->(val) { val == 'a' } do
-          optional :b
-          given b: ->(val) { val == 'b' } do
-            optional :c
-            given c: ->(val) { val == 'c' } do
-              requires :d
+    context 'allows nested dependent parameters' do
+      before do
+        subject.params do
+          optional :a
+          given a: ->(val) { val == 'a' } do
+            optional :b
+            given b: ->(val) { val == 'b' } do
+              optional :c
+              given c: ->(val) { val == 'c' } do
+                requires :d
+              end
             end
           end
         end
+        subject.get('/') { declared(params).to_json }
       end
-      subject.get('/') { declared(params).to_json }
 
-      get '/'
-      expect(last_response.status).to eq 200
+      it 'requires nothing when no dependency is met' do
+        get '/'
+        expect(last_response.status).to eq 200
+      end
 
-      get '/', a: 'a', b: 'b', c: 'c'
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq 'd is missing'
+      it 'requires d when every dependency is met' do
+        get '/', a: 'a', b: 'b', c: 'c'
+        expect(last_response.status).to eq 400
+        expect(last_response.body).to eq 'd is missing'
+      end
 
-      get '/', a: 'a', b: 'b', c: 'c', d: 'd'
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq({ a: 'a', b: 'b', c: 'c', d: 'd' }.to_json)
+      it 'declares every parameter when every dependency is met' do
+        get '/', a: 'a', b: 'b', c: 'c', d: 'd'
+        expect(last_response.status).to eq 200
+        expect(last_response.body).to eq({ a: 'a', b: 'b', c: 'c', d: 'd' }.to_json)
+      end
     end
 
     it 'allows renaming of dependent parameters' do
@@ -922,70 +956,84 @@ describe Grape::Validations::ParamsScope do
       end.to raise_error(Grape::Exceptions::UnknownParameter)
     end
 
-    it 'does not validate nested requires when given is false' do
-      subject.params do
-        requires :a, type: String, allow_blank: false, values: %w[x y z]
-        given a: ->(val) { val == 'x' } do
-          requires :inner1, type: Hash, allow_blank: false do
-            requires :foo, type: Integer, allow_blank: false
+    context 'does not validate nested requires when given is false' do
+      before do
+        subject.params do
+          requires :a, type: String, allow_blank: false, values: %w[x y z]
+          given a: ->(val) { val == 'x' } do
+            requires :inner1, type: Hash, allow_blank: false do
+              requires :foo, type: Integer, allow_blank: false
+            end
           end
-        end
-        given a: ->(val) { val == 'y' } do
-          requires :inner2, type: Hash, allow_blank: false do
-            requires :bar, type: Integer, allow_blank: false
-            requires :baz, type: Array, allow_blank: false do
-              requires :baz_category, type: String, allow_blank: false
+          given a: ->(val) { val == 'y' } do
+            requires :inner2, type: Hash, allow_blank: false do
+              requires :bar, type: Integer, allow_blank: false
+              requires :baz, type: Array, allow_blank: false do
+                requires :baz_category, type: String, allow_blank: false
+              end
+            end
+          end
+          given a: ->(val) { val == 'z' } do
+            requires :inner3, type: Array, allow_blank: false do
+              requires :bar, type: Integer, allow_blank: false
+              requires :baz, type: Array, allow_blank: false do
+                requires :baz_category, type: String, allow_blank: false
+              end
             end
           end
         end
-        given a: ->(val) { val == 'z' } do
-          requires :inner3, type: Array, allow_blank: false do
-            requires :bar, type: Integer, allow_blank: false
-            requires :baz, type: Array, allow_blank: false do
-              requires :baz_category, type: String, allow_blank: false
-            end
-          end
-        end
+        subject.get('/varying') { declared(params).to_json }
       end
-      subject.get('/varying') { declared(params).to_json }
 
-      get '/varying', a: 'x', inner1: { foo: 1 }
-      expect(last_response.status).to eq(200)
+      it 'requires only inner1 when a is x' do
+        get '/varying', a: 'x', inner1: { foo: 1 }
+        expect(last_response.status).to eq(200)
+      end
 
-      get '/varying', a: 'y', inner2: { bar: 2, baz: [{ baz_category: 'barstools' }] }
-      expect(last_response.status).to eq(200)
+      it 'requires only inner2 when a is y' do
+        get '/varying', a: 'y', inner2: { bar: 2, baz: [{ baz_category: 'barstools' }] }
+        expect(last_response.status).to eq(200)
+      end
 
-      get '/varying', a: 'y', inner2: { bar: 2, baz: [{ unrelated: 'yep' }] }
-      expect(last_response.status).to eq(400)
+      it 'requires baz_category in each element of inner2[baz] when a is y' do
+        get '/varying', a: 'y', inner2: { bar: 2, baz: [{ unrelated: 'yep' }] }
+        expect(last_response.status).to eq(400)
+      end
 
-      get '/varying', a: 'z', inner3: [{ bar: 3, baz: [{ baz_category: 'barstools' }] }]
-      expect(last_response.status).to eq(200)
+      it 'requires only inner3 when a is z' do
+        get '/varying', a: 'z', inner3: [{ bar: 3, baz: [{ baz_category: 'barstools' }] }]
+        expect(last_response.status).to eq(200)
+      end
     end
 
-    it 'detect unmet nested dependency' do
-      subject.params do
-        requires :a, type: String, allow_blank: false, values: %w[x y z]
-        given a: ->(val) { val == 'z' } do
-          requires :inner3, type: Array, allow_blank: false do
-            requires :bar, type: String, allow_blank: false
-            given bar: ->(val) { val == 'b' } do
-              requires :baz, type: Array do
-                optional :baz_category, type: String
+    context 'detect unmet nested dependency' do
+      before do
+        subject.params do
+          requires :a, type: String, allow_blank: false, values: %w[x y z]
+          given a: ->(val) { val == 'z' } do
+            requires :inner3, type: Array, allow_blank: false do
+              requires :bar, type: String, allow_blank: false
+              given bar: ->(val) { val == 'b' } do
+                requires :baz, type: Array do
+                  optional :baz_category, type: String
+                end
               end
-            end
-            given bar: ->(val) { val == 'c' } do
-              requires :baz, type: Array do
-                requires :baz_category, type: String
+              given bar: ->(val) { val == 'c' } do
+                requires :baz, type: Array do
+                  requires :baz_category, type: String
+                end
               end
             end
           end
         end
+        subject.get('/nested-dependency') { declared(params).to_json }
       end
-      subject.get('/nested-dependency') { declared(params).to_json }
 
-      get '/nested-dependency', a: 'z', inner3: [{ bar: 'c', baz: [{ unrelated: 'nope' }] }]
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq 'inner3[0][baz][0][baz_category] is missing'
+      it 'reports a parameter missing from an element that meets its dependency' do
+        get '/nested-dependency', a: 'z', inner3: [{ bar: 'c', baz: [{ unrelated: 'nope' }] }]
+        expect(last_response.status).to eq(400)
+        expect(last_response.body).to eq 'inner3[0][baz][0][baz_category] is missing'
+      end
     end
 
     context 'detect when json array' do
@@ -1280,25 +1328,29 @@ describe Grape::Validations::ParamsScope do
         expect(last_response.status).to eq(400)
       end
 
-      it 'names the element of a scope under a given in nested arrays' do
-        subject.params do
-          requires :orders, type: Array do
-            requires :items, type: Array do
-              optional :kind
-              given kind: ->(val) { val == 'x' } do
-                requires :meta, type: Hash do
-                  requires :beer
+      context 'in nested arrays' do
+        before do
+          subject.params do
+            requires :orders, type: Array do
+              requires :items, type: Array do
+                optional :kind
+                given kind: ->(val) { val == 'x' } do
+                  requires :meta, type: Hash do
+                    requires :beer
+                  end
                 end
               end
             end
           end
+          subject.post('/nested_under_given') { 'ok' }
         end
-        subject.post('/nested_under_given') { 'ok' }
 
-        params = { orders: [{ items: [{ kind: 'y' }] }, { items: [{ kind: 'y' }, { kind: 'x', meta: {} }] }] }
-        post '/nested_under_given', params.to_json, 'CONTENT_TYPE' => 'application/json'
-        expect(last_response.body).to eq('orders[1][items][1][meta][beer] is missing')
-        expect(last_response.status).to eq(400)
+        it 'names the element of a scope under a given' do
+          params = { orders: [{ items: [{ kind: 'y' }] }, { items: [{ kind: 'y' }, { kind: 'x', meta: {} }] }] }
+          post '/nested_under_given', params.to_json, 'CONTENT_TYPE' => 'application/json'
+          expect(last_response.body).to eq('orders[1][items][1][meta][beer] is missing')
+          expect(last_response.status).to eq(400)
+        end
       end
 
       it 'does not validate the given when no element meets its dependency' do

@@ -1096,28 +1096,44 @@ describe Grape::API do
       end
     end
 
-    it 'allows for multipart paths' do
-      subject.route(%i[get post], '/:id/first') do
-        'first'
+    context 'with multipart paths' do
+      before do
+        subject.route(%i[get post], '/:id/first') do
+          'first'
+        end
+
+        subject.route(%i[get post], '/:id') do
+          'ola'
+        end
+        subject.route(%i[get post], '/:id/first/second') do
+          'second'
+        end
       end
 
-      subject.route(%i[get post], '/:id') do
-        'ola'
-      end
-      subject.route(%i[get post], '/:id/first/second') do
-        'second'
+      it 'routes a GET to /:id' do
+        get '/1'
+        expect(last_response.body).to eql 'ola'
       end
 
-      get '/1'
-      expect(last_response.body).to eql 'ola'
-      post '/1'
-      expect(last_response.body).to eql 'ola'
-      get '/1/first'
-      expect(last_response.body).to eql 'first'
-      post '/1/first'
-      expect(last_response.body).to eql 'first'
-      get '/1/first/second'
-      expect(last_response.body).to eql 'second'
+      it 'routes a POST to /:id' do
+        post '/1'
+        expect(last_response.body).to eql 'ola'
+      end
+
+      it 'routes a GET to /:id/first' do
+        get '/1/first'
+        expect(last_response.body).to eql 'first'
+      end
+
+      it 'routes a POST to /:id/first' do
+        post '/1/first'
+        expect(last_response.body).to eql 'first'
+      end
+
+      it 'routes a GET to /:id/first/second' do
+        get '/1/first/second'
+        expect(last_response.body).to eql 'second'
+      end
     end
 
     it 'allows for :any as a verb' do
@@ -1180,35 +1196,47 @@ describe Grape::API do
       end
     end
 
-    it 'allows for catch-all in a namespace' do
-      subject.namespace :nested do
-        get do
-          'root'
-        end
+    context 'with a catch-all in a namespace' do
+      before do
+        subject.namespace :nested do
+          get do
+            'root'
+          end
 
-        get 'something' do
-          'something'
-        end
+          get 'something' do
+            'something'
+          end
 
-        route :any, '*path' do
-          'catch-all'
+          route :any, '*path' do
+            'catch-all'
+          end
         end
       end
 
-      get 'nested'
-      expect(last_response.body).to eql 'root'
+      it 'serves the root of the namespace' do
+        get 'nested'
+        expect(last_response.body).to eql 'root'
+      end
 
-      get 'nested/something'
-      expect(last_response.body).to eql 'something'
+      it 'serves a route of the namespace' do
+        get 'nested/something'
+        expect(last_response.body).to eql 'something'
+      end
 
-      get 'nested/missing'
-      expect(last_response.body).to eql 'catch-all'
+      it 'sends a missing path to the catch-all' do
+        get 'nested/missing'
+        expect(last_response.body).to eql 'catch-all'
+      end
 
-      post 'nested'
-      expect(last_response.body).to eql 'catch-all'
+      it 'sends another verb on the root of the namespace to the catch-all' do
+        post 'nested'
+        expect(last_response.body).to eql 'catch-all'
+      end
 
-      post 'nested/something'
-      expect(last_response.body).to eql 'catch-all'
+      it 'sends another verb on a route of the namespace to the catch-all' do
+        post 'nested/something'
+        expect(last_response.body).to eql 'catch-all'
+      end
     end
 
     verbs = %w[post get head delete put options patch]
@@ -1304,10 +1332,12 @@ describe Grape::API do
       expect(last_response).to be_successful
       expect(last_response.body).to eql 'yup'
       expect(last_response.headers['Allow']).to be_nil
-      expect(last_response.headers['X-Custom-Header-1']).to eql 'foo'
-      expect(last_response.headers['X-Custom-Header-2']).to eql 'foo'
-      expect(last_response.headers['X-Custom-Header-3']).to eql 'foo'
-      expect(last_response.headers['X-Custom-Header-4']).to eql 'foo'
+      expect(last_response.headers).to include(
+        'X-Custom-Header-1' => 'foo',
+        'X-Custom-Header-2' => 'foo',
+        'X-Custom-Header-3' => 'foo',
+        'X-Custom-Header-4' => 'foo'
+      )
     end
 
     context 'when format is xml' do
@@ -1857,9 +1887,7 @@ describe Grape::API do
         after_validation { calls << :after_validation }
         after { calls << :after }
 
-        get do
-          'got it'
-        end
+        get { 'got it' }
       end
 
       get '/123'
@@ -1881,9 +1909,7 @@ describe Grape::API do
         after_validation { calls << :after_validation }
         after { calls << :after }
 
-        get do
-          'got it'
-        end
+        get { 'got it' }
       end
 
       get '/4'
@@ -1905,9 +1931,7 @@ describe Grape::API do
         after_validation { calls << :after_validation }
         after { calls << :after }
 
-        get do
-          'got it'
-        end
+        get { 'got it' }
       end
 
       get '/123'
@@ -2764,33 +2788,40 @@ describe Grape::API do
       expect(new_mod.instance_methods).to include(:hello)
     end
 
-    it 'is scopable' do
-      subject.helpers do
-        def generic
-          'always there'
-        end
-      end
-
-      subject.namespace :admin do
-        helpers do
-          def secret
-            'only in admin'
+    context 'when scoped to a namespace' do
+      before do
+        subject.helpers do
+          def generic
+            'always there'
           end
         end
 
-        get '/secret' do
-          [generic, secret].join ':'
+        subject.namespace :admin do
+          helpers do
+            def secret
+              'only in admin'
+            end
+          end
+
+          get '/secret' do
+            [generic, secret].join ':'
+          end
+        end
+
+        subject.get '/generic' do
+          [generic, respond_to?(:secret)].join ':'
         end
       end
 
-      subject.get '/generic' do
-        [generic, respond_to?(:secret)].join ':'
+      it 'keeps them from a route outside the namespace' do
+        get '/generic'
+        expect(last_response.body).to eql 'always there:false'
       end
 
-      get '/generic'
-      expect(last_response.body).to eql 'always there:false'
-      get '/admin/secret'
-      expect(last_response.body).to eql 'always there:only in admin'
+      it 'adds them to the outer helpers in a route of the namespace' do
+        get '/admin/secret'
+        expect(last_response.body).to eql 'always there:only in admin'
+      end
     end
 
     it 'is reopenable' do
@@ -2831,19 +2862,13 @@ describe Grape::API do
 
     it 'allows multiple calls with modules and blocks' do
       subject.helpers Module.new do
-        def one
-          1
-        end
+        def one = 1
       end
       subject.helpers Module.new do
-        def two
-          2
-        end
+        def two = 2
       end
       subject.helpers do
-        def three
-          3
-        end
+        def three = 3
       end
       subject.get 'howdy' do
         [one, two, three]
@@ -2887,24 +2912,16 @@ describe Grape::API do
 
     it 'answers every route of its scope with the last definition of a helper' do
       subject.helpers do
-        def greeting
-          'first'
-        end
+        def greeting = 'first'
       end
 
-      subject.get '/before' do
-        greeting
-      end
+      subject.get('/before') { greeting }
 
       subject.helpers do
-        def greeting
-          'second'
-        end
+        def greeting = 'second'
       end
 
-      subject.get '/after' do
-        greeting
-      end
+      subject.get('/after') { greeting }
 
       expect { get '/before' }.to output(
         'Grape: helper `greeting` is defined again below GET /before in the same scope, so since 4.2.0 ' \
@@ -2944,9 +2961,7 @@ describe Grape::API do
       end
 
       subject.namespace :nested do
-        get '/howdy' do
-          greeting
-        end
+        get('/howdy') { greeting }
       end
 
       subject.helpers do
@@ -2963,28 +2978,41 @@ describe Grape::API do
   describe '.scope' do
     # TODO: refactor this to not be tied to versioning. How about a generic
     # .setting macro?
-    it 'scopes the various settings' do
-      subject.prefix 'new'
+    context 'when scoping the various settings' do
+      before do
+        subject.prefix 'new'
 
-      subject.scope :legacy do
-        prefix 'legacy'
-        get '/abc' do
-          'abc'
+        subject.scope :legacy do
+          prefix 'legacy'
+          get '/abc' do
+            'abc'
+          end
+        end
+
+        subject.get '/def' do
+          'def'
         end
       end
 
-      subject.get '/def' do
-        'def'
+      it 'does not serve a scoped route under the outer prefix' do
+        get '/new/abc'
+        expect(last_response).to be_not_found
       end
 
-      get '/new/abc'
-      expect(last_response).to be_not_found
-      get '/legacy/abc'
-      expect(last_response).to be_successful
-      get '/legacy/def'
-      expect(last_response).to be_not_found
-      get '/new/def'
-      expect(last_response).to be_successful
+      it 'serves a scoped route under the prefix of its scope' do
+        get '/legacy/abc'
+        expect(last_response).to be_successful
+      end
+
+      it 'does not serve an outer route under the prefix of the scope' do
+        get '/legacy/def'
+        expect(last_response).to be_not_found
+      end
+
+      it 'serves an outer route under the outer prefix' do
+        get '/new/def'
+        expect(last_response).to be_successful
+      end
     end
   end
 
@@ -3410,25 +3438,33 @@ describe Grape::API do
         expect(last_response.body).to eq('rescued from ConnectionError')
       end
 
-      it 'rescues multiple specific errors' do
-        subject.rescue_from ConnectionError do |e|
-          error!("rescued from #{e.class.name}", 500)
+      context 'when rescuing multiple specific errors' do
+        before do
+          subject.rescue_from ConnectionError do |e|
+            error!("rescued from #{e.class.name}", 500)
+          end
+          subject.rescue_from DatabaseError do |e|
+            error!("rescued from #{e.class.name}", 500)
+          end
+          subject.get '/connection' do
+            raise ConnectionError
+          end
+          subject.get '/database' do
+            raise DatabaseError
+          end
         end
-        subject.rescue_from DatabaseError do |e|
-          error!("rescued from #{e.class.name}", 500)
+
+        it 'rescues the first error' do
+          get '/connection'
+          expect(last_response).to be_server_error
+          expect(last_response.body).to eq('rescued from ConnectionError')
         end
-        subject.get '/connection' do
-          raise ConnectionError
+
+        it 'rescues the second error' do
+          get '/database'
+          expect(last_response).to be_server_error
+          expect(last_response.body).to eq('rescued from DatabaseError')
         end
-        subject.get '/database' do
-          raise DatabaseError
-        end
-        get '/connection'
-        expect(last_response).to be_server_error
-        expect(last_response.body).to eq('rescued from ConnectionError')
-        get '/database'
-        expect(last_response).to be_server_error
-        expect(last_response.body).to eq('rescued from DatabaseError')
       end
 
       it 'does not rescue a different error' do
@@ -3468,28 +3504,34 @@ describe Grape::API do
   end
 
   describe '.rescue_from klass, with: :method_name' do
-    it 'rescues an error with the specified method name' do
-      subject.helpers do
-        def rescue_arg_error
-          error!('500 ArgumentError', 500)
-        end
+    context 'when rescuing errors with the specified method names' do
+      before do
+        subject.helpers do
+          def rescue_arg_error
+            error!('500 ArgumentError', 500)
+          end
 
-        def rescue_no_method_error
-          error!('500 NoMethodError', 500)
+          def rescue_no_method_error
+            error!('500 NoMethodError', 500)
+          end
         end
+        subject.rescue_from ArgumentError, with: :rescue_arg_error
+        subject.rescue_from NoMethodError, with: :rescue_no_method_error
+        subject.get('/rescue_arg_error') { raise ArgumentError }
+        subject.get('/rescue_no_method_error') { raise NoMethodError }
       end
-      subject.rescue_from ArgumentError, with: :rescue_arg_error
-      subject.rescue_from NoMethodError, with: :rescue_no_method_error
-      subject.get('/rescue_arg_error') { raise ArgumentError }
-      subject.get('/rescue_no_method_error') { raise NoMethodError }
 
-      get '/rescue_arg_error'
-      expect(last_response).to be_server_error
-      expect(last_response.body).to eq('500 ArgumentError')
+      it 'rescues the first error with its method' do
+        get '/rescue_arg_error'
+        expect(last_response).to be_server_error
+        expect(last_response.body).to eq('500 ArgumentError')
+      end
 
-      get '/rescue_no_method_error'
-      expect(last_response).to be_server_error
-      expect(last_response.body).to eq('500 NoMethodError')
+      it 'rescues the second error with its method' do
+        get '/rescue_no_method_error'
+        expect(last_response).to be_server_error
+        expect(last_response.body).to eq('500 NoMethodError')
+      end
     end
 
     it 'aborts if the specified method name does not exist' do
@@ -3499,29 +3541,35 @@ describe Grape::API do
       expect { get '/rescue_method' }.to raise_error(NameError, /^undefined method [`']not_exist_method'/)
     end
 
-    it 'correctly chooses exception handler if :all handler is specified' do
-      subject.helpers do
-        def rescue_arg_error
-          error!('500 ArgumentError', 500)
+    context 'when an :all handler is specified' do
+      before do
+        subject.helpers do
+          def rescue_arg_error
+            error!('500 ArgumentError', 500)
+          end
+
+          def rescue_all_errors
+            error!('500 AnotherError', 500)
+          end
         end
 
-        def rescue_all_errors
-          error!('500 AnotherError', 500)
-        end
+        subject.rescue_from ArgumentError, with: :rescue_arg_error
+        subject.rescue_from :all, with: :rescue_all_errors
+        subject.get('/argument_error') { raise ArgumentError }
+        subject.get('/another_error') { raise NoMethodError }
       end
 
-      subject.rescue_from ArgumentError, with: :rescue_arg_error
-      subject.rescue_from :all, with: :rescue_all_errors
-      subject.get('/argument_error') { raise ArgumentError }
-      subject.get('/another_error') { raise NoMethodError }
+      it 'chooses the handler of an error that has its own' do
+        get '/argument_error'
+        expect(last_response).to be_server_error
+        expect(last_response.body).to eq('500 ArgumentError')
+      end
 
-      get '/argument_error'
-      expect(last_response).to be_server_error
-      expect(last_response.body).to eq('500 ArgumentError')
-
-      get '/another_error'
-      expect(last_response).to be_server_error
-      expect(last_response.body).to eq('500 AnotherError')
+      it 'chooses the :all handler for any other error' do
+        get '/another_error'
+        expect(last_response).to be_server_error
+        expect(last_response.body).to eq('500 AnotherError')
+      end
     end
   end
 
@@ -3532,25 +3580,35 @@ describe Grape::API do
       stub_const('ApiSpec::APIErrors::ChildError', Class.new(parent_error))
     end
 
-    it 'rescues error as well as subclass errors with rescue_subclasses option set' do
-      subject.rescue_from ApiSpec::APIErrors::ParentError, rescue_subclasses: true do |e|
-        error!("rescued from #{e.class.name}", 500)
-      end
-      subject.get '/caught_child' do
-        raise ApiSpec::APIErrors::ChildError
-      end
-      subject.get '/caught_parent' do
-        raise ApiSpec::APIErrors::ParentError
-      end
-      subject.get '/uncaught_parent' do
-        raise StandardError
+    context 'with rescue_subclasses option set' do
+      before do
+        subject.rescue_from ApiSpec::APIErrors::ParentError, rescue_subclasses: true do |e|
+          error!("rescued from #{e.class.name}", 500)
+        end
+        subject.get '/caught_child' do
+          raise ApiSpec::APIErrors::ChildError
+        end
+        subject.get '/caught_parent' do
+          raise ApiSpec::APIErrors::ParentError
+        end
+        subject.get '/uncaught_parent' do
+          raise StandardError
+        end
       end
 
-      get '/caught_child'
-      expect(last_response).to be_server_error
-      get '/caught_parent'
-      expect(last_response).to be_server_error
-      expect { get '/uncaught_parent' }.to raise_error(StandardError)
+      it 'rescues a subclass error' do
+        get '/caught_child'
+        expect(last_response).to be_server_error
+      end
+
+      it 'rescues the error itself' do
+        get '/caught_parent'
+        expect(last_response).to be_server_error
+      end
+
+      it 'does not rescue the superclass of the error' do
+        expect { get '/uncaught_parent' }.to raise_error(StandardError)
+      end
     end
 
     it 'sets rescue_subclasses to true by default' do
@@ -4677,15 +4735,9 @@ describe Grape::API do
         requires :param1
         optional :param2
       end
-      subject.namespace 'ns1' do
-        get
-      end
-      subject.params do
-        optional :param2
-      end
-      subject.namespace 'ns2' do
-        get
-      end
+      subject.namespace('ns1') { get }
+      subject.params { optional :param2 }
+      subject.namespace('ns2') { get }
       routes_doc = subject.routes.map do |route|
         { description: route.description, params: route.params }
       end
@@ -4727,37 +4779,42 @@ describe Grape::API do
       ]
     end
 
-    it 'merges the parameters of nested namespaces' do
-      subject.desc 'ns1'
-      subject.params do
-        optional :ns_param, desc: 'ns param 1'
-        requires :ns1_param, desc: 'ns1 param'
-      end
-      subject.namespace 'ns1' do
-        desc 'ns2'
-        params do
-          requires :ns_param, desc: 'ns param 2'
-          requires :ns2_param, desc: 'ns2 param'
+    context 'with nested namespaces' do
+      before do
+        subject.desc 'ns1'
+        subject.params do
+          optional :ns_param, desc: 'ns param 1'
+          requires :ns1_param, desc: 'ns1 param'
         end
-        namespace 'ns2' do
-          desc 'method'
+        subject.namespace 'ns1' do
+          desc 'ns2'
           params do
-            optional :method_param, desc: 'method param'
+            requires :ns_param, desc: 'ns param 2'
+            requires :ns2_param, desc: 'ns2 param'
           end
-          get 'method'
+          namespace 'ns2' do
+            desc 'method'
+            params do
+              optional :method_param, desc: 'method param'
+            end
+            get 'method'
+          end
         end
       end
-      expect(subject.routes.map do |route|
-        { description: route.description, params: route.params }
-      end).to eq [
-        { description: 'method',
-          params: {
-            'ns_param' => { required: true, desc: 'ns param 2' },
-            'ns1_param' => { required: true, desc: 'ns1 param' },
-            'ns2_param' => { required: true, desc: 'ns2 param' },
-            'method_param' => { required: false, desc: 'method param' }
-          } }
-      ]
+
+      it 'merges their parameters' do
+        expect(subject.routes.map do |route|
+          { description: route.description, params: route.params }
+        end).to eq [
+          { description: 'method',
+            params: {
+              'ns_param' => { required: true, desc: 'ns param 2' },
+              'ns1_param' => { required: true, desc: 'ns1 param' },
+              'ns2_param' => { required: true, desc: 'ns2 param' },
+              'method_param' => { required: false, desc: 'method param' }
+            } }
+        ]
+      end
     end
 
     it 'groups nested params and prevents overwriting of params with same name in different groups' do
@@ -5238,9 +5295,7 @@ describe Grape::API do
         end
 
         it 'prefers class handlers defined by mounted over its rescue_from :all' do
-          subject.rescue_from :all do
-            error!('outer rescue')
-          end
+          subject.rescue_from(:all) { error!('outer rescue') }
 
           app = Class.new(described_class)
 
@@ -5259,26 +5314,33 @@ describe Grape::API do
           expect(last_response.body).to eq('inner rescue')
         end
 
-        it 'leaves what a rescue_from :all defined by mounted does not catch to the outer handlers' do
-          subject.rescue_from Exception do |e|
-            error!("outer rescue of #{e.class}")
-          end
-
-          app = Class.new(described_class)
-
-          subject.namespace :mounted do
-            rescue_from :all do |e|
-              error!("inner rescue of #{e.class}")
+        context 'with a rescue_from :all defined by mounted under an outer Exception handler' do
+          before do
+            subject.rescue_from Exception do |e|
+              error!("outer rescue of #{e.class}")
             end
-            app.get('/standard') { raise ArgumentError.new }
-            app.get('/script') { raise NotImplementedError.new }
-            mount app
+
+            app = Class.new(described_class)
+
+            subject.namespace :mounted do
+              rescue_from :all do |e|
+                error!("inner rescue of #{e.class}")
+              end
+              app.get('/standard') { raise ArgumentError.new }
+              app.get('/script') { raise NotImplementedError.new }
+              mount app
+            end
           end
 
-          get '/mounted/standard'
-          expect(last_response.body).to eq('inner rescue of ArgumentError')
-          get '/mounted/script'
-          expect(last_response.body).to eq('outer rescue of NotImplementedError')
+          it 'rescues a StandardError with the handler defined by mounted' do
+            get '/mounted/standard'
+            expect(last_response.body).to eq('inner rescue of ArgumentError')
+          end
+
+          it 'leaves what that handler does not catch to the outer handlers' do
+            get '/mounted/script'
+            expect(last_response.body).to eq('outer rescue of NotImplementedError')
+          end
         end
 
         it 'hands an exception raised by a rescue_from :all defined by mounted to an outer class handler' do
@@ -5358,30 +5420,43 @@ describe Grape::API do
         expect(last_response).to be_no_content
       end
 
-      it 'responds to options' do
-        app = Class.new(described_class)
-        app.get '/colour' do
-          'red'
-        end
-        app.namespace :pears do
-          get '/colour' do
-            'green'
+      context 'when responding to options' do
+        before do
+          app = Class.new(described_class)
+          app.get '/colour' do
+            'red'
+          end
+          app.namespace :pears do
+            get '/colour' do
+              'green'
+            end
+          end
+          subject.namespace :apples do
+            mount app
           end
         end
-        subject.namespace :apples do
-          mount app
+
+        it 'serves a GET on a route of the mounted API' do
+          get '/apples/colour'
+          expect(last_response).to be_successful
+          expect(last_response.body).to eq('red')
         end
 
-        get '/apples/colour'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('red')
-        options '/apples/colour'
-        expect(last_response).to be_no_content
-        get '/apples/pears/colour'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('green')
-        options '/apples/pears/colour'
-        expect(last_response).to be_no_content
+        it 'answers OPTIONS on a route of the mounted API' do
+          options '/apples/colour'
+          expect(last_response).to be_no_content
+        end
+
+        it 'serves a GET on a namespaced route of the mounted API' do
+          get '/apples/pears/colour'
+          expect(last_response).to be_successful
+          expect(last_response.body).to eq('green')
+        end
+
+        it 'answers OPTIONS on a namespaced route of the mounted API' do
+          options '/apples/pears/colour'
+          expect(last_response).to be_no_content
+        end
       end
 
       it 'responds to options with path versioning' do
@@ -5446,80 +5521,99 @@ describe Grape::API do
         expect(last_response.body).to eq({ users: true }.to_json)
       end
 
-      it 'applies auth to a mounted API with nested resources' do
-        api = Class.new(described_class) do
-          format :json
-          http_basic do |username, password|
-            username == 'username' && password == 'password'
-          end
-          resources :users do
-            get do
-              { users: true }
+      context 'when applying auth to a mounted API with nested resources' do
+        before do
+          api = Class.new(described_class) do
+            format :json
+            http_basic do |username, password|
+              username == 'username' && password == 'password'
+            end
+            resources :users do
+              get do
+                { users: true }
+              end
             end
           end
+          subject.mount api
         end
-        subject.mount api
 
-        get '/users'
-        expect(last_response).to be_unauthorized
+        it 'rejects a request without credentials' do
+          get '/users'
+          expect(last_response).to be_unauthorized
+        end
 
-        get '/users', {}, 'HTTP_AUTHORIZATION' => encode_basic_auth('username', 'password')
-        expect(last_response.body).to eq({ users: true }.to_json)
+        it 'serves a request with credentials' do
+          get '/users', {}, 'HTTP_AUTHORIZATION' => encode_basic_auth('username', 'password')
+          expect(last_response.body).to eq({ users: true }.to_json)
+        end
       end
 
-      it 'mounts multiple versioned APIs with nested resources' do
-        api1 = Class.new(described_class) do
-          version 'one', using: :header, vendor: 'test'
-          resources :users do
-            get :hello do
-              'one'
+      context 'when mounting multiple versioned APIs with nested resources' do
+        before do
+          api1 = Class.new(described_class) do
+            version 'one', using: :header, vendor: 'test'
+            resources :users do
+              get :hello do
+                'one'
+              end
             end
           end
-        end
 
-        api2 = Class.new(described_class) do
-          version 'two', using: :header, vendor: 'test'
-          resources :users do
-            get :hello do
-              'two'
+          api2 = Class.new(described_class) do
+            version 'two', using: :header, vendor: 'test'
+            resources :users do
+              get :hello do
+                'two'
+              end
             end
           end
+
+          subject.mount api1
+          subject.mount api2
         end
 
-        subject.mount api1
-        subject.mount api2
+        it 'serves the first version' do
+          versioned_get '/users/hello', 'one', using: :header, vendor: 'test'
+          expect(last_response.body).to eq('one')
+        end
 
-        versioned_get '/users/hello', 'one', using: :header, vendor: 'test'
-        expect(last_response.body).to eq('one')
-        versioned_get '/users/hello', 'two', using: :header, vendor: 'test'
-        expect(last_response.body).to eq('two')
+        it 'serves the second version' do
+          versioned_get '/users/hello', 'two', using: :header, vendor: 'test'
+          expect(last_response.body).to eq('two')
+        end
       end
 
-      it 'recognizes potential versions with mounted path' do
-        a = Class.new(described_class) do
-          version :v1, using: :path
+      context 'when recognizing potential versions with mounted path' do
+        before do
+          a = Class.new(described_class) do
+            version :v1, using: :path
 
-          get '/hello' do
-            'hello'
+            get '/hello' do
+              'hello'
+            end
           end
+
+          b = Class.new(described_class) do
+            version :v1, using: :path
+
+            get '/world' do
+              'world'
+            end
+          end
+
+          subject.mount a => '/one'
+          subject.mount b => '/two'
         end
 
-        b = Class.new(described_class) do
-          version :v1, using: :path
-
-          get '/world' do
-            'world'
-          end
+        it 'recognizes the version under the first path' do
+          get '/one/v1/hello'
+          expect(last_response).to be_successful
         end
 
-        subject.mount a => '/one'
-        subject.mount b => '/two'
-
-        get '/one/v1/hello'
-        expect(last_response).to be_successful
-
-        get '/two/v1/world'
-        expect(last_response).to be_successful
+        it 'recognizes the version under the second path' do
+          get '/two/v1/world'
+          expect(last_response).to be_successful
+        end
       end
 
       context 'when mounting class extends a subclass of Grape::API' do
@@ -5560,17 +5654,13 @@ describe Grape::API do
 
             my_method
           end
-          v2 = Class.new(described_class) do
-            version :v2, using: :path
-          end
+          v2 = Class.new(described_class) { version :v2, using: :path }
           segment_base = Class.new(described_class) do
             mount v1
             mount v2
           end
 
-          Class.new(described_class) do
-            mount segment_base
-          end
+          Class.new(described_class) { mount segment_base }
 
           expect(v1.my_method).to be_truthy
         end
@@ -6340,25 +6430,42 @@ describe Grape::API do
     end
 
     [true, false].each do |anchor|
-      it "anchor=#{anchor}" do
-        subject.route(:any, '*path', anchor:) do
-          error!("Unrecognized request path: #{params[:path]} - #{env[Rack::PATH_INFO]}#{env[Rack::SCRIPT_NAME]}", 404)
+      context "anchor=#{anchor}" do
+        before do
+          subject.route(:any, '*path', anchor:) do
+            error!("Unrecognized request path: #{params[:path]} - #{env[Rack::PATH_INFO]}#{env[Rack::SCRIPT_NAME]}", 404)
+          end
         end
-        get '/v1/hello'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('v1')
-        get '/v2/hello'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('v2')
-        options '/v2/hello'
-        expect(last_response).to be_no_content
-        expect(last_response.body).to be_blank
-        head '/v2/hello'
-        expect(last_response).to be_successful
-        expect(last_response.body).to be_blank
-        get '/foobar'
-        expect(last_response).to be_not_found
-        expect(last_response.body).to eq('Unrecognized request path: foobar - /foobar')
+
+        it 'serves the first version' do
+          get '/v1/hello'
+          expect(last_response).to be_successful
+          expect(last_response.body).to eq('v1')
+        end
+
+        it 'serves the second version' do
+          get '/v2/hello'
+          expect(last_response).to be_successful
+          expect(last_response.body).to eq('v2')
+        end
+
+        it 'answers OPTIONS on a versioned route' do
+          options '/v2/hello'
+          expect(last_response).to be_no_content
+          expect(last_response.body).to be_blank
+        end
+
+        it 'answers HEAD on a versioned route' do
+          head '/v2/hello'
+          expect(last_response).to be_successful
+          expect(last_response.body).to be_blank
+        end
+
+        it 'sends an unknown path to the catch-all' do
+          get '/foobar'
+          expect(last_response).to be_not_found
+          expect(last_response.body).to eq('Unrecognized request path: foobar - /foobar')
+        end
       end
     end
   end

@@ -784,9 +784,7 @@ describe Grape::Validations::Validators::CoerceValidator do
         subject.params do
           requires :values, type: Array[Array[String]], coerce_with: ->(val) { val.is_a?(String) ? [val.split(',').map(&:strip)] : val }
         end
-        subject.post '/coerce_nested_strings' do
-          params[:values]
-        end
+        subject.post('/coerce_nested_strings') { params[:values] }
 
         post '/coerce_nested_strings', Grape::Json.dump(values: 'a,b,c,d'), 'CONTENT_TYPE' => 'application/json'
         expect(last_response).to be_created
@@ -876,29 +874,37 @@ describe Grape::Validations::Validators::CoerceValidator do
         end
       end
 
-      it 'uses parse where available' do
-        subject.params do
-          requires :ints, type: Array, coerce_with: JSON do
-            requires :i, type: Integer
-            requires :j
+      context 'uses parse where available' do
+        before do
+          subject.params do
+            requires :ints, type: Array, coerce_with: JSON do
+              requires :i, type: Integer
+              requires :j
+            end
+          end
+          subject.get '/ints' do
+            ints = params[:ints].first
+            'coercion works' if ints[:i] == 1 && ints[:j] == '2'
           end
         end
-        subject.get '/ints' do
-          ints = params[:ints].first
-          'coercion works' if ints[:i] == 1 && ints[:j] == '2'
+
+        it 'rejects an Array of Hashes' do
+          get '/ints', ints: [{ i: 1, j: '2' }]
+          expect(last_response).to be_bad_request
+          expect(last_response.body).to eq('ints is invalid')
         end
 
-        get '/ints', ints: [{ i: 1, j: '2' }]
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('ints is invalid')
+        it 'rejects a JSON object' do
+          get '/ints', ints: '{"i":1,"j":"2"}'
+          expect(last_response).to be_bad_request
+          expect(last_response.body).to eq('ints is invalid')
+        end
 
-        get '/ints', ints: '{"i":1,"j":"2"}'
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('ints is invalid')
-
-        get '/ints', ints: '[{"i":"1","j":"2"}]'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('coercion works')
+        it 'parses a JSON array' do
+          get '/ints', ints: '[{"i":"1","j":"2"}]'
+          expect(last_response).to be_successful
+          expect(last_response.body).to eq('coercion works')
+        end
       end
 
       it 'accepts any callable' do
@@ -907,9 +913,7 @@ describe Grape::Validations::Validators::CoerceValidator do
             requires :int, type: Integer, coerce_with: ->(val) { val == 'three' ? 3 : val }
           end
         end
-        subject.get '/ints' do
-          params[:ints][:int]
-        end
+        subject.get('/ints') { params[:ints][:int] }
 
         get '/ints', ints: '{"int":"3"}'
         expect(last_response).to be_bad_request
@@ -1039,90 +1043,118 @@ describe Grape::Validations::Validators::CoerceValidator do
     end
 
     context 'first-class JSON' do
-      it 'parses objects, hashes, and arrays' do
-        subject.params do
-          requires :splines, type: JSON do
-            requires :x, type: Integer, values: [1, 2, 3]
-            optional :ints, type: Array[Integer]
-            optional :obj, type: Hash do
-              optional :y
+      context 'parses objects, hashes, and arrays' do
+        before do
+          subject.params do
+            requires :splines, type: JSON do
+              requires :x, type: Integer, values: [1, 2, 3]
+              optional :ints, type: Array[Integer]
+              optional :obj, type: Hash do
+                optional :y
+              end
+            end
+          end
+          subject.get '/' do
+            if params[:splines].is_a? Hash
+              params[:splines][:obj][:y]
+            elsif params[:splines].any? { |s| s.key? :obj }
+              'arrays work'
             end
           end
         end
-        subject.get '/' do
-          if params[:splines].is_a? Hash
-            params[:splines][:obj][:y]
-          elsif params[:splines].any? { |s| s.key? :obj }
-            'arrays work'
-          end
+
+        it 'parses a JSON object' do
+          get '/', splines: '{"x":1,"ints":[1,2,3],"obj":{"y":"woof"}}'
+          expect(last_response).to be_successful
+          expect(last_response.body).to eq('woof')
         end
 
-        get '/', splines: '{"x":1,"ints":[1,2,3],"obj":{"y":"woof"}}'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('woof')
+        it 'accepts a Hash' do
+          get '/', splines: { x: 1, ints: [1, 2, 3], obj: { y: 'woof' } }
+          expect(last_response).to be_successful
+          expect(last_response.body).to eq('woof')
+        end
 
-        get '/', splines: { x: 1, ints: [1, 2, 3], obj: { y: 'woof' } }
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('woof')
+        it 'parses a JSON array' do
+          get '/', splines: '[{"x":2,"ints":[]},{"x":3,"ints":[4],"obj":{"y":"quack"}}]'
+          expect(last_response).to be_successful
+          expect(last_response.body).to eq('arrays work')
+        end
 
-        get '/', splines: '[{"x":2,"ints":[]},{"x":3,"ints":[4],"obj":{"y":"quack"}}]'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('arrays work')
+        it 'accepts an Array of Hashes' do
+          get '/', splines: [{ x: 2, ints: [5] }, { x: 3, ints: [4], obj: { y: 'quack' } }]
+          expect(last_response).to be_successful
+          expect(last_response.body).to eq('arrays work')
+        end
 
-        get '/', splines: [{ x: 2, ints: [5] }, { x: 3, ints: [4], obj: { y: 'quack' } }]
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('arrays work')
+        it 'rejects a JSON object with an invalid value' do
+          get '/', splines: '{"x":4,"ints":[2]}'
+          expect(last_response).to be_bad_request
+          expect(last_response.body).to eq('splines[x] does not have a valid value')
+        end
 
-        get '/', splines: '{"x":4,"ints":[2]}'
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('splines[x] does not have a valid value')
+        it 'rejects a Hash with an invalid value' do
+          get '/', splines: { x: 4, ints: [2] }
+          expect(last_response).to be_bad_request
+          expect(last_response.body).to eq('splines[x] does not have a valid value')
+        end
 
-        get '/', splines: { x: 4, ints: [2] }
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('splines[x] does not have a valid value')
+        it 'rejects a JSON array with an invalid element' do
+          get '/', splines: '[{"x":1,"ints":[]},{"x":4,"ints":[]}]'
+          expect(last_response).to be_bad_request
+          expect(last_response.body).to eq('splines[x] does not have a valid value')
+        end
 
-        get '/', splines: '[{"x":1,"ints":[]},{"x":4,"ints":[]}]'
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('splines[x] does not have a valid value')
-
-        get '/', splines: [{ x: 1, ints: [5] }, { x: 4, ints: [6] }]
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('splines[x] does not have a valid value')
+        it 'rejects an Array of Hashes with an invalid element' do
+          get '/', splines: [{ x: 1, ints: [5] }, { x: 4, ints: [6] }]
+          expect(last_response).to be_bad_request
+          expect(last_response.body).to eq('splines[x] does not have a valid value')
+        end
       end
 
-      it 'works when declared optional' do
-        subject.params do
-          optional :splines, type: JSON do
-            requires :x, type: Integer, values: [1, 2, 3]
-            optional :ints, type: Array[Integer]
-            optional :obj, type: Hash do
-              optional :y
+      context 'when declared optional' do
+        before do
+          subject.params do
+            optional :splines, type: JSON do
+              requires :x, type: Integer, values: [1, 2, 3]
+              optional :ints, type: Array[Integer]
+              optional :obj, type: Hash do
+                optional :y
+              end
+            end
+          end
+          subject.get '/' do
+            if params[:splines].is_a? Hash
+              params[:splines][:obj][:y]
+            elsif params[:splines].any? { |s| s.key? :obj }
+              'arrays work'
             end
           end
         end
-        subject.get '/' do
-          if params[:splines].is_a? Hash
-            params[:splines][:obj][:y]
-          elsif params[:splines].any? { |s| s.key? :obj }
-            'arrays work'
-          end
+
+        it 'parses a JSON object' do
+          get '/', splines: '{"x":1,"ints":[1,2,3],"obj":{"y":"woof"}}'
+          expect(last_response).to be_successful
+          expect(last_response.body).to eq('woof')
         end
 
-        get '/', splines: '{"x":1,"ints":[1,2,3],"obj":{"y":"woof"}}'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('woof')
+        it 'parses a JSON array' do
+          get '/', splines: '[{"x":2,"ints":[]},{"x":3,"ints":[4],"obj":{"y":"quack"}}]'
+          expect(last_response).to be_successful
+          expect(last_response.body).to eq('arrays work')
+        end
 
-        get '/', splines: '[{"x":2,"ints":[]},{"x":3,"ints":[4],"obj":{"y":"quack"}}]'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('arrays work')
+        it 'rejects a JSON object with an invalid value' do
+          get '/', splines: '{"x":4,"ints":[2]}'
+          expect(last_response).to be_bad_request
+          expect(last_response.body).to eq('splines[x] does not have a valid value')
+        end
 
-        get '/', splines: '{"x":4,"ints":[2]}'
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('splines[x] does not have a valid value')
-
-        get '/', splines: '[{"x":1,"ints":[]},{"x":4,"ints":[]}]'
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('splines[x] does not have a valid value')
+        it 'rejects a JSON array with an invalid element' do
+          get '/', splines: '[{"x":1,"ints":[]},{"x":4,"ints":[]}]'
+          expect(last_response).to be_bad_request
+          expect(last_response.body).to eq('splines[x] does not have a valid value')
+        end
       end
 
       it 'parses a payload containing a blank line' do
@@ -1144,36 +1176,46 @@ describe Grape::Validations::Validators::CoerceValidator do
         expect(last_response.body).to eq('1')
       end
 
-      it 'accepts Array[JSON] shorthand' do
-        subject.params do
-          requires :splines, type: Array[JSON] do
-            requires :x, type: Integer, values: [1, 2, 3]
-            requires :y
+      context 'accepts Array[JSON] shorthand' do
+        before do
+          subject.params do
+            requires :splines, type: Array[JSON] do
+              requires :x, type: Integer, values: [1, 2, 3]
+              requires :y
+            end
+          end
+          subject.get '/' do
+            params[:splines].first[:y].class.to_s
+            spline = params[:splines].first
+            "#{spline[:x].class}.#{spline[:y].class}"
           end
         end
-        subject.get '/' do
-          params[:splines].first[:y].class.to_s
-          spline = params[:splines].first
-          "#{spline[:x].class}.#{spline[:y].class}"
+
+        it 'parses a JSON object' do
+          get '/', splines: '{"x":"1","y":"woof"}'
+          expect(last_response).to be_successful
+          expect(last_response.body).to eq("#{integer_class_name}.String")
         end
 
-        get '/', splines: '{"x":"1","y":"woof"}'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq("#{integer_class_name}.String")
-
-        get '/', splines: '[{"x":1,"y":2},{"x":1,"y":"quack"}]'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq("#{integer_class_name}.#{integer_class_name}")
+        it 'parses a JSON array' do
+          get '/', splines: '[{"x":1,"y":2},{"x":1,"y":"quack"}]'
+          expect(last_response).to be_successful
+          expect(last_response.body).to eq("#{integer_class_name}.#{integer_class_name}")
+        end
 
         # A bare object is coerced into a one-element array, so it reports
         # against that element the same way an explicit array does.
-        get '/', splines: '{"x":"4","y":"woof"}'
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('splines[0][x] does not have a valid value')
+        it 'reports an invalid JSON object against element 0' do
+          get '/', splines: '{"x":"4","y":"woof"}'
+          expect(last_response).to be_bad_request
+          expect(last_response.body).to eq('splines[0][x] does not have a valid value')
+        end
 
-        get '/', splines: '[{"x":"4","y":"woof"}]'
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('splines[0][x] does not have a valid value')
+        it 'reports an invalid element of a JSON array against its index' do
+          get '/', splines: '[{"x":"4","y":"woof"}]'
+          expect(last_response).to be_bad_request
+          expect(last_response.body).to eq('splines[0][x] does not have a valid value')
+        end
       end
 
       it 'reports Array[JSON] errors against the element that failed' do
@@ -1243,36 +1285,44 @@ describe Grape::Validations::Validators::CoerceValidator do
         expect(last_response.body).to eq('String')
       end
 
-      it 'falls back to a custom type for scalars and preserves an Enumerator from coerce_with' do
-        custom_type = Class.new do
-          def self.parse(value) = "#{value}haha"
-          def self.parsed?(value) = value.is_a?(String)
+      context 'falling back to a custom type and preserving an Enumerator from coerce_with' do
+        before do
+          custom_type = Class.new do
+            def self.parse(value) = "#{value}haha"
+            def self.parsed?(value) = value.is_a?(String)
+          end
+          subject.params do
+            optional :a, types: [Array[custom_type], custom_type]
+          end
+          subject.get('/fallback') { params[:a].to_json }
+
+          stub_const('Color', Class.new do
+            def self.parse(value) = value
+            def self.parsed?(value) = %w[red blue].include?(value)
+          end)
+          subject.params do
+            optional :a, types: [Array[Color], Integer], coerce_with: ->(v) { v.split(',').each }
+          end
+          subject.get('/') { params[:a].to_json }
         end
-        subject.params do
-          optional :a, types: [Array[custom_type], custom_type]
+
+        it 'falls back to the custom type for a scalar' do
+          get '/fallback', a: '1'
+          expect(last_response).to be_successful
+          expect(last_response.body).to eq('"1haha"')
         end
-        subject.get('/fallback') { params[:a].to_json }
 
-        stub_const('Color', Class.new do
-          def self.parse(value) = value
-          def self.parsed?(value) = %w[red blue].include?(value)
-        end)
-        subject.params do
-          optional :a, types: [Array[Color], Integer], coerce_with: ->(v) { v.split(',').each }
+        it 'coerces each element of an Array with the custom type' do
+          get '/fallback', a: %w[1 2]
+          expect(last_response).to be_successful
+          expect(last_response.body).to eq('["1haha","2haha"]')
         end
-        subject.get('/') { params[:a].to_json }
 
-        get '/fallback', a: '1'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('"1haha"')
-
-        get '/fallback', a: %w[1 2]
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('["1haha","2haha"]')
-
-        get '/?a=red,blue'
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('["red","blue"]')
+        it 'preserves an Enumerator from coerce_with' do
+          get '/?a=red,blue'
+          expect(last_response.status).to eq(200)
+          expect(last_response.body).to eq('["red","blue"]')
+        end
       end
 
       it 'fails when no coercion is possible' do
@@ -1307,29 +1357,35 @@ describe Grape::Validations::Validators::CoerceValidator do
         expect(last_response.body).to eq('a.example,b.example')
       end
 
-      it 'keeps the message of a custom type that rejects the value' do
-        color = Class.new do
-          def self.parse(value)
-            return value if %w[red blue].include?(value)
+      context 'keeps the message of a custom type that rejects the value' do
+        before do
+          color = Class.new do
+            def self.parse(value)
+              return value if %w[red blue].include?(value)
 
-            Grape::Validations::Types::InvalidValue.new('is not a color')
+              Grape::Validations::Types::InvalidValue.new('is not a color')
+            end
+
+            def self.parsed?(value) = %w[red blue].include?(value)
           end
-
-          def self.parsed?(value) = %w[red blue].include?(value)
+          subject.params do
+            optional :a, types: [color, Array[color]]
+            optional :b, types: [color, Integer]
+          end
+          subject.get('/') { 'ok' }
         end
-        subject.params do
-          optional :a, types: [color, Array[color]]
-          optional :b, types: [color, Integer]
+
+        it 'alongside an Array of the same type' do
+          get '/', a: 'green'
+          expect(last_response).to be_bad_request
+          expect(last_response.body).to eq('a is not a color')
         end
-        subject.get('/') { 'ok' }
 
-        get '/', a: 'green'
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('a is not a color')
-
-        get '/', b: 'green'
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('b is not a color')
+        it 'alongside a primitive type' do
+          get '/', b: 'green'
+          expect(last_response).to be_bad_request
+          expect(last_response.body).to eq('b is not a color')
+        end
       end
 
       it 'uses the message given with the types over the one a custom type rejects with' do

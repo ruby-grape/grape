@@ -98,7 +98,7 @@ describe Grape::DSL::Desc do
         }
       end
 
-      it 'can be set with a block' do
+      before do
         subject.desc 'The description' do
           summary 'summary'
           detail 'more details'
@@ -129,8 +129,13 @@ describe Grape::DSL::Desc do
           tags %w[tag1 tag2]
           security %w[array of security schemes]
         end
+      end
 
+      it 'sets the description and every option of the block as the route setting' do
         expect(subject.route_setting(:description)).to eq(expected_options)
+      end
+
+      it 'sets no namespace description' do
         expect(subject.namespace_setting(:description)).to be_nil
       end
     end

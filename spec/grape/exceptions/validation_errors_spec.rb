@@ -117,9 +117,7 @@ describe Grape::Exceptions::ValidationErrors do
         optional :juice
         exactly_one_of :beer, :wine, :juice
       end
-      subject.get '/exactly_one_of' do
-        'exactly_one_of works!'
-      end
+      subject.get('/exactly_one_of') { 'exactly_one_of works!' }
       get '/exactly_one_of', beer: 'string', wine: 'anotherstring'
       expect(last_response).to be_bad_request
       expect(JSON.parse(last_response.body)).to eq(

@@ -212,31 +212,43 @@ describe Grape::Validations::Validators::PresenceValidator do
       end
     end
 
-    it 'validates triple nested parameters' do
+    it 'reports admin missing when no params are given' do
       get '/nested_triple'
       expect(last_response.status).to eq(400)
       expect(last_response.body).to include '{"error":"admin is missing'
+    end
 
+    it 'reports admin missing when only a top-level user is given' do
       get '/nested_triple', user: { first_name: 'Billy' }
       expect(last_response.status).to eq(400)
       expect(last_response.body).to include '{"error":"admin is missing'
+    end
 
+    it 'reports every missing parameter under admin when super has no user' do
       get '/nested_triple', admin: { super: { first_name: 'Billy' } }
       expect(last_response.status).to eq(400)
       expect(last_response.body).to eq('{"error":"admin[admin_name] is missing, admin[super][user] is missing, admin[super][user][first_name] is missing, admin[super][user][last_name] is missing"}')
+    end
 
+    it 'reports admin missing when super is given at the top level' do
       get '/nested_triple', super: { user: { first_name: 'Billy', last_name: 'Bob' } }
       expect(last_response.status).to eq(400)
       expect(last_response.body).to include '{"error":"admin is missing'
+    end
 
+    it 'reports admin_name and last_name missing when only first_name is given' do
       get '/nested_triple', admin: { super: { user: { first_name: 'Billy' } } }
       expect(last_response.status).to eq(400)
       expect(last_response.body).to eq('{"error":"admin[admin_name] is missing, admin[super][user][last_name] is missing"}')
+    end
 
+    it 'reports last_name missing when admin_name is given' do
       get '/nested_triple', admin: { admin_name: 'admin', super: { user: { first_name: 'Billy' } } }
       expect(last_response.status).to eq(400)
       expect(last_response.body).to eq('{"error":"admin[super][user][last_name] is missing"}')
+    end
 
+    it 'accepts every required parameter' do
       get '/nested_triple', admin: { admin_name: 'admin', super: { user: { first_name: 'Billy', last_name: 'Bob' } } }
       expect(last_response.status).to eq(200)
       expect(last_response.body).to eq('Nested triple'.to_json)
@@ -296,9 +308,7 @@ describe Grape::Validations::Validators::PresenceValidator do
       subject.params do
         requires :custom, type: custom_type
       end
-      subject.get '/custom' do
-        'custom'
-      end
+      subject.get('/custom') { 'custom' }
 
       get 'custom'
 

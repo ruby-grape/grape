@@ -12,40 +12,49 @@ describe GrapeRelease do
   let(:next_minor) { current.sub(/(\d+)\.\d+\z/) { "#{Regexp.last_match(1).to_i + 1}.0" } }
 
   it 'updates the README and CHANGELOG in the release and next development commits' do
-    with_release_project do |project|
-      project.copy_files(path: File.expand_path('../../..', __dir__), files: %w[tasks/release.rb grape.gemspec lib/grape/version.rb README.md CHANGELOG.md])
-      project.configure_workflow(require: 'tasks/release', builder: 'GrapeRelease.workflow')
-      project.commit!
-
+    with_grape_project do |project|
       project.release!(version: release)
 
-      readme = File.read(File.expand_path('../../../README.md', __dir__))
-      section = /^## Stable Release\n.*?(?=^## |\z)/m
       stable = "You're reading the documentation for the stable release of Grape, #{release}."
       development = "You're reading the documentation for the next release of Grape, which should be #{next_minor}.\n" \
                     "The current stable release is [#{release}](https://github.com/ruby-grape/grape/blob/v#{release}/README.md)."
-      expect(project.remote_file("v#{release}", 'README.md')).to eq(readme.sub(section, "## Stable Release\n\n#{stable}\n\n").strip)
-      expect(project.remote_file('master', 'README.md')).to eq(readme.sub(section, "## Stable Release\n\n#{development}\n\n").strip)
+      expect(project.remote_file("v#{release}", 'README.md')).to eq(readme_with_stable_release(stable))
+      expect(project.remote_file('master', 'README.md')).to eq(readme_with_stable_release(development))
 
-      changelog = File.read(File.expand_path('../../../CHANGELOG.md', __dir__))
-      # A release drops the placeholders, and a section left without notes.
-      released = changelog.sub("### #{current} (Next)", "### #{release} (#{project.environment.fetch('RELEASE_DATE')})")
-                          .gsub("* Your contribution here.\n", '').gsub(/^#### \w+\n\n(?=\n)\n/, '')
-      development = "### #{next_minor} (Next)\n\n#### Features\n\n* Your contribution here.\n\n#### Fixes\n\n* Your contribution here.\n\n#{released}"
+      released = released_changelog(project.environment.fetch('RELEASE_DATE'))
       expect(project.environment.fetch('RELEASE_DATE')).to match(/\A\d{4}-\d{2}-\d{2}\z/)
       expect(project.remote_file("v#{release}", 'CHANGELOG.md')).to eq(released.strip)
-      expect(project.remote_file('master', 'CHANGELOG.md')).to eq(development.strip)
+      expect(project.remote_file('master', 'CHANGELOG.md')).to eq("### #{next_minor} (Next)\n\n#### Features\n\n* Your contribution here.\n\n#### Fixes\n\n* Your contribution here.\n\n#{released}".strip)
       expect(project.remote_file("v#{release}", 'lib/grape/version.rb')).to include("VERSION = '#{release}'")
       expect(project.remote_file('master', 'lib/grape/version.rb')).to include("VERSION = '#{next_minor}'")
       expect(project.git('status', '--porcelain')).to eq('')
     end
   end
 
-  def release_project(branch)
+  # The checked-in README, with +text+ as its Stable Release section.
+  def readme_with_stable_release(text)
+    File.read(File.expand_path('../../../README.md', __dir__)).sub(/^## Stable Release\n.*?(?=^## |\z)/m, "## Stable Release\n\n#{text}\n\n").strip
+  end
+
+  # The checked-in CHANGELOG as released on +date+. A release drops the
+  # placeholders, and a section left without notes.
+  def released_changelog(date)
+    File.read(File.expand_path('../../../CHANGELOG.md', __dir__))
+        .sub("### #{current} (Next)", "### #{release} (#{date})")
+        .gsub("* Your contribution here.\n", '').gsub(/^#### \w+\n\n(?=\n)\n/, '')
+  end
+
+  def with_grape_project
     with_release_project do |project|
       project.copy_files(path: File.expand_path('../../..', __dir__), files: %w[tasks/release.rb grape.gemspec lib/grape/version.rb README.md CHANGELOG.md])
       project.configure_workflow(require: 'tasks/release', builder: 'GrapeRelease.workflow')
       project.commit!
+      yield project
+    end
+  end
+
+  def release_project(branch)
+    with_grape_project do |project|
       project.git('switch', '--quiet', '-c', branch)
       project.git('push', '--quiet', '-u', 'origin', branch)
       project.environment['SOURCE_REF'] = "refs/heads/#{branch}"

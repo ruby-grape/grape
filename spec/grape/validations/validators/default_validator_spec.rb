@@ -541,7 +541,7 @@ describe Grape::Validations::Validators::DefaultValidator do
       subject
     end
 
-    it 'applies the default values only if the conditions are met' do
+    before do
       subject.params do
         requires :ary, type: Array do
           requires :has_value, type: Grape::API::Boolean
@@ -557,7 +557,9 @@ describe Grape::Validations::Validators::DefaultValidator do
         end
       end
       subject.post('/nested_given_and_default') { declared(self.params) }
+    end
 
+    it 'applies the default values only if the conditions are met' do
       params = {
         ary: [
           { has_value: false },

@@ -1177,9 +1177,7 @@ describe Grape::Validations do
             end
           end
 
-          subject.get '/validate_required_arrays_under_optional_arrays' do
-            'validate_required_arrays_under_optional_arrays works!'
-          end
+          subject.get('/validate_required_arrays_under_optional_arrays') { 'validate_required_arrays_under_optional_arrays works!' }
 
           data = {
             orders: [
@@ -1256,9 +1254,7 @@ describe Grape::Validations do
             end
           end
 
-          subject.get '/correctly_indexes' do
-            'correctly_indexes works!'
-          end
+          subject.get('/correctly_indexes') { 'correctly_indexes works!' }
 
           data = {
             orders: [
@@ -1361,9 +1357,7 @@ describe Grape::Validations do
           end
         end
 
-        subject.get '/exactly_one_of' do
-          'exactly_one_of works!'
-        end
+        subject.get('/exactly_one_of') { 'exactly_one_of works!' }
 
         data = {
           orders: [
@@ -1389,9 +1383,7 @@ describe Grape::Validations do
           end
         end
 
-        subject.get '/at_least_one_of' do
-          'at_least_one_of works!'
-        end
+        subject.get('/at_least_one_of') { 'at_least_one_of works!' }
 
         data = {
           orders: [
@@ -1417,9 +1409,7 @@ describe Grape::Validations do
           end
         end
 
-        subject.get '/all_or_none_of' do
-          'all_or_none_of works!'
-        end
+        subject.get('/all_or_none_of') { 'all_or_none_of works!' }
 
         data = {
           orders: [
@@ -1921,7 +1911,7 @@ describe Grape::Validations do
 
       context 'more than one set of mutually exclusive params' do
         context 'with a custom validation message' do
-          it 'errors for all sets' do
+          before do
             subject.resources :custom_message do
               params do
                 optional :beer
@@ -1942,6 +1932,9 @@ describe Grape::Validations do
                 'mutually_exclusive works!'
               end
             end
+          end
+
+          it 'errors for all sets' do
             get '/custom_message/mutually_exclusive', beer: 'true', wine: 'true', nested: { scotch: 'true', aquavit: 'true' }, nested2: [{ scotch2: 'true' }, { scotch2: 'true', aquavit2: 'true' }]
             expect(last_response.status).to eq(400)
             expect(last_response.body).to eq(
@@ -1950,29 +1943,33 @@ describe Grape::Validations do
           end
         end
 
-        it 'errors for all sets' do
-          subject.params do
-            optional :beer
-            optional :wine
-            mutually_exclusive :beer, :wine
-            optional :nested, type: Hash do
-              optional :scotch
-              optional :aquavit
-              mutually_exclusive :scotch, :aquavit
+        context 'with the default validation message' do
+          before do
+            subject.params do
+              optional :beer
+              optional :wine
+              mutually_exclusive :beer, :wine
+              optional :nested, type: Hash do
+                optional :scotch
+                optional :aquavit
+                mutually_exclusive :scotch, :aquavit
+              end
+              optional :nested2, type: Array do
+                optional :scotch2
+                optional :aquavit2
+                mutually_exclusive :scotch2, :aquavit2
+              end
             end
-            optional :nested2, type: Array do
-              optional :scotch2
-              optional :aquavit2
-              mutually_exclusive :scotch2, :aquavit2
+            subject.get '/mutually_exclusive' do
+              'mutually_exclusive works!'
             end
-          end
-          subject.get '/mutually_exclusive' do
-            'mutually_exclusive works!'
           end
 
-          get '/mutually_exclusive', beer: 'true', wine: 'true', nested: { scotch: 'true', aquavit: 'true' }, nested2: [{ scotch2: 'true' }, { scotch2: 'true', aquavit2: 'true' }]
-          expect(last_response.status).to eq(400)
-          expect(last_response.body).to eq 'beer, wine are mutually exclusive, nested[scotch], nested[aquavit] are mutually exclusive, nested2[1][scotch2], nested2[1][aquavit2] are mutually exclusive'
+          it 'errors for all sets' do
+            get '/mutually_exclusive', beer: 'true', wine: 'true', nested: { scotch: 'true', aquavit: 'true' }, nested2: [{ scotch2: 'true' }, { scotch2: 'true', aquavit2: 'true' }]
+            expect(last_response.status).to eq(400)
+            expect(last_response.body).to eq 'beer, wine are mutually exclusive, nested[scotch], nested[aquavit] are mutually exclusive, nested2[1][scotch2], nested2[1][aquavit2] are mutually exclusive'
+          end
         end
       end
 

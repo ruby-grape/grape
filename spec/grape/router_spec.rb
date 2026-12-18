@@ -70,27 +70,32 @@ describe Grape::Router do
       router.append(Grape::Router::Route.new(endpoint, :get, pattern, {}, forward_match: false))
     end
 
-    it 'preserves an earlier parameterized route and fresh captured values' do
-      captured_ids = []
-      dynamic_endpoint = lambda do |env|
-        id = env.fetch(Grape::Env::GRAPE_ROUTING_ARGS).fetch(:id)
-        captured_ids << id.dup
-        id << '!'
-        [200, {}, [id]]
-      end
-      append_route(dynamic_endpoint, origin: '/:id')
-      append_route(->(_env) { raise 'the parameterized route should match first' }, origin: '/status')
-      router.compile!
-
-      bodies = Array.new(2) do
-        status, _, body = router.call(Rack::MockRequest.env_for('/status'))
-        expect(status).to eq(200)
-
-        body.to_a.join
+    context 'with a parameterized endpoint that appends to its captured value' do
+      let(:captured_ids) { [] }
+      let(:dynamic_endpoint) do
+        lambda do |env|
+          id = env.fetch(Grape::Env::GRAPE_ROUTING_ARGS).fetch(:id)
+          captured_ids << id.dup
+          id << '!'
+          [200, {}, [id]]
+        end
       end
 
-      expect(bodies).to eq(%w[status! status!])
-      expect(captured_ids).to eq(%w[status status])
+      it 'preserves an earlier parameterized route and fresh captured values' do
+        append_route(dynamic_endpoint, origin: '/:id')
+        append_route(->(_env) { raise 'the parameterized route should match first' }, origin: '/status')
+        router.compile!
+
+        bodies = Array.new(2) do
+          status, _, body = router.call(Rack::MockRequest.env_for('/status'))
+          expect(status).to eq(200)
+
+          body.to_a.join
+        end
+
+        expect(bodies).to eq(%w[status! status!])
+        expect(captured_ids).to eq(%w[status status])
+      end
     end
 
     it 'routes every declared path version' do

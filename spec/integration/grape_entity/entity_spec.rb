@@ -7,6 +7,24 @@ describe 'Grape::Entity', if: defined?(Grape::Entity) do
     subject { Class.new(Grape::API) }
 
     let(:app) { subject }
+    let(:record_class) do
+      Class.new do
+        attr_reader :id
+
+        def initialize(id)
+          @id = id
+        end
+      end
+    end
+    let(:user_class) do
+      Class.new do
+        attr_reader :name
+
+        def initialize(args)
+          @name = args[:name] || 'no name set'
+        end
+      end
+    end
 
     before do
       stub_const('TestObject', Class.new)
@@ -208,17 +226,10 @@ describe 'Grape::Entity', if: defined?(Grape::Entity) do
         entity.root 'examples', 'example'
         entity.expose :id
 
-        subject.format format
-        subject.get '/example' do
-          c = Class.new do
-            attr_reader :id
+        record = record_class.new(1)
 
-            def initialize(id)
-              @id = id
-            end
-          end
-          present c.new(1), with: entity
-        end
+        subject.format format
+        subject.get('/example') { present record, with: entity }
 
         get '/example'
         expect(last_response).to be_successful
@@ -230,18 +241,10 @@ describe 'Grape::Entity', if: defined?(Grape::Entity) do
         entity.root 'examples', 'example'
         entity.expose :id
 
-        subject.format format
-        subject.get '/examples' do
-          c = Class.new do
-            attr_reader :id
+        records = [record_class.new(1), record_class.new(2)]
 
-            def initialize(id)
-              @id = id
-            end
-          end
-          examples = [c.new(1), c.new(2)]
-          present examples, with: entity
-        end
+        subject.format format
+        subject.get('/examples') { present records, with: entity }
 
         get '/examples'
         expect(last_response).to be_successful
@@ -253,19 +256,11 @@ describe 'Grape::Entity', if: defined?(Grape::Entity) do
       entity = Class.new(Grape::Entity)
       entity.root 'examples', 'example'
       entity.expose :name
+      user = user_class.new(name: 'johnnyiller')
 
       subject.format :xml
 
-      subject.get '/example' do
-        c = Class.new do
-          attr_reader :name
-
-          def initialize(args)
-            @name = args[:name] || 'no name set'
-          end
-        end
-        present c.new(name: 'johnnyiller'), with: entity
-      end
+      subject.get('/example') { present user, with: entity }
       get '/example'
       expect(last_response).to be_successful
       expect(last_response.content_type).to eq('application/xml')
@@ -283,19 +278,11 @@ describe 'Grape::Entity', if: defined?(Grape::Entity) do
       entity = Class.new(Grape::Entity)
       entity.root 'examples', 'example'
       entity.expose :name
+      user = user_class.new(name: 'johnnyiller')
 
       subject.format :json
 
-      subject.get '/example' do
-        c = Class.new do
-          attr_reader :name
-
-          def initialize(args)
-            @name = args[:name] || 'no name set'
-          end
-        end
-        present c.new(name: 'johnnyiller'), with: entity
-      end
+      subject.get('/example') { present user, with: entity }
       get '/example'
       expect(last_response).to be_successful
       expect(last_response.content_type).to eq('application/json')
@@ -308,6 +295,7 @@ describe 'Grape::Entity', if: defined?(Grape::Entity) do
       entity = Class.new(Grape::Entity)
       entity.root 'examples', 'example'
       entity.expose :name
+      user = user_class.new(name: 'johnnyiller')
 
       # Rack::JSONP expects a standard JSON response in UTF-8 format
       subject.format :json
@@ -315,17 +303,7 @@ describe 'Grape::Entity', if: defined?(Grape::Entity) do
         object.to_json.encode('utf-8')
       }
 
-      subject.get '/example' do
-        c = Class.new do
-          attr_reader :name
-
-          def initialize(args)
-            @name = args[:name] || 'no name set'
-          end
-        end
-
-        present c.new(name: 'johnnyiller'), with: entity
-      end
+      subject.get('/example') { present user, with: entity }
 
       get '/example?callback=abcDef'
       expect(last_response).to be_successful
@@ -335,15 +313,8 @@ describe 'Grape::Entity', if: defined?(Grape::Entity) do
 
     context 'present with multiple entities' do
       it 'present with multiple entities using optional symbol' do
-        user = Class.new do
-          attr_reader :name
-
-          def initialize(args)
-            @name = args[:name] || 'no name set'
-          end
-        end
-        user1 = user.new(name: 'user1')
-        user2 = user.new(name: 'user2')
+        user1 = user_class.new(name: 'user1')
+        user2 = user_class.new(name: 'user2')
 
         entity = Class.new(Grape::Entity)
         entity.expose :name
