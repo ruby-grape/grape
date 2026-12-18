@@ -7,8 +7,7 @@ describe Grape::Validations::Validators::LengthValidator do
         params do
           requires :list, length: { min: 2, max: 3 }
         end
-        post 'with_min_max' do
-        end
+        post 'with_min_max'
       end
     end
 
@@ -43,8 +42,7 @@ describe Grape::Validations::Validators::LengthValidator do
         params do
           requires :list, type: [Integer], length: { max: 3 }
         end
-        post 'with_max_only' do
-        end
+        post 'with_max_only'
       end
     end
 
@@ -71,8 +69,7 @@ describe Grape::Validations::Validators::LengthValidator do
         params do
           requires :list, type: [Integer], length: { min: 2 }
         end
-        post 'with_min_only' do
-        end
+        post 'with_min_only'
       end
     end
 
@@ -99,8 +96,7 @@ describe Grape::Validations::Validators::LengthValidator do
         params do
           requires :list, type: [JSON], length: { min: 0 }
         end
-        post 'zero_min' do
-        end
+        post 'zero_min'
       end
     end
 
@@ -127,8 +123,7 @@ describe Grape::Validations::Validators::LengthValidator do
         params do
           requires :list, type: [JSON], length: { max: 0 }
         end
-        post 'zero_max' do
-        end
+        post 'zero_max'
       end
     end
 
@@ -155,8 +150,7 @@ describe Grape::Validations::Validators::LengthValidator do
         params do
           requires :list, type: Integer, length: { max: 3 }
         end
-        post 'type_is_not_array' do
-        end
+        post 'type_is_not_array'
       end
     end
 
@@ -175,8 +169,7 @@ describe Grape::Validations::Validators::LengthValidator do
         params do
           requires :list, type: Hash, length: { max: 3 }
         end
-        post 'type_supports_length' do
-        end
+        post 'type_supports_length'
       end
     end
 
@@ -204,8 +197,7 @@ describe Grape::Validations::Validators::LengthValidator do
           params do
             requires :list, type: [Integer], length: { min: -3 }
           end
-          post 'negative_min' do
-          end
+          post 'negative_min'
         end
       end
 
@@ -222,8 +214,7 @@ describe Grape::Validations::Validators::LengthValidator do
           params do
             requires :list, type: [Integer], length: { max: -3 }
           end
-          post 'negative_max' do
-          end
+          post 'negative_max'
         end
       end
 
@@ -240,8 +231,7 @@ describe Grape::Validations::Validators::LengthValidator do
           params do
             requires :list, type: [Integer], length: { min: 2.5 }
           end
-          post 'float_min' do
-          end
+          post 'float_min'
         end
       end
 
@@ -258,8 +248,7 @@ describe Grape::Validations::Validators::LengthValidator do
           params do
             requires :list, type: [Integer], length: { max: 2.5 }
           end
-          post 'float_max' do
-          end
+          post 'float_max'
         end
       end
 
@@ -276,8 +265,7 @@ describe Grape::Validations::Validators::LengthValidator do
           params do
             requires :list, type: [Integer], length: { min: 15, max: 3 }
           end
-          post 'min_greater_than_max' do
-          end
+          post 'min_greater_than_max'
         end
       end
 
@@ -293,8 +281,7 @@ describe Grape::Validations::Validators::LengthValidator do
         params do
           requires :list, type: [Integer], length: { min: 3, max: 3 }
         end
-        post 'min_equal_to_max' do
-        end
+        post 'min_equal_to_max'
       end
     end
 
@@ -329,8 +316,7 @@ describe Grape::Validations::Validators::LengthValidator do
         params do
           requires :list, type: [Integer], length: { min: 2, message: 'not match' }
         end
-        post '/custom-message' do
-        end
+        post '/custom-message'
       end
     end
 
@@ -357,8 +343,7 @@ describe Grape::Validations::Validators::LengthValidator do
         params do
           requires :code, length: { is: 2 }
         end
-        post 'is' do
-        end
+        post 'is'
       end
     end
 
@@ -401,8 +386,7 @@ describe Grape::Validations::Validators::LengthValidator do
         params do
           requires :code, length: { is: -2 }
         end
-        post 'negative_is' do
-        end
+        post 'negative_is'
       end
     end
 
@@ -420,8 +404,7 @@ describe Grape::Validations::Validators::LengthValidator do
           params do
             requires :code, length: { is: 2, max: 10 }
           end
-          post 'is_with_max' do
-          end
+          post 'is_with_max'
         end
       end
 
@@ -439,8 +422,7 @@ describe Grape::Validations::Validators::LengthValidator do
             requires :name, length: { min: 2 }
           end
         end
-        post 'nested' do
-        end
+        post 'nested'
       end
     end
 

@@ -183,12 +183,12 @@ describe Grape::DSL::Routing do
 
   describe '.namespace' do
     it 'creates a new namespace with given name and options' do
-      subject.namespace(:foo, foo: 'bar') {}
+      subject.namespace(:foo, foo: 'bar')
       expect(subject.namespace(:foo, foo: 'bar')).to eq(Grape::Namespace.new(:foo, foo: 'bar'))
     end
 
     it 'rejects requirements that are not a Hash' do
-      expect { subject.namespace(:foo, requirements: Integer) {} }
+      expect { subject.namespace(:foo, requirements: Integer) }
         .to raise_error(ArgumentError, 'requirements must be a Hash of param name => constraint, got `Class`')
     end
 
@@ -264,7 +264,7 @@ describe Grape::DSL::Routing do
     end
 
     it 'does not modify options parameter' do
-      expect { subject.route_param('foo', **options) {} }
+      expect { subject.route_param('foo', **options) }
         .not_to(change { options })
     end
 

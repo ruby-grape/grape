@@ -8,7 +8,7 @@ describe Grape::Validations::Validators::OneofValidator do
           params do
             requires :value, oneof: [proc { requires :a, type: Integer }]
           end
-          post('/') {}
+          post('/')
         end
       end.to raise_error(ArgumentError, /requires type: Hash/)
     end
@@ -19,7 +19,7 @@ describe Grape::Validations::Validators::OneofValidator do
           params do
             requires :value, type: Hash, oneof: proc { requires :a }
           end
-          post('/') {}
+          post('/')
         end
       end.to raise_error(ArgumentError, /non-empty Array of blocks/)
     end
@@ -30,7 +30,7 @@ describe Grape::Validations::Validators::OneofValidator do
           params do
             requires :value, type: Hash, oneof: []
           end
-          post('/') {}
+          post('/')
         end
       end.to raise_error(ArgumentError, /non-empty Array of blocks/)
     end
@@ -41,7 +41,7 @@ describe Grape::Validations::Validators::OneofValidator do
           params do
             requires :value, type: Hash, oneof: ['not a proc']
           end
-          post('/') {}
+          post('/')
         end
       end.to raise_error(ArgumentError, /each variant must be a Proc/)
     end
@@ -52,7 +52,7 @@ describe Grape::Validations::Validators::OneofValidator do
           params do
             requires :value, type: Hash, oneof: [nil]
           end
-          post('/') {}
+          post('/')
         end
       end.to raise_error(ArgumentError, /each variant must be a Proc/)
     end

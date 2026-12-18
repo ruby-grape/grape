@@ -17,8 +17,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
             optional :grapefruit
             mutually_exclusive :beer, :wine, :grapefruit
           end
-          post do
-          end
+          post
         end
       end
 
@@ -73,8 +72,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
             optional :other
             mutually_exclusive :beer, :wine, :grapefruit
           end
-          post 'mixed-params' do
-          end
+          post 'mixed-params'
         end
       end
 
@@ -103,8 +101,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
             optional :grapefruit
             mutually_exclusive :beer, :wine, :grapefruit, message: 'you should not mix beer and wine'
           end
-          post '/custom-message' do
-          end
+          post '/custom-message'
         end
       end
 
@@ -135,8 +132,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
               mutually_exclusive :beer, :wine, :grapefruit
             end
           end
-          post '/nested-hash' do
-          end
+          post '/nested-hash'
         end
       end
 
@@ -167,8 +163,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
               mutually_exclusive :beer, :wine, :grapefruit
             end
           end
-          post '/nested-optional-hash' do
-          end
+          post '/nested-optional-hash'
         end
       end
 
@@ -211,8 +206,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
               mutually_exclusive :beer, :wine, :grapefruit
             end
           end
-          post '/nested-array' do
-          end
+          post '/nested-array'
         end
       end
 
@@ -244,8 +238,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
               end
             end
           end
-          post '/deeply-nested-array' do
-          end
+          post '/deeply-nested-array'
         end
       end
 
@@ -275,8 +268,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
             optional :wine
             mutually_exclusive 'beer', 'wine'
           end
-          post do
-          end
+          post
         end
       end
 
@@ -305,8 +297,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
               mutually_exclusive :beer, :wine
             end
           end
-          post '/nested-array-many-keys' do
-          end
+          post '/nested-array-many-keys'
         end
       end
 
@@ -340,8 +331,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
             optional :beer
             mutually_exclusive :beer, 'beer'
           end
-          post do
-          end
+          post
         end
       end
 

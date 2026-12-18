@@ -179,8 +179,7 @@ describe Grape::Endpoint do
     end
 
     it 'builds nested params when given array' do
-      subject.get '/dummy' do
-      end
+      subject.get '/dummy'
       subject.params do
         requires :first
         optional :second
@@ -344,8 +343,7 @@ describe Grape::Endpoint do
     end
 
     it 'includes missing attributes with defaults when there are nested hashes' do
-      subject.get '/dummy' do
-      end
+      subject.get '/dummy'
 
       subject.params do
         requires :first
@@ -376,8 +374,7 @@ describe Grape::Endpoint do
     end
 
     it 'does not include missing attributes when there are nested hashes' do
-      subject.get '/dummy' do
-      end
+      subject.get '/dummy'
 
       subject.params do
         requires :first
@@ -528,8 +525,7 @@ describe Grape::Endpoint do
         route_param :id, type: Integer, desc: 'ID desc' do
           # Adding this causes route_setting(:declared_params) to be nil for the
           # get block in namespace 'foo' below
-          get do
-          end
+          get
 
           namespace 'foo' do
             get do

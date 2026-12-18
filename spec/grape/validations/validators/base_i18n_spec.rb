@@ -40,8 +40,7 @@ describe Grape::Validations::Validators::Base do
         subject.params do
           requires :token, custom_i18n: true
         end
-        subject.post do
-        end
+        subject.post
       end
       # Switch to English before making the request
       I18n.with_locale(:en) do
@@ -57,8 +56,7 @@ describe Grape::Validations::Validators::Base do
         subject.params do
           requires :token, custom_i18n: true
         end
-        subject.post do
-        end
+        subject.post
       end
 
       I18n.with_locale(:'zh-CN') do

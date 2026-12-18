@@ -87,7 +87,7 @@ describe Grape::Validations::ParamsScope do
       subject.params do
         requires :foo, as: :bar, allow_blank: false
       end
-      subject.get('/renaming-not-blank') {}
+      subject.get('/renaming-not-blank')
       get '/renaming-not-blank', foo: ''
 
       expect(last_response.status).to eq(400)
@@ -98,7 +98,7 @@ describe Grape::Validations::ParamsScope do
       subject.params do
         requires :foo, as: :bar, allow_blank: false
       end
-      subject.get('/renaming-not-blank-with-value') {}
+      subject.get('/renaming-not-blank-with-value')
       get '/renaming-not-blank-with-value', foo: 'any'
 
       expect(last_response.status).to eq(200)
@@ -779,8 +779,7 @@ describe Grape::Validations::ParamsScope do
     it 'raises an error if the dependent parameter was never specified' do
       expect do
         subject.params do
-          given :c do
-          end
+          given :c
         end
       end.to raise_error(Grape::Exceptions::UnknownParameter)
     end
@@ -1996,8 +1995,7 @@ describe Grape::Validations::ParamsScope do
   it 'raises an error if the dependent parameter was never specified' do
     expect do
       subject.params do
-        given :c do
-        end
+        given :c
       end
     end.to raise_error(Grape::Exceptions::UnknownParameter)
   end

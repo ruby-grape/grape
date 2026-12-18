@@ -28,8 +28,7 @@ describe Grape::Validations::Validators::RegexpValidator do
         params do
           requires :name, regexp: /^[a-z]+$/
         end
-        get do
-        end
+        get
       end
     end
 
@@ -66,8 +65,7 @@ describe Grape::Validations::Validators::RegexpValidator do
         params do
           requires :names, type: Array[String], regexp: /^[a-z]+$/
         end
-        get 'regexp_with_array' do
-        end
+        get 'regexp_with_array'
       end
     end
 
@@ -110,8 +108,7 @@ describe Grape::Validations::Validators::RegexpValidator do
             requires :names, type: Array[String], regexp: /^[a-z]+$/
           end
         end
-        get 'nested_regexp_with_array' do
-        end
+        get 'nested_regexp_with_array'
       end
     end
 
@@ -131,14 +128,12 @@ describe Grape::Validations::Validators::RegexpValidator do
           params do
             requires :name, regexp: { value: /^[a-z]+$/, message: 'format is invalid' }
           end
-          get do
-          end
+          get
 
           params do
             requires :names, type: { value: Array[String], message: 'can\'t be nil' }, regexp: { value: /^[a-z]+$/, message: 'format is invalid' }
           end
-          get 'regexp_with_array' do
-          end
+          get 'regexp_with_array'
         end
       end
     end

@@ -1585,7 +1585,7 @@ describe Grape::API do
           get { status(params[:id] == '504' ? 200 : 404) }
 
           desc 'it post with secret', secret: 'password', namespace_secret: 'namespace_password'
-          post {}
+          post
         end
       end
 
@@ -2461,8 +2461,7 @@ describe Grape::API do
           end
         end
         subject.use m
-        subject.get '/' do
-        end
+        subject.get '/'
         get '/'
         expect(last_response).to be_bad_request
         expect(last_response.body).to eq('Caught in the Net')
@@ -4495,15 +4494,13 @@ describe Grape::API do
           requires :one, desc: 'a token'
           optional :two, desc: 'the limit'
         end
-        subject.get 'one' do
-        end
+        subject.get 'one'
 
         subject.params do
           requires :three, desc: 'a token'
           optional :four, desc: 'the limit'
         end
-        subject.get 'two' do
-        end
+        subject.get 'two'
       end
 
       it 'sets params' do
@@ -4532,11 +4529,9 @@ describe Grape::API do
           requires :one, desc: 'a token'
           optional :two, desc: 'the limit'
         end
-        subject.get 'one' do
-        end
+        subject.get 'one'
 
-        subject.get 'two' do
-        end
+        subject.get 'two'
       end
 
       it 'sets params' do
@@ -4683,13 +4678,13 @@ describe Grape::API do
         optional :param2
       end
       subject.namespace 'ns1' do
-        get {}
+        get
       end
       subject.params do
         optional :param2
       end
       subject.namespace 'ns2' do
-        get {}
+        get
       end
       routes_doc = subject.routes.map do |route|
         { description: route.description, params: route.params }
@@ -5309,8 +5304,8 @@ describe Grape::API do
       it 'collects the routes of the mounted api' do
         subject.namespace :cool do
           app = Class.new(Grape::API) # rubocop:disable RSpec/DescribedClass
-          app.get('/awesome') {}
-          app.post('/sauce') {}
+          app.get('/awesome')
+          app.post('/sauce')
           mount app
         end
         expect(subject.routes.size).to eq(2)
@@ -5787,7 +5782,7 @@ describe Grape::API do
         # A scope of its own, so that the middleware leaves the context's route alone.
         subject.namespace do
           use middleware
-          get {}
+          get
         end
         get '/'
         expect(last_response).to be_server_error
@@ -5928,8 +5923,7 @@ describe Grape::API do
           end
         end
         subject.use middleware
-        subject.get do
-        end
+        subject.get
         get '/'
         expect(last_response.status).to eq(500)
         expect(last_response.body).to eq <<~XML
@@ -6050,7 +6044,7 @@ describe Grape::API do
   describe '.configure' do
     context 'when given a block' do
       it 'returns self' do
-        expect(subject.configure {}).to be subject
+        expect(subject.configure { nil }).to be subject
       end
 
       it 'calls the block passing the config' do
@@ -6548,7 +6542,7 @@ describe Grape::API do
     end
 
     it 'does not override methods inherited from Class' do
-      Class.define_method(:test_method) {}
+      Class.define_method(:test_method) { nil }
       subclass = Class.new(described_class)
       expect(subclass).not_to receive(:add_setup)
       subclass.test_method

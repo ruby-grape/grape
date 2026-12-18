@@ -61,7 +61,7 @@ describe Grape::Middleware::Auth::Strategies do
 
       Class.new(Grape::API) do
         Grape::Middleware::Auth::Strategies.add(:custom_token, middleware)
-        auth(:custom_token) {}
+        auth(:custom_token)
         get('/whatever') { 'Hello there.' }
       end
     end
