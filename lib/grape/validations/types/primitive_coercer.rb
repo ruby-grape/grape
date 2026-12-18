@@ -27,6 +27,7 @@ module Grape
           @treat_empty_as_nil = type != String
           @integer = type == Integer
           @boolean = type == Grape::API::Boolean
+          @keeps = @boolean || type == Numeric
         end
 
         def call(val)
@@ -35,8 +36,7 @@ module Grape
           # the strict cache -- so the round trip through it only costs time.
           # +instance_of?+ rather than +is_a?+: a subclass is not covered by
           # that, and Coercible::String does rebuild one.
-          return val if val.instance_of?(@type)
-          return val if @boolean && BOOLEAN_VALUES.include?(val)
+          return val if val.instance_of?(@type) || (@keeps && kept?(val))
           return InvalidValue.new if reject?(val)
           return if val.nil? || treat_as_nil?(val)
 
@@ -46,6 +46,16 @@ module Grape
         protected
 
         attr_reader :type
+
+        # A value a Boolean or Numeric param already holds, though not an
+        # instance of its type. A Numeric is coerced with Integer first (see
+        # Grape::DryTypes), whose Kernel#Integer would turn a JSON body's 2.99
+        # into 2 (see #fractional?).
+        def kept?(val)
+          return BOOLEAN_VALUES.include?(val) if @boolean
+
+          fractional?(val)
+        end
 
         # This method maintains logic which was defined by Virtus. For example,
         # dry-types is ok to convert an array or a hash to a string, it is supported,
