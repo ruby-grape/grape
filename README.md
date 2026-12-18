@@ -1688,7 +1688,7 @@ params do
 end
 ```
 
-Endless ranges are also supported, but they require that the type be provided.
+Endless and beginless ranges are also supported.
 
 ```ruby
 params do
@@ -1697,12 +1697,21 @@ params do
 end
 ```
 
-Note that *both* range endpoints have to be a `#kind_of?` your `:type` option (if you don't supply the `:type` option, it will be guessed to be equal to the class of the range's first endpoint). So the following is invalid:
+Note that *both* range endpoints have to be a `#kind_of?` your `:type` option. So the following is invalid:
 
 ```ruby
 params do
-  requires :invalid1, type: Float, values: 0..10 # 0.kind_of?(Float) => false
-  optional :invalid2, values: 0..10.0 # 10.0.kind_of?(0.class) => false
+  requires :invalid, type: Float, values: 0..10 # 0.kind_of?(Float) => false
+end
+```
+
+Without a `:type`, a parameter is coerced to the class its `:values` and `:except_values` share, so that a query string or form value matches them as it would with that `:type`. The class can be Integer, Float, BigDecimal, Date, DateTime, Time or Symbol, or Boolean for `true` and `false`. A bare `type: Array` is coerced to an Array of that class. Values that are Strings, of mixed classes, or given by a Proc leave the parameter as it is: give those a `:type`.
+
+```ruby
+params do
+  optional :threshold, values: 1..1_000_000  # as type: Integer
+  optional :sort, values: %i[asc desc]       # as type: Symbol
+  optional :ids, type: Array, values: 1..100 # as type: Array[Integer]
 end
 ```
 
@@ -1764,7 +1773,7 @@ With `requires`, blank values are already rejected: `requires` enforces presence
 
 Parameters can be restricted from having a specific set of values with the `:except_values` option.
 
-The `except_values` validator behaves similarly to the `values` validator in that it accepts either an Array, a Range (including open/beginless/endless ranges), or a Proc.  Unlike the `values` validator, however, `except_values` only accepts Procs with arity zero.
+The `except_values` validator behaves similarly to the `values` validator in that it accepts either an Array, a Range (including open/beginless/endless ranges), or a Proc.  Unlike the `values` validator, however, `except_values` only accepts Procs with arity zero. Without a `:type`, a parameter is coerced to the class of its `:except_values`, as with [`:values`](#values), so `?port=0` is rejected by `except_values: [0]`.
 
 ```ruby
 params do

@@ -2,6 +2,7 @@
 
 #### Features
 
+* [#3197](https://github.com/ruby-grape/grape/pull/3197): Coerce a param declared with `values` but no `type` to the class of its values - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.
 
 #### Fixes
