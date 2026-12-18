@@ -107,28 +107,38 @@ describe Grape::DSL::Helpers do
         end.to output(/helper method `params` overrides Grape::Endpoint#params/).to_stderr
       end
 
-      it 'warns for each masking method in the same helpers block' do
-        output = capture_stderr do
-          Class.new(Grape::API) do
-            helpers do
-              def params
-                :p
-              end
+      context 'when one helpers block masks params and headers' do
+        let(:output) do
+          capture_stderr do
+            Class.new(Grape::API) do
+              helpers do
+                def params
+                  :p
+                end
 
-              def headers
-                :h
-              end
+                def headers
+                  :h
+                end
 
-              def my_unique_helper
-                :ok
+                def my_unique_helper
+                  :ok
+                end
               end
             end
           end
         end
 
-        expect(output).to include('overrides Grape::Endpoint#params')
-        expect(output).to include('overrides Grape::Endpoint#headers')
-        expect(output).not_to include('my_unique_helper')
+        it 'warns for params' do
+          expect(output).to include('overrides Grape::Endpoint#params')
+        end
+
+        it 'warns for headers too' do
+          expect(output).to include('overrides Grape::Endpoint#headers')
+        end
+
+        it 'does not warn for a helper that masks nothing' do
+          expect(output).not_to include('my_unique_helper')
+        end
       end
 
       it 'warns for an external helper module too' do

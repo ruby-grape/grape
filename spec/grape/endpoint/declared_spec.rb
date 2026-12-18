@@ -342,60 +342,68 @@ describe Grape::Endpoint do
       expect(last_response).to be_created
     end
 
-    it 'includes missing attributes with defaults when there are nested hashes' do
-      subject.get '/dummy'
+    context 'when there are nested hashes with defaults' do
+      before do
+        subject.get '/dummy'
 
-      subject.params do
-        requires :first
-        optional :second
-        optional :third, default: nil
-        optional :nested, type: Hash do
-          optional :fourth, default: nil
-          optional :fifth, default: nil
-          requires :nested_nested, type: Hash do
-            optional :sixth, default: 'sixth-default'
-            optional :seven, default: nil
+        subject.params do
+          requires :first
+          optional :second
+          optional :third, default: nil
+          optional :nested, type: Hash do
+            optional :fourth, default: nil
+            optional :fifth, default: nil
+            requires :nested_nested, type: Hash do
+              optional :sixth, default: 'sixth-default'
+              optional :seven, default: nil
+            end
           end
         end
-      end
 
-      subject.get '/declared' do
-        declared(params, include_missing: false)
-      end
-
-      get '/declared?first=present&nested[fourth]=&nested[nested_nested][sixth]=sixth'
-      json = JSON.parse(last_response.body)
-      expect(last_response).to be_successful
-      expect(json['first']).to eq 'present'
-      expect(json['nested'].keys).to eq %w[fourth fifth nested_nested]
-      expect(json['nested']['fourth']).to eq ''
-      expect(json['nested']['nested_nested'].keys).to eq %w[sixth seven]
-      expect(json['nested']['nested_nested']['sixth']).to eq 'sixth'
-    end
-
-    it 'does not include missing attributes when there are nested hashes' do
-      subject.get '/dummy'
-
-      subject.params do
-        requires :first
-        optional :second
-        optional :third
-        optional :nested, type: Hash do
-          optional :fourth
-          optional :fifth
+        subject.get '/declared' do
+          declared(params, include_missing: false)
         end
       end
 
-      subject.get '/declared' do
-        declared(params, include_missing: false)
+      it 'includes missing attributes with defaults' do
+        get '/declared?first=present&nested[fourth]=&nested[nested_nested][sixth]=sixth'
+        json = JSON.parse(last_response.body)
+        expect(last_response).to be_successful
+        expect(json['first']).to eq 'present'
+        expect(json['nested'].keys).to eq %w[fourth fifth nested_nested]
+        expect(json['nested']['fourth']).to eq ''
+        expect(json['nested']['nested_nested'].keys).to eq %w[sixth seven]
+        expect(json['nested']['nested_nested']['sixth']).to eq 'sixth'
+      end
+    end
+
+    context 'when there are nested hashes without defaults' do
+      before do
+        subject.get '/dummy'
+
+        subject.params do
+          requires :first
+          optional :second
+          optional :third
+          optional :nested, type: Hash do
+            optional :fourth
+            optional :fifth
+          end
+        end
+
+        subject.get '/declared' do
+          declared(params, include_missing: false)
+        end
       end
 
-      get '/declared?first=present&nested[fourth]=4'
-      json = JSON.parse(last_response.body)
-      expect(last_response).to be_successful
-      expect(json['first']).to eq 'present'
-      expect(json['nested'].keys).to eq %w[fourth]
-      expect(json['nested']['fourth']).to eq '4'
+      it 'does not include missing attributes' do
+        get '/declared?first=present&nested[fourth]=4'
+        json = JSON.parse(last_response.body)
+        expect(last_response).to be_successful
+        expect(json['first']).to eq 'present'
+        expect(json['nested'].keys).to eq %w[fourth]
+        expect(json['nested']['fourth']).to eq '4'
+      end
     end
   end
 

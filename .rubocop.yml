@@ -66,7 +66,8 @@ Metrics/MethodLength:
   CountAsOne: [array, hash, heredoc, method_call]
 
 RSpec/ExampleLength:
-  Max: 60
+  Max: 15
+  CountAsOne: [array, hash, heredoc, method_call]
 
 RSpec/NestedGroups:
   Max: 6

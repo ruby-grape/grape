@@ -20,6 +20,26 @@ describe Grape::API do
     end
   end
 
+  # Compiles a new API whose middleware, on the next compilation only,
+  # signals +compiling+ and then lists the routes of +listed+.
+  def recompiling_api(listed, compiling:)
+    armed = false
+    api = Class.new(described_class)
+    api.use(middleware do
+      next unless armed
+
+      armed = false
+      compiling << true
+      Thread.pass
+      listed.routes
+    end)
+    api.get(:y) { 'y' }
+    api.compile!
+    api.change!
+    armed = true
+    api
+  end
+
   uses = {
     routes: proc(&:routes),
     compile!: proc(&:compile!),
@@ -89,20 +109,7 @@ describe Grape::API do
       end
       get(:x) { 'x' }
     end
-    armed = false
-    compiled = Class.new(described_class)
-    compiled.use(middleware do
-      next unless armed
-
-      armed = false
-      compiling << true
-      Thread.pass
-      listed.routes
-    end)
-    compiled.get(:y) { 'y' }
-    compiled.compile!
-    compiled.change!
-    armed = true
+    compiled = recompiling_api(listed, compiling:)
 
     expect(finished([Thread.new { status_of(built, '/x') }, Thread.new { building.pop && compiled.compile! && :compiled }])).to eq [200, :compiled]
   end
@@ -124,27 +131,32 @@ describe Grape::API do
     expect(builds).to eq 1
   end
 
-  it 'lists the base routes and warns once when the API cannot be built, and still raises on a request' do
-    api = Class.new(described_class) do
-      get(:static) { 'static' }
-      mounted { get(configuration[:path].to_sym) { 'configured' } }
+  context 'with a mounted block that needs a configuration' do
+    let!(:api) do
+      Class.new(described_class) do
+        get(:static) { 'static' }
+        mounted { get(configuration[:path].to_sym) { 'configured' } }
+      end
     end
-    warning = /\AGrape: #<Class:0x\h+>\.routes lists the routes declared without a configuration, because the API cannot be served by itself: NoMethodError: undefined method .to_sym. for nil.*\n\z/
-    listed = nil
 
-    expect { listed = finished(Array.new(8) { Thread.new { api.routes.map(&:path) } }) }.to output(warning).to_stderr
-    expect(listed).to all(eq ['/static(.:format)'])
-    expect { status_of(api, '/static') }.to raise_error(NoMethodError)
-    expect { api.compile! }.to raise_error(NoMethodError)
-    expect { api.new }.to raise_error(NoMethodError)
-    expect { api.recognize_path('/static') }.to raise_error(NoMethodError)
-    runs = 0
-    api.mounted { runs += 1 }
-    expect(runs).to eq 0
-    api.configure[:path] = 'found'
+    it 'lists the base routes and warns once when the API cannot be built, and still raises on a request' do
+      warning = /\AGrape: #<Class:0x\h+>\.routes lists the routes declared without a configuration, because the API cannot be served by itself: NoMethodError: undefined method .to_sym. for nil.*\n\z/
+      listed = nil
 
-    expect { expect(api.routes.map(&:path)).to contain_exactly('/static(.:format)', '/found(.:format)') }.not_to output.to_stderr
-    expect(status_of(api, '/found')).to eq 200
+      expect { listed = finished(Array.new(8) { Thread.new { api.routes.map(&:path) } }) }.to output(warning).to_stderr
+      expect(listed).to all(eq ['/static(.:format)'])
+      expect { status_of(api, '/static') }.to raise_error(NoMethodError)
+      expect { api.compile! }.to raise_error(NoMethodError)
+      expect { api.new }.to raise_error(NoMethodError)
+      expect { api.recognize_path('/static') }.to raise_error(NoMethodError)
+      runs = 0
+      api.mounted { runs += 1 }
+      expect(runs).to eq 0
+      api.configure[:path] = 'found'
+
+      expect { expect(api.routes.map(&:path)).to contain_exactly('/static(.:format)', '/found(.:format)') }.not_to output.to_stderr
+      expect(status_of(api, '/found')).to eq 200
+    end
   end
 
   it 'restores the configuration of an API whose block raises' do

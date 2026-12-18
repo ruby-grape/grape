@@ -32,27 +32,39 @@ shared_examples_for 'versioning' do
     expect(last_response.body).to eql 'Version: v1'
   end
 
-  it 'is able to specify version as a nesting' do
-    subject.version 'v2', **macro_options.except(:format)
-    subject.get '/awesome' do
-      'Radical'
-    end
+  context 'with a version specified as a nesting' do
+    before do
+      subject.version 'v2', **macro_options.except(:format)
+      subject.get '/awesome' do
+        'Radical'
+      end
 
-    subject.version 'v1', **macro_options.except(:format) do
-      get '/legacy' do
-        'Totally'
+      subject.version 'v1', **macro_options.except(:format) do
+        get '/legacy' do
+          'Totally'
+        end
       end
     end
 
-    versioned_get '/awesome', 'v1', macro_options
-    expect(last_response.status).to be 404
+    it 'does not route an outer endpoint under the nested version' do
+      versioned_get '/awesome', 'v1', macro_options
+      expect(last_response.status).to be 404
+    end
 
-    versioned_get '/awesome', 'v2', macro_options
-    expect(last_response.status).to be 200
-    versioned_get '/legacy', 'v1', macro_options
-    expect(last_response.status).to be 200
-    versioned_get '/legacy', 'v2', macro_options
-    expect(last_response.status).to be 404
+    it 'routes an outer endpoint under its own version' do
+      versioned_get '/awesome', 'v2', macro_options
+      expect(last_response.status).to be 200
+    end
+
+    it 'routes a nested endpoint under the nested version' do
+      versioned_get '/legacy', 'v1', macro_options
+      expect(last_response.status).to be 200
+    end
+
+    it 'does not route a nested endpoint under the outer version' do
+      versioned_get '/legacy', 'v2', macro_options
+      expect(last_response.status).to be 404
+    end
   end
 
   it 'is able to specify multiple versions' do
@@ -71,7 +83,7 @@ shared_examples_for 'versioning' do
 
   context 'with different versions for the same endpoint' do
     context 'without a prefix' do
-      it 'allows the same endpoint to be implemented' do
+      before do
         subject.format :txt
         subject.version 'v2', **macro_options.except(:format)
         subject.get 'version' do
@@ -83,10 +95,15 @@ shared_examples_for 'versioning' do
             "version #{request.env[Grape::Env::API_VERSION]}"
           end
         end
+      end
 
+      it 'serves the v2 implementation' do
         versioned_get '/version', 'v2', macro_options
         expect(last_response.status).to eq(200)
         expect(last_response.body).to eq('v2')
+      end
+
+      it 'serves the v1 implementation' do
         versioned_get '/version', 'v1', macro_options
         expect(last_response.status).to eq(200)
         expect(last_response.body).to eq('version v1')
@@ -94,7 +111,7 @@ shared_examples_for 'versioning' do
     end
 
     context 'with a prefix' do
-      it 'allows the same endpoint to be implemented' do
+      before do
         subject.format :txt
         subject.prefix 'api'
         subject.version 'v2', **macro_options.except(:format)
@@ -107,11 +124,15 @@ shared_examples_for 'versioning' do
             "version #{request.env[Grape::Env::API_VERSION]}"
           end
         end
+      end
 
+      it 'serves the v1 implementation' do
         versioned_get '/version', 'v1', macro_options.merge(prefix: subject.prefix)
         expect(last_response.status).to eq(200)
         expect(last_response.body).to eq('version v1')
+      end
 
+      it 'serves the v2 implementation' do
         versioned_get '/version', 'v2', macro_options.merge(prefix: subject.prefix)
         expect(last_response.status).to eq(200)
         expect(last_response.body).to eq('v2')
@@ -120,7 +141,7 @@ shared_examples_for 'versioning' do
   end
 
   context 'with before block defined within a version block' do
-    it 'calls before block that is defined within the version block' do
+    before do
       subject.format :txt
       subject.prefix 'api'
       subject.version 'v2', **macro_options.except(:format) do
@@ -142,11 +163,15 @@ shared_examples_for 'versioning' do
           @output += 'version'
         end
       end
+    end
 
+    it 'calls the before block defined within the v1 block' do
       versioned_get '/version', 'v1', macro_options.merge(prefix: subject.prefix)
       expect(last_response.status).to eq(200)
       expect(last_response.body).to eq('v1-version')
+    end
 
+    it 'calls the before block defined within the v2 block' do
       versioned_get '/version', 'v2', macro_options.merge(prefix: subject.prefix)
       expect(last_response.status).to eq(200)
       expect(last_response.body).to eq('v2-version')

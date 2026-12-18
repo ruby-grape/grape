@@ -50,20 +50,7 @@ describe Grape::Formatter::Jsonl do
 
   it 'streams an Enumerator, rendering each element only as Rack reads it' do
     produced = []
-    api = Class.new(Grape::API) do
-      content_type :jsonl, 'application/jsonl'
-      format :jsonl
-      get do
-        Enumerator.new do |lines|
-          2.times do |i|
-            produced << i
-            lines << { id: i }
-          end
-        end
-      end
-    end
-
-    _status, _headers, body = api.call(Rack::MockRequest.env_for('/'))
+    _status, _headers, body = streaming_api(produced).call(Rack::MockRequest.env_for('/'))
     expect(produced).to be_empty
 
     chunks = body.enum_for(:each).to_a
@@ -99,6 +86,23 @@ describe Grape::Formatter::Jsonl do
     it 'is not negotiated' do
       get '/', {}, 'HTTP_ACCEPT' => 'application/jsonl'
       expect(last_response.content_type).to eq('text/plain')
+    end
+  end
+
+  # An API that streams two lines from an Enumerator, appending to +produced+
+  # the index of each line as it renders it.
+  def streaming_api(produced)
+    Class.new(Grape::API) do
+      content_type :jsonl, 'application/jsonl'
+      format :jsonl
+      get do
+        Enumerator.new do |lines|
+          2.times do |i|
+            produced << i
+            lines << { id: i }
+          end
+        end
+      end
     end
   end
 end

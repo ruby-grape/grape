@@ -90,45 +90,18 @@ describe Grape::DSL::Settings do
 
   describe 'complex scenario' do
     it 'plays well' do
-      obj1 = dummy_class.new
-      obj2 = dummy_class.new
-      obj3 = dummy_class.new
+      objs = Array.new(3) { dummy_class.new }
 
-      obj1_copy = nil
-      obj2_copy = nil
-      obj3_copy = nil
+      objs.zip(%i[obj1 obj2 obj3]).each do |obj, helper|
+        copy = obj.with_namespace do
+          obj.inheritable_setting.add_helper(helper)
+          expect(obj.inheritable_setting.helpers).to eq [helper]
+          obj.inheritable_setting.point_in_time_copy
+        end
 
-      obj1.with_namespace do
-        obj1.inheritable_setting.add_helper(:obj1)
-        expect(obj1.inheritable_setting.helpers).to eq [:obj1]
-        obj1_copy = obj1.inheritable_setting.point_in_time_copy
+        expect(obj.inheritable_setting.helpers).to eq []
+        expect(copy.helpers).to eq [helper]
       end
-
-      expect(obj1.inheritable_setting.helpers).to eq []
-      expect(obj1_copy.helpers).to eq [:obj1]
-
-      obj2.with_namespace do
-        obj2.inheritable_setting.add_helper(:obj2)
-        expect(obj2.inheritable_setting.helpers).to eq [:obj2]
-        obj2_copy = obj2.inheritable_setting.point_in_time_copy
-      end
-
-      expect(obj2.inheritable_setting.helpers).to eq []
-      expect(obj2_copy.helpers).to eq [:obj2]
-
-      obj3.with_namespace do
-        obj3.inheritable_setting.add_helper(:obj3)
-        expect(obj3.inheritable_setting.helpers).to eq [:obj3]
-        obj3_copy = obj3.inheritable_setting.point_in_time_copy
-      end
-
-      expect(obj3.inheritable_setting.helpers).to eq []
-      expect(obj3_copy.helpers).to eq [:obj3]
-
-      # obj1.top_level_setting.inherit_from obj2_copy.point_in_time_copy
-      # obj2.top_level_setting.inherit_from obj3_copy.point_in_time_copy
-
-      # expect(obj1_copy.helpers).to eq %i[obj3 obj2 obj1]
     end
   end
 end

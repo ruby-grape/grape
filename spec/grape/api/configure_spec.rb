@@ -34,6 +34,21 @@ describe Grape::API do
     end
   end
 
+  # Runs the block while another thread holds the lock that a build takes.
+  def holding_the_build_lock
+    locked = Queue.new
+    holder = Thread.new do
+      Grape::API::Instance.singleton_class::LOCK.synchronize do
+        locked << true
+        sleep
+      end
+    end
+    locked.pop
+    yield
+  ensure
+    holder&.kill
+  end
+
   # An API that asks for credentials when configured with secure: true.
   let(:secured) do
     Class.new(described_class) do
@@ -279,24 +294,16 @@ describe Grape::API do
   end
 
   it 'takes no lock in the body of a new API class, which a build that autoloads the class holds' do
-    locked = Queue.new
-    holder = Thread.new do
-      Grape::API::Instance.singleton_class::LOCK.synchronize do
-        locked << true
-        sleep
+    holding_the_build_lock do
+      declared = Thread.new do
+        Class.new(described_class) do
+          mounted { http_basic { true } }
+          configure { |config| config[:key] = 1 }
+        end && :declared
       end
-    end
-    locked.pop
-    declared = Thread.new do
-      Class.new(described_class) do
-        mounted { http_basic { true } }
-        configure { |config| config[:key] = 1 }
-      end && :declared
-    end
 
-    expect(finished(declared)).to eq [:declared]
-  ensure
-    holder&.kill
+      expect(finished(declared)).to eq [:declared]
+    end
   end
 
   it 'builds an API once for the first requests after a write' do
