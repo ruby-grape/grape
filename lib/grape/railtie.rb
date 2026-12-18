@@ -9,9 +9,10 @@ module Grape
     # Rails builds its own routes' router at boot when it eager loads; compile
     # the APIs mounted in them then too, rather than on the first request each
     # process answers.
-    config.after_routes_loaded do |app|
-      # On a code reload Rails runs this hook with its reloader, not the application.
-      app = Rails.application unless app.is_a?(Rails::Application)
+    # Rails hands this hook the application when it first loads the routes and
+    # its reloader on a code reload, so read the application itself.
+    config.after_routes_loaded do
+      app = Rails.application
       compile_mounted_apis(app.routes) if app.config.eager_load
     end
 
