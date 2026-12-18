@@ -2,6 +2,7 @@
 
 #### Features
 
+* [#3147](https://github.com/ruby-grape/grape/pull/3147): Add a `Grape::API::RelativePath` parameter type that rejects paths leaving their directory - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.
 
 #### Fixes

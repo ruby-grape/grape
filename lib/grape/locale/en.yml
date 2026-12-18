@@ -47,6 +47,7 @@ en:
         oneof: 'does not match any of the allowed schemas'
         presence: 'is missing'
         regexp: 'is invalid'
+        relative_path: 'is not a valid relative path'
         same_as: 'is not the same as %{parameter}'
         undeclared: 'is not allowed'
         unknown_auth_strategy: 'unknown auth strategy: %{strategy}'
