@@ -406,6 +406,33 @@ describe Grape::Validations do
       end
     end
 
+    context 'requires :all using Grape::Entity documentation with read_only and write_only fields' do
+      before do
+        documentation = {
+          id: { type: String, read_only: true },
+          password: { type: String, write_only: true }
+        }
+        subject.params do
+          requires :all, using: documentation
+        end
+        subject.get '/things' do
+          'things works'
+        end
+      end
+
+      it 'works when the documented fields are present' do
+        get '/things', id: '1', password: 'secret'
+        expect(last_response.status).to eq(200)
+        expect(last_response.body).to eq('things works')
+      end
+
+      it 'errors when a documented field is not present' do
+        get '/things', password: 'secret'
+        expect(last_response.status).to eq(400)
+        expect(last_response.body).to eq('id is missing')
+      end
+    end
+
     context 'requires :all or :none but except a non-existent field using Grape::Entity documentation' do
       context 'requires :all' do
         def define_requires_all
