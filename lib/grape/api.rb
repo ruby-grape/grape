@@ -214,7 +214,7 @@ module Grape
         configured = self.configured
         return Grape::Util::EndpointConfiguration.new(with) if configured.empty?
 
-        Grape::Util::EndpointConfiguration.new(copy_configuration(configured.merge!(with)))
+        Grape::Util::EndpointConfiguration.new(Grape::Util::DeepCopyContainers.call(configured.merge!(with)))
       end
 
       # The steps the base instances of this API and of its superclasses left
@@ -331,14 +331,6 @@ module Grape
           mounting.discard_served_instance
         end
         api.subclasses.each { |subclass| rebuild_configured(subclass) }
-      end
-
-      def copy_configuration(value)
-        case value
-        when Hash then value.transform_values { |nested| copy_configuration(nested) }
-        when Array then value.map { |nested| copy_configuration(nested) }
-        else value
-        end
       end
 
       def mounting_apis(instance)
