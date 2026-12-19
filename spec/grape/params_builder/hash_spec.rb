@@ -65,6 +65,25 @@ describe Grape::ParamsBuilder::Hash do
       expect(last_response.body).to eq('["bar", ["foo"]]')
     end
 
+    it 'symbolizes the keys of Hashes nested in Arrays of a body' do
+      subject.post('/foo') { params.inspect }
+
+      post '/foo', { 'a' => [[{ 'b' => 1 }], 'c'], 'd' => { 'e' => [{ 'f' => nil }] } }.to_json, 'CONTENT_TYPE' => 'application/json'
+      expect(last_response.status).to eq(201)
+      expect(last_response.body).to eq({ a: [[{ b: 1 }], 'c'], d: { e: [{ f: nil }] } }.inspect)
+    end
+
+    it 'keeps an uploaded file as Rack hands it over' do
+      subject.params do
+        requires :file, type: File
+      end
+      subject.post('/foo') { [params[:file].keys.sort, params[:file][:tempfile].read] }
+
+      post '/foo', file: Rack::Test::UploadedFile.new(StringIO.new('content'), 'text/plain', original_filename: 'a.txt')
+      expect(last_response.status).to eq(201)
+      expect(last_response.body).to eq('[[:filename, :head, :name, :tempfile, :type], "content"]')
+    end
+
     it 'symbolizes the params' do
       subject.params do
         build_with :hash
