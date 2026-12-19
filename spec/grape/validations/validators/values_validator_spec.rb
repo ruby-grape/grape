@@ -1210,4 +1210,105 @@ describe Grape::Validations::Validators::ValuesValidator do
       expect(last_response.body).to eq({ error: 'type is missing' }.to_json)
     end
   end
+
+  describe 'without a type' do
+    let(:app) do
+      Class.new(Grape::API) do
+        default_format :json
+
+        params do
+          optional :threshold, values: 1..1_000_000
+          optional :minimum, values: (10..)
+          optional :order, values: %i[asc desc]
+          optional :flag, values: [true, false]
+          optional :day, values: Date.new(2026, 1, 1)..Date.new(2026, 12, 31)
+          optional :digit, values: %w[1 2]
+          optional :ids, type: Array, values: 1..10
+        end
+        get do
+          params.to_h { |name, value| [name, [value.class.name, value.to_s]] }
+        end
+
+        params do
+          optional :threshold, values: 1..1_000_000
+          optional :digit, values: %w[1 2]
+        end
+        post do
+          params.to_h { |name, value| [name, [value.class.name, value.to_s]] }
+        end
+      end
+    end
+
+    {
+      'threshold=5' => { 'threshold' => %w[Integer 5] },
+      'minimum=15' => { 'minimum' => %w[Integer 15] },
+      'order=asc' => { 'order' => %w[Symbol asc] },
+      'flag=true' => { 'flag' => %w[TrueClass true] },
+      'day=2026-06-01' => { 'day' => %w[Date 2026-06-01] },
+      'ids[]=1&ids[]=10' => { 'ids' => ['Array', '[1, 10]'] }
+    }.each do |query, params|
+      it "coerces ?#{query} to the class of its values" do
+        get "/?#{query}"
+        expect(last_response.status).to eq 200
+        expect(JSON.parse(last_response.body)).to eq params
+      end
+    end
+
+    {
+      'threshold=0' => 'threshold does not have a valid value',
+      'threshold=abc' => 'threshold is invalid, threshold does not have a valid value',
+      'minimum=5' => 'minimum does not have a valid value',
+      'order=up' => 'order does not have a valid value',
+      'day=2027-01-01' => 'day does not have a valid value',
+      'ids[]=11' => 'ids does not have a valid value'
+    }.each do |query, error|
+      it "rejects ?#{query}" do
+        get "/?#{query}"
+        expect(last_response.status).to eq 400
+        expect(last_response.body).to eq({ error: }.to_json)
+      end
+    end
+
+    it 'rejects a Float for Integer values' do
+      post '/', { threshold: 5.5 }.to_json, 'CONTENT_TYPE' => 'application/json'
+      expect(last_response.status).to eq 400
+      expect(last_response.body).to eq({ error: 'threshold is invalid' }.to_json)
+    end
+
+    it 'leaves a param with String values alone' do
+      post '/', { digit: 1 }.to_json, 'CONTENT_TYPE' => 'application/json'
+      expect(last_response.status).to eq 400
+      expect(last_response.body).to eq({ error: 'digit does not have a valid value' }.to_json)
+    end
+
+    it 'documents the class of its values as the type' do
+      expect(app.routes.first.params.transform_values { |details| details[:type] }).to eq(
+        'threshold' => 'Integer', 'minimum' => 'Integer', 'order' => 'Symbol', 'flag' => 'Grape::API::Boolean',
+        'day' => 'Date', 'digit' => nil, 'ids' => '[Integer]'
+      )
+    end
+
+    it 'leaves values of mixed classes, or of a class it cannot coerce to, alone' do
+      color = Data.define(:name)
+      expect do
+        Class.new(Grape::API) do
+          params do
+            optional :a, values: [1, 'a']
+            optional :b, values: [nil, 1, 2]
+            optional :c, values: [color.new(name: 'red')]
+          end
+        end
+      end.not_to raise_error
+    end
+
+    it 'still asks coerce_with for a type' do
+      expect do
+        Class.new(Grape::API) do
+          params do
+            optional :a, values: 1..10, coerce_with: ->(value) { value }
+          end
+        end
+      end.to raise_error(ArgumentError, 'must supply type for coerce_with')
+    end
+  end
 end
