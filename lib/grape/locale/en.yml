@@ -39,6 +39,10 @@ en:
           problem: 'missing mime type for %{new_format}'
           resolution: 'you can choose existing mime type from Grape::ContentTypes::CONTENT_TYPES or add your own with content_type :%{new_format}, ''application/%{new_format}'' '
         missing_option: 'you must specify :%{option} options'
+        missing_xml_builder:
+          problem: 'the builder gem, which renders XML, could not be loaded'
+          summary: 'Grape renders XML with ActiveSupport''s to_xml, which builds the document with the builder gem. Neither Grape nor ActiveSupport depends on it.'
+          resolution: 'add gem ''builder'' to your Gemfile, or render XML with a formatter of your own: formatter :xml, MyXmlFormatter'
         missing_vendor_option:
           problem: 'missing :vendor option'
           resolution: 'eg: version ''v1'', using: :header, vendor: ''twitter'''
@@ -59,4 +63,5 @@ en:
         unknown_params_builder: 'unknown params_builder: %{params_builder_type}'
         unknown_validator: 'unknown validator: %{validator_type}'
         unsupported_group_type: 'group type must be Array, Hash, JSON or Array[JSON]'
+        unsupported_media_type: 'The provided content-type ''%{media_type}'' is not supported.'
         values: 'does not have a valid value'

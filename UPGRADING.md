@@ -1,6 +1,21 @@
 Upgrading Grape
 ===============
 
+### Upgrading to >= 4.3.0
+
+#### An API that declares XML needs the builder gem to compile
+
+Grape's `:xml` formatter calls ActiveSupport's `to_xml`, which renders with the [builder](https://github.com/rails/builder) gem, and neither Grape nor ActiveSupport depends on it. Without it, every XML response raised a `LoadError`, which no `rescue_from` catches, so the server answered a 500.
+
+An API that declares XML with `format :xml`, `content_type :xml` or `default_format :xml` now raises `Grape::Exceptions::MissingXmlBuilder` when it compiles instead, which a Rails application does at boot. An API that declares no content types stops offering XML: a request that asks for it, as a browser's `Accept` header does, is answered in another format. A Rails application has the gem already. Otherwise, add it to your Gemfile, along with `rexml` to parse XML bodies:
+
+```ruby
+gem 'builder'
+gem 'rexml'
+```
+
+An API that renders XML with a formatter of its own, `formatter :xml, MyXmlFormatter`, is not affected.
+
 ### Upgrading to >= 4.2.0
 
 #### A format with no formatter answers only a String as it is
