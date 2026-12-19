@@ -42,8 +42,20 @@ module Grape
         # than lambdas: a lambda carries the coercer as its self and the values
         # it closes over as they are, so a compiled API holding one could not
         # be frozen all the way down.
+        #
+        # A symbolizer hands back what it cannot symbolize for #call to judge,
+        # so an InvalidValue keeps the message it carries and a value of
+        # another type fails the type check. nil is invalid here, though a
+        # coercion answering nil passes for any other type: a Hash or
+        # collection coercion has always rejected it, and an API may rely on
+        # that to refuse a value its coercion could not parse.
         HashSymbolizer = Data.define(:coercion) do
-          def call(val) = coercion.call(val).deep_symbolize_keys
+          def call(val)
+            coerced = coercion.call(val)
+            return InvalidValue.new if coerced.nil?
+
+            Grape::Util::DeepSymbolizeKeys.call(coerced)
+          end
         end
 
         # +dup+ before +map!+: the collection is whatever the user's coercion
@@ -51,7 +63,13 @@ module Grape
         # must not mutate it in place. +dup+ also preserves the class, keeping a
         # +Set+ a +Set+ (unlike +map+, which would return an +Array+).
         CollectionSymbolizer = Data.define(:coercion) do
-          def call(val) = coercion.call(val).dup.map! { |item| item.is_a?(Hash) ? item.deep_symbolize_keys : item }
+          def call(val)
+            coerced = coercion.call(val)
+            return InvalidValue.new if coerced.nil?
+            return coerced unless coerced.respond_to?(:map!)
+
+            coerced.dup.map! { |item| item.is_a?(Hash) ? Grape::Util::DeepSymbolizeKeys.call(item) : item }
+          end
         end
 
         InstanceCheck = Data.define(:type) do

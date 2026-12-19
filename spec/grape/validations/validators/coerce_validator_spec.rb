@@ -358,6 +358,32 @@ describe Grape::Validations::Validators::CoerceValidator do
             expect(last_response.body).to eq('name is taken')
           end
         end
+
+        context 'with coerce_with on a Hash or a collection' do
+          [Hash, Array, Set].each do |type|
+            it "uses the message an InvalidValue carries for #{type}" do
+              subject.params do
+                requires :name, type:, coerce_with: ->(_val) { Grape::Validations::Types::InvalidValue.new('must be unique') }
+              end
+              subject.get('/whatever') { 'ok' }
+
+              get 'whatever', name: 'Bob'
+              expect(last_response).to be_bad_request
+              expect(last_response.body).to eq('name must be unique')
+            end
+
+            it "rejects nil for #{type}" do
+              subject.params do
+                requires :name, type:, coerce_with: ->(_val) {}
+              end
+              subject.get('/whatever') { 'ok' }
+
+              get 'whatever', name: 'Bob'
+              expect(last_response).to be_bad_request
+              expect(last_response.body).to eq('name is invalid')
+            end
+          end
+        end
       end
 
       context 'Array' do
