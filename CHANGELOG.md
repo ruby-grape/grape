@@ -9,6 +9,7 @@
 * [#3193](https://github.com/ruby-grape/grape/pull/3193): Prefer a message given with a custom type over the one its `InvalidValue` carries - [@ericproulx](https://github.com/ericproulx).
 * [#3192](https://github.com/ruby-grape/grape/pull/3192): Read `Rails.application` in `Grape::Railtie`'s routes hook instead of the argument Rails passes it - [@dblock](https://github.com/dblock).
 * [#3201](https://github.com/ruby-grape/grape/pull/3201): Treat `read_only`/`write_only` documentation keys as reserved instead of dispatching them as validators - [@cemaliplt](https://github.com/cemaliplt).
+* [#3202](https://github.com/ruby-grape/grape/pull/3202): Fix a nested Hash or Array default raising `FrozenError` when written to under `build_with :hash` - [@ericproulx](https://github.com/ericproulx).
 * [#3204](https://github.com/ruby-grape/grape/pull/3204): Keep the message of an `InvalidValue` returned by a `coerce_with` on a Hash, Array or Set param - [@ericproulx](https://github.com/ericproulx).
 * [#3205](https://github.com/ruby-grape/grape/pull/3205): Add `Grape::Util::DeepSymbolizeKeys` and `Grape::Util::DeepCopyContainers` - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.

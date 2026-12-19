@@ -579,6 +579,33 @@ describe Grape::Validations::Validators::DefaultValidator do
     end
   end
 
+  describe 'a Hash or Array default under build_with :hash' do
+    let(:app) do
+      Class.new(Grape::API) do
+        build_with :hash
+        default_format :json
+
+        params do
+          optional :opts, type: Hash, default: { tags: [] }
+          optional :list, type: Array, default: [{ tags: [] }]
+        end
+        get '/tags' do
+          params[:opts][:tags] << 'opts'
+          params[:list][0][:tags] << 'list'
+          { opts: params[:opts], list: params[:list] }
+        end
+      end
+    end
+
+    it 'hands each request containers it can write into' do
+      2.times do
+        get '/tags'
+        expect(last_response.status).to eq(200)
+        expect(JSON.parse(last_response.body)).to eq('opts' => { 'tags' => ['opts'] }, 'list' => [{ 'tags' => ['list'] }])
+      end
+    end
+  end
+
   describe 'default value that is not duplicable' do
     let(:app) do
       Class.new(Grape::API) do
