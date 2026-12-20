@@ -13,9 +13,7 @@ describe Grape::ErrorFormatter::Jsonl do
 
   it 'renders a message as one JSON line' do
     get '/message'
-    expect(last_response.status).to eq(422)
-    expect(last_response.content_type).to eq('application/jsonl')
-    expect(last_response.body).to eq(%({"error":"nope"}\n))
+    expect(last_response).to have_attributes(status: 422, content_type: 'application/jsonl', body: %({"error":"nope"}\n))
   end
 
   it 'renders a Hash as one JSON line' do

@@ -47,8 +47,7 @@ describe 'GrapeSwagger', if: defined?(GrapeSwagger) do
 
     it 'returns a successful Swagger 2.0 document' do
       expect(swagger).to include('swagger' => '2.0')
-      expect(last_response).to be_successful
-      expect(last_response.content_type).to eq('application/json')
+      expect(last_response).to have_attributes(status: 200, content_type: 'application/json')
     end
 
     it 'documents every route from the mounted API' do

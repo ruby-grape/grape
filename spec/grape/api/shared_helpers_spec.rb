@@ -41,12 +41,12 @@ describe Grape::API::Helpers do
 
   it 'defines parameters' do
     get '/'
-    expect(last_response).to have_attributes(status: 200, body: { page: nil, size: nil }.to_json)
+    expect(last_response).to have_attributes(status: 200, parse_json_body: { 'page' => nil, 'size' => nil })
   end
 
   it 'inherits parameters' do
     get '/child'
-    expect(last_response).to have_attributes(status: 200, body: { page: nil, size: nil }.to_json)
+    expect(last_response).to have_attributes(status: 200, parse_json_body: { 'page' => nil, 'size' => nil })
   end
 
   describe 'named params used by a mounted API' do
@@ -84,12 +84,12 @@ describe Grape::API::Helpers do
 
       it 'validates them' do
         get '/child', page: 'x'
-        expect(last_response).to have_attributes(status: 400, body: { error: 'page is invalid' }.to_json)
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'error' => 'page is invalid' })
       end
 
       it 'declares them' do
         get '/child', page: '2'
-        expect(last_response).to have_attributes(status: 200, body: { page: 2 }.to_json)
+        expect(last_response).to have_attributes(status: 200, parse_json_body: { 'page' => 2 })
       end
     end
 
@@ -107,7 +107,7 @@ describe Grape::API::Helpers do
 
       it 'validates them' do
         get '/child', page: 'x'
-        expect(last_response).to have_attributes(status: 400, body: { error: 'page is invalid' }.to_json)
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'error' => 'page is invalid' })
       end
     end
 
@@ -141,7 +141,7 @@ describe Grape::API::Helpers do
 
       it "uses its superclass's" do
         get '/child', page: 'x'
-        expect(last_response).to have_attributes(status: 400, body: { error: 'page is invalid' }.to_json)
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'error' => 'page is invalid' })
       end
     end
 
@@ -162,7 +162,7 @@ describe Grape::API::Helpers do
 
       it 'answers an invalid route param with 400' do
         get '/users/abc/child'
-        expect(last_response).to have_attributes(status: 400, body: { error: 'id is invalid' }.to_json)
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'error' => 'id is invalid' })
       end
     end
 

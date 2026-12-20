@@ -34,7 +34,7 @@ describe Grape::API do
       it 'is rescued by the rescue_from :all handler of the mounted API' do
         get '/'
 
-        expect(last_response).to have_attributes(status: 404, body: { type: 'all' }.to_json)
+        expect(last_response).to have_attributes(status: 404, parse_json_body: { 'type' => 'all' })
       end
     end
 
@@ -69,7 +69,7 @@ describe Grape::API do
       it 'is rescued by the rescue_from :all handler of the mounted API' do
         get '/'
 
-        expect(last_response).to have_attributes(status: 404, body: { type: 'all' }.to_json)
+        expect(last_response).to have_attributes(status: 404, parse_json_body: { 'type' => 'all' })
       end
     end
   end
@@ -102,7 +102,7 @@ describe Grape::API do
       it 'is able to access the variables defined in the before helper' do
         get '/'
 
-        expect(last_response).to have_attributes(status: 200, body: { count: 1 }.to_json)
+        expect(last_response).to have_attributes(status: 200, parse_json_body: { 'count' => 1 })
       end
     end
 
@@ -133,7 +133,7 @@ describe Grape::API do
       it 'is able to access the variables defined in the before helper' do
         get '/'
 
-        expect(last_response).to have_attributes(status: 200, body: { count: 1 }.to_json)
+        expect(last_response).to have_attributes(status: 200, parse_json_body: { 'count' => 1 })
       end
     end
   end
@@ -166,7 +166,7 @@ describe Grape::API do
       it 'is able to access the variables defined in the after helper' do
         get '/'
 
-        expect(last_response).to have_attributes(status: 500, body: { type: 'after' }.to_json)
+        expect(last_response).to have_attributes(status: 500, parse_json_body: { 'type' => 'after' })
       end
     end
 
@@ -197,7 +197,7 @@ describe Grape::API do
       it 'is able to access the variables defined in the after helper' do
         get '/'
 
-        expect(last_response).to have_attributes(status: 500, body: { type: 'after' }.to_json)
+        expect(last_response).to have_attributes(status: 500, parse_json_body: { 'type' => 'after' })
       end
     end
   end

@@ -1392,8 +1392,7 @@ describe Grape::Validations do
 
       it 'throws the validation errors' do
         get '/two_required'
-        expect(last_response).to have_attributes(status: 400, body: include('yolo is missing'))
-        expect(last_response.body).to include('swag is missing')
+        expect(last_response).to have_attributes(status: 400, body: include('yolo is missing', 'swag is missing'))
       end
     end
 
@@ -1697,17 +1696,17 @@ describe Grape::Validations do
 
         it 'returns defaults' do
           get '/order'
-          expect(last_response).to have_attributes(status: 200, body: { order: :asc, order_by: :created_at }.to_json)
+          expect(last_response).to have_attributes(status: 200, parse_json_body: { 'order' => 'asc', 'order_by' => 'created_at' })
         end
 
         it 'overrides default value for order' do
           get '/order?order=desc'
-          expect(last_response).to have_attributes(status: 200, body: { order: :desc, order_by: :created_at }.to_json)
+          expect(last_response).to have_attributes(status: 200, parse_json_body: { 'order' => 'desc', 'order_by' => 'created_at' })
         end
 
         it 'overrides default value for order_by' do
           get '/order?order_by=name'
-          expect(last_response).to have_attributes(status: 200, body: { order: :asc, order_by: :name }.to_json)
+          expect(last_response).to have_attributes(status: 200, parse_json_body: { 'order' => 'asc', 'order_by' => 'name' })
         end
 
         it 'fails with invalid value' do
@@ -1738,7 +1737,7 @@ describe Grape::Validations do
       it 'passes the keyword argument to the block' do
         get '/shared_params'
 
-        expect(last_response).to have_attributes(status: 200, body: { param: 'value' }.to_json)
+        expect(last_response).to have_attributes(status: 200, parse_json_body: { 'param' => 'value' })
       end
     end
 
@@ -2249,16 +2248,13 @@ describe Grape::Validations do
 
       it 'makes sure the error message is independent of the previous request' do
         post_with_json '/required', {}
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('items is missing, items[item][name] is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'items is missing, items[item][name] is missing')
 
         post_with_json '/required', params
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('items[2][item] is missing, items[2][item][name] is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'items[2][item] is missing, items[2][item][name] is missing')
 
         post_with_json '/required', {}
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('items is missing, items[item][name] is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'items is missing, items[item][name] is missing')
       end
     end
   end

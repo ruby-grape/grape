@@ -251,9 +251,7 @@ describe Grape::Router do
       it 'answers 404 and lets an upstream app keep looking' do
         get '/things', {}, unknown_version
 
-        expect(last_response.status).to eq(404)
-        expect(last_response.headers['X-Cascade']).to eq('pass')
-        expect(last_response.body).to eq('404 Not Found')
+        expect(last_response).to have_attributes(status: 404, headers: include('X-Cascade' => 'pass'), body: '404 Not Found')
       end
     end
 
@@ -300,8 +298,7 @@ describe Grape::Router do
       it 'answers 404 rather than 405, as a route matched and declined' do
         put '/things', {}, unknown_version
 
-        expect(last_response.status).to eq(404)
-        expect(last_response.headers['X-Cascade']).to eq('pass')
+        expect(last_response).to have_attributes(status: 404, headers: include('X-Cascade' => 'pass'))
       end
     end
 
@@ -529,29 +526,25 @@ describe Grape::Router do
     it 'answers 405 from a path the method has no route on' do
       post '/items/1'
 
-      expect(last_response.status).to eq(405)
-      expect(last_response.headers['Allow']).to eq('OPTIONS, GET, PUT, DELETE, HEAD')
+      expect(last_response).to have_attributes(status: 405, headers: include('Allow' => 'OPTIONS, GET, PUT, DELETE, HEAD'))
     end
 
     it 'answers 405 from an uncovered path when a covered one overlaps it' do
       get '/users/me'
 
-      expect(last_response.status).to eq(405)
-      expect(last_response.headers['Allow']).to eq('OPTIONS, POST')
+      expect(last_response).to have_attributes(status: 405, headers: include('Allow' => 'OPTIONS, POST'))
     end
 
     it 'answers 405 to a method that has no routes at all' do
       patch '/items/1'
 
-      expect(last_response.status).to eq(405)
-      expect(last_response.headers['Allow']).to eq('OPTIONS, GET, PUT, DELETE, HEAD')
+      expect(last_response).to have_attributes(status: 405, headers: include('Allow' => 'OPTIONS, GET, PUT, DELETE, HEAD'))
     end
 
     it 'answers OPTIONS for a path' do
       options '/items/1'
 
-      expect(last_response.status).to eq(204)
-      expect(last_response.headers['Allow']).to eq('OPTIONS, GET, PUT, DELETE, HEAD')
+      expect(last_response).to have_attributes(status: 204, headers: include('Allow' => 'OPTIONS, GET, PUT, DELETE, HEAD'))
     end
 
     it 'answers 404 to a path no route matches' do

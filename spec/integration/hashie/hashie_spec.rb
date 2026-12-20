@@ -20,8 +20,7 @@ describe 'Hashie', if: defined?(Hashie) do
 
         it 'is of type Hashie::Mash' do
           get '/'
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('Hashie::Mash')
+          expect(last_response).to have_attributes(status: 200, body: 'Hashie::Mash')
         end
       end
     end
@@ -40,8 +39,7 @@ describe 'Hashie', if: defined?(Hashie) do
 
         it 'is Hashie::Mash' do
           get '/'
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('Hashie::Mash')
+          expect(last_response).to have_attributes(status: 200, body: 'Hashie::Mash')
         end
       end
 
@@ -56,8 +54,7 @@ describe 'Hashie', if: defined?(Hashie) do
 
         it 'is Hashie::Mash' do
           get '/foo'
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('Hashie::Mash')
+          expect(last_response).to have_attributes(status: 200, body: 'Hashie::Mash')
         end
       end
 
@@ -71,8 +68,7 @@ describe 'Hashie', if: defined?(Hashie) do
         end
 
         get '/foo', a: 'bar'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('["bar", "bar"]')
+        expect(last_response).to have_attributes(status: 200, body: '["bar", "bar"]')
       end
 
       context 'with nested params' do
@@ -109,8 +105,7 @@ describe 'Hashie', if: defined?(Hashie) do
         end
 
         get '/route_param/bar', foo: 'baz'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('{"foo":"bar"}')
+        expect(last_response).to have_attributes(status: 200, body: '{"foo":"bar"}')
       end
 
       it 'does not overwrite route_param with a defined regular param if they have same name' do
@@ -127,8 +122,7 @@ describe 'Hashie', if: defined?(Hashie) do
         end
 
         get '/route_param/bar', foo: 'baz'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('["bar", "bar"]')
+        expect(last_response).to have_attributes(status: 200, body: '["bar", "bar"]')
       end
     end
   end
@@ -221,48 +215,38 @@ describe 'Hashie', if: defined?(Hashie) do
 
         it 'allows singular form declaration' do
           get '/', a: 'one way'
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('"one way"')
+          expect(last_response).to have_attributes(status: 200, body: '"one way"')
 
           get '/', a: %w[the other]
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('#<Hashie::Array ["the", "other"]>')
+          expect(last_response).to have_attributes(status: 200, body: '#<Hashie::Array ["the", "other"]>')
 
           get '/', a: { a: 1, b: 2 }
-          expect(last_response).to be_bad_request
-          expect(last_response.body).to eq('a is invalid')
+          expect(last_response).to have_attributes(status: 400, body: 'a is invalid')
 
           get '/', a: [1, 2, 3]
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('#<Hashie::Array ["1", "2", "3"]>')
+          expect(last_response).to have_attributes(status: 200, body: '#<Hashie::Array ["1", "2", "3"]>')
         end
 
         it 'allows multiple collection types' do
           get '/', b: [1, 2, 3]
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('#<Hashie::Array [1, 2, 3]>')
+          expect(last_response).to have_attributes(status: 200, body: '#<Hashie::Array [1, 2, 3]>')
 
           get '/', b: %w[1 2 3]
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('#<Hashie::Array [1, 2, 3]>')
+          expect(last_response).to have_attributes(status: 200, body: '#<Hashie::Array [1, 2, 3]>')
 
           get '/', b: [1, true, 'three']
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('#<Hashie::Array ["1", "true", "three"]>')
+          expect(last_response).to have_attributes(status: 200, body: '#<Hashie::Array ["1", "true", "three"]>')
         end
 
         it 'allows collections with multiple types' do
           get '/', c: [1, '2', true, 'three']
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('#<Hashie::Array [1, 2, "true", "three"]>')
+          expect(last_response).to have_attributes(status: 200, body: '#<Hashie::Array [1, 2, "true", "three"]>')
 
           get '/', d: '1'
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('1')
+          expect(last_response).to have_attributes(status: 200, body: '1')
 
           get '/', d: 'one'
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('"one"')
+          expect(last_response).to have_attributes(status: 200, body: '"one"')
 
           get '/', d: %w[1 two]
           expect(last_response).to be_successful

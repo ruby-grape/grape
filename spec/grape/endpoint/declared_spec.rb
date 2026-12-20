@@ -150,8 +150,7 @@ describe Grape::Endpoint do
         declared(params)
       end
       get '/declared?first=one'
-      expect(last_response).to be_successful
-      expect(last_response.parse_json_body['third']).to eql('third-default')
+      expect(last_response).to have_attributes(status: 200, parse_json_body: include('third' => 'third-default'))
     end
 
     it 'builds nested params' do
@@ -285,8 +284,7 @@ describe Grape::Endpoint do
       end
 
       get '/declared?first=one&other=two'
-      expect(last_response).to be_successful
-      expect(last_response.parse_json_body['first']).to eq 'one'
+      expect(last_response).to have_attributes(status: 200, parse_json_body: include('first' => 'one'))
     end
 
     it 'does not include missing attributes if that option is passed' do

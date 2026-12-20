@@ -121,9 +121,9 @@ describe Grape::Exceptions::ValidationErrors do
         'exactly_one_of works!'
       end
       get '/exactly_one_of', beer: 'string', wine: 'anotherstring'
-      expect(last_response).to be_bad_request
-      expect(last_response.parse_json_body).to eq(
-        [
+      expect(last_response).to have_attributes(
+        status: 400,
+        parse_json_body: [
           {
             'params' => %w[beer wine],
             'messages' => ['are mutually exclusive']

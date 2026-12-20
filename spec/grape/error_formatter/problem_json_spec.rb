@@ -25,8 +25,7 @@ describe Grape::ErrorFormatter::ProblemJson do
 
   it 'answers with the message as the detail of an about:blank problem' do
     get '/message'
-    expect(last_response.status).to eq(403)
-    expect(last_response.content_type).to eq('application/problem+json')
+    expect(last_response).to have_attributes(status: 403, content_type: 'application/problem+json')
     expect(problem).to eq('type' => 'about:blank', 'title' => 'Forbidden', 'status' => 403, 'detail' => 'Your balance is 30, but that costs 50.')
   end
 
@@ -130,8 +129,7 @@ describe Grape::ErrorFormatter::ProblemJson do
 
     it 'answers with the framework problem' do
       get '/'
-      expect(last_response.status).to eq(500)
-      expect(last_response.content_type).to eq('application/problem+json')
+      expect(last_response).to have_attributes(status: 500, content_type: 'application/problem+json')
       expect(problem).to eq('type' => 'about:blank', 'title' => 'Internal Server Error', 'status' => 500, 'detail' => 'Internal Server Error')
     end
   end

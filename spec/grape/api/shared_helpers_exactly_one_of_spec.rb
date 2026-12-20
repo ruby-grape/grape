@@ -35,9 +35,9 @@ describe Grape::API::Helpers do
     get '/', orderType: 'food', pizza: 'mista'
     expect(last_response).to have_attributes(
       status: 200,
-      body: { orderType: 'food',
-              pasta: nil, pizza: 'mista',
-              beer: nil, wine: nil }.to_json
+      parse_json_body: { 'orderType' => 'food',
+                         'pasta' => nil, 'pizza' => 'mista',
+                         'beer' => nil, 'wine' => nil }
     )
   end
 end

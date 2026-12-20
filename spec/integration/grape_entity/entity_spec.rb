@@ -221,8 +221,7 @@ describe 'Grape::Entity', if: defined?(Grape::Entity) do
         end
 
         get '/example'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('{"example":{"id":1}}')
+        expect(last_response).to have_attributes(status: 200, body: '{"example":{"id":1}}')
       end
 
       it "presents with #{format} collection" do
@@ -244,8 +243,7 @@ describe 'Grape::Entity', if: defined?(Grape::Entity) do
         end
 
         get '/examples'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('{"examples":[{"id":1},{"id":2}]}')
+        expect(last_response).to have_attributes(status: 200, body: '{"examples":[{"id":1},{"id":2}]}')
       end
     end
 
@@ -267,9 +265,7 @@ describe 'Grape::Entity', if: defined?(Grape::Entity) do
         present c.new(name: 'johnnyiller'), with: entity
       end
       get '/example'
-      expect(last_response).to be_successful
-      expect(last_response.content_type).to eq('application/xml')
-      expect(last_response.body).to eq <<~XML
+      expect(last_response).to have_attributes(status: 200, content_type: 'application/xml', body: <<~XML)
         <?xml version="1.0" encoding="UTF-8"?>
         <hash>
           <example>
@@ -297,9 +293,7 @@ describe 'Grape::Entity', if: defined?(Grape::Entity) do
         present c.new(name: 'johnnyiller'), with: entity
       end
       get '/example'
-      expect(last_response).to be_successful
-      expect(last_response.content_type).to eq('application/json')
-      expect(last_response.body).to eq('{"example":{"name":"johnnyiller"}}')
+      expect(last_response).to have_attributes(status: 200, content_type: 'application/json', body: '{"example":{"name":"johnnyiller"}}')
     end
 
     it 'presents with jsonp utilising Rack::JSONP' do
@@ -328,9 +322,7 @@ describe 'Grape::Entity', if: defined?(Grape::Entity) do
       end
 
       get '/example?callback=abcDef'
-      expect(last_response).to be_successful
-      expect(last_response.content_type).to eq('application/javascript')
-      expect(last_response.body).to include 'abcDef({"example":{"name":"johnnyiller"}})'
+      expect(last_response).to have_attributes(status: 200, content_type: 'application/javascript', body: include('abcDef({"example":{"name":"johnnyiller"}})'))
     end
 
     context 'present with multiple entities' do
@@ -409,7 +401,7 @@ describe 'Grape::Entity', if: defined?(Grape::Entity) do
         ErrApp.error = { message: { code: 200, with: ErrorEntity } }
         get '/'
 
-        expect(last_response.body).to eq({ code: 200, static: 'static text' }.to_json)
+        expect(last_response.parse_json_body).to eq({ 'code' => 200, 'static' => 'static text' })
       end
     end
   end
@@ -543,9 +535,9 @@ describe 'Grape::Entity', if: defined?(Grape::Entity) do
 
       it 'presents a collection under the plural root' do
         get '/collection'
-        expect(last_response).to be_request_timeout
-        expect(last_response.body).to eql(
-          { errors: [{ code: 408, static: 'some static text' }, { code: 409, static: 'some static text' }] }.to_json
+        expect(last_response).to have_attributes(
+          status: 408,
+          parse_json_body: { 'errors' => [{ 'code' => 408, 'static' => 'some static text' }, { 'code' => 409, 'static' => 'some static text' }] }
         )
       end
     end

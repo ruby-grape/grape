@@ -54,8 +54,7 @@ describe 'Dry::Schema', if: defined?(Dry::Schema) do
 
       it 'shows expected validation error' do
         post '/required'
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('number is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'number is missing')
       end
 
       it 'notifies its validator', :instrumentation do
@@ -95,8 +94,7 @@ describe 'Dry::Schema', if: defined?(Dry::Schema) do
 
       it 'shows expected validation error' do
         post '/required', number: '6'
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('name is missing, number is too high')
+        expect(last_response).to have_attributes(status: 400, body: 'name is missing, number is too high')
       end
     end
 
@@ -123,8 +121,7 @@ describe 'Dry::Schema', if: defined?(Dry::Schema) do
 
       it 'shows expected validation error' do
         post '/required', home: { address: { something: 'else' } }
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('home[address][number] is missing, turns is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'home[address][number] is missing, turns is missing')
       end
     end
 
@@ -149,8 +146,7 @@ describe 'Dry::Schema', if: defined?(Dry::Schema) do
 
       it 'shows validation error for missing' do
         post '/foos/123/required'
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('number is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'number is missing')
       end
 
       it 'includes keys from all sources into declared' do
@@ -201,8 +197,7 @@ describe 'Dry::Schema', if: defined?(Dry::Schema) do
         end
 
         post '/foos/123/required', number: '1'
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('foo_id is not allowed')
+        expect(last_response).to have_attributes(status: 400, body: 'foo_id is not allowed')
       end
     end
 
@@ -239,22 +234,19 @@ describe 'Dry::Schema', if: defined?(Dry::Schema) do
 
       it 'rejects the keys the contract does not hold' do
         post '/foos/123/required', number: '1', address: { street: 'Main', zip: '1' }, admin: true
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('address[zip] is not allowed, admin is not allowed')
+        expect(last_response).to have_attributes(status: 400, body: 'address[zip] is not allowed, admin is not allowed')
       end
 
       # A contract that passes replaces each Array it coerces with its own
       # output, which holds only its keys; one that fails leaves the request's.
       it 'rejects the keys an element of an Array does not hold' do
         post '/foos/123/required', items: [{ sku: 'a', price: 1 }]
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('number is missing, items[0][price] is not allowed')
+        expect(last_response).to have_attributes(status: 400, body: 'number is missing, items[0][price] is not allowed')
       end
 
       it 'does not look into a param the contract rejected' do
         post '/foos/123/required', number: '1', items: { sku: 'a', price: 1 }
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('items must be an array')
+        expect(last_response).to have_attributes(status: 400, body: 'items must be an array')
       end
     end
   end

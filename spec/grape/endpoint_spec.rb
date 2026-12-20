@@ -172,8 +172,7 @@ describe Grape::Endpoint do
       end
 
       get '/username'
-      expect(last_response.body).to eq('mrplum')
-      expect(last_response.cookie_jar).to be_empty
+      expect(last_response).to have_attributes(body: 'mrplum', cookie_jar: be_empty)
     end
 
     it 'sets and update browser cookies' do
@@ -184,10 +183,12 @@ describe Grape::Endpoint do
       end
 
       get '/username'
-      expect(last_response.body).to eq('user_test')
-      expect(last_response.cookie_jar).to contain_exactly(
-        { 'name' => 'sandbox', 'value' => 'true' },
-        { 'name' => 'username', 'value' => 'user_test' }
+      expect(last_response).to have_attributes(
+        body: 'user_test',
+        cookie_jar: contain_exactly(
+          { 'name' => 'sandbox', 'value' => 'true' },
+          { 'name' => 'username', 'value' => 'user_test' }
+        )
       )
     end
 
@@ -202,10 +203,12 @@ describe Grape::Endpoint do
         sum
       end
       get '/test'
-      expect(last_response.body).to eq('3')
-      expect(last_response.cookie_jar).to contain_exactly(
-        { 'name' => 'and_this', 'value' => '', 'max-age' => 0, 'expires' => Time.at(0) },
-        { 'name' => 'delete_this_cookie', 'value' => '', 'max-age' => 0, 'expires' => Time.at(0) }
+      expect(last_response).to have_attributes(
+        body: '3',
+        cookie_jar: contain_exactly(
+          { 'name' => 'and_this', 'value' => '', 'max-age' => 0, 'expires' => Time.at(0) },
+          { 'name' => 'delete_this_cookie', 'value' => '', 'max-age' => 0, 'expires' => Time.at(0) }
+        )
       )
     end
 
@@ -220,10 +223,12 @@ describe Grape::Endpoint do
         sum
       end
       get '/test'
-      expect(last_response.body).to eq('3')
-      expect(last_response.cookie_jar).to contain_exactly(
-        { 'name' => 'and_this', 'path' => '/test', 'value' => '', 'max-age' => 0, 'expires' => Time.at(0) },
-        { 'name' => 'delete_this_cookie', 'path' => '/test', 'value' => '', 'max-age' => 0, 'expires' => Time.at(0) }
+      expect(last_response).to have_attributes(
+        body: '3',
+        cookie_jar: contain_exactly(
+          { 'name' => 'and_this', 'path' => '/test', 'value' => '', 'max-age' => 0, 'expires' => Time.at(0) },
+          { 'name' => 'delete_this_cookie', 'path' => '/test', 'value' => '', 'max-age' => 0, 'expires' => Time.at(0) }
+        )
       )
     end
   end
@@ -552,8 +557,7 @@ describe Grape::Endpoint do
       end
 
       get '/hey.json'
-      expect(last_response.status).to eq(403)
-      expect(last_response.headers['X-Custom']).to eq('value')
+      expect(last_response).to have_attributes(status: 403, headers: include('X-Custom' => 'value'))
     end
 
     it 'merges additional headers with headers set before call' do
@@ -567,9 +571,7 @@ describe Grape::Endpoint do
       end
 
       get '/hey.json'
-      expect(last_response.headers['X-Before-Test']).to eq('before-sample')
-      expect(last_response.headers['X-Test']).to eq('test-sample')
-      expect(last_response.headers['X-Error']).to eq('error')
+      expect(last_response).to have_attributes(headers: include('X-Before-Test' => 'before-sample', 'X-Test' => 'test-sample', 'X-Error' => 'error'))
     end
 
     it 'does not merges additional headers with headers set after call' do
@@ -724,9 +726,7 @@ describe Grape::Endpoint do
         redirect '/ha'
       end
       get '/hey'
-      expect(last_response.status).to eq 302
-      expect(last_response.location).to eq '/ha'
-      expect(last_response.body).to eq 'This resource has been moved temporarily to /ha.'
+      expect(last_response).to have_attributes(status: 302, location: '/ha', body: 'This resource has been moved temporarily to /ha.')
     end
 
     it 'has status code 303 if it is not get request and it is http 1.1' do
@@ -734,9 +734,7 @@ describe Grape::Endpoint do
         redirect '/ha'
       end
       post '/hey', {}, 'HTTP_VERSION' => 'HTTP/1.1', 'SERVER_PROTOCOL' => 'HTTP/1.1'
-      expect(last_response.status).to eq 303
-      expect(last_response.location).to eq '/ha'
-      expect(last_response.body).to eq 'An alternate resource is located at /ha.'
+      expect(last_response).to have_attributes(status: 303, location: '/ha', body: 'An alternate resource is located at /ha.')
     end
 
     it 'support permanent redirect' do
@@ -744,9 +742,7 @@ describe Grape::Endpoint do
         redirect '/ha', permanent: true
       end
       get '/hey'
-      expect(last_response.status).to eq 301
-      expect(last_response.location).to eq '/ha'
-      expect(last_response.body).to eq 'This resource has been moved permanently to /ha.'
+      expect(last_response).to have_attributes(status: 301, location: '/ha', body: 'This resource has been moved permanently to /ha.')
     end
 
     it 'allows for an optional redirect body override' do
@@ -769,8 +765,7 @@ describe Grape::Endpoint do
       it 'renders the message as plain text' do
         get '/hey'
 
-        expect(last_response.headers[Rack::CONTENT_TYPE]).to eq('text/plain')
-        expect(last_response.body).to eq 'This resource has been moved temporarily to /ha.'
+        expect(last_response).to have_attributes(headers: include(Rack::CONTENT_TYPE => 'text/plain'), body: 'This resource has been moved temporarily to /ha.')
       end
 
       # Only the message Grape generates is known to be text. A body the caller
@@ -781,24 +776,21 @@ describe Grape::Endpoint do
         subject.get('/there') { redirect '/ha', body: { message: 'go away' } }
 
         get '/there'
-        expect(last_response.headers[Rack::CONTENT_TYPE]).to eq('application/json')
-        expect(last_response.body).to eq({ message: 'go away' }.to_json)
+        expect(last_response).to have_attributes(headers: include(Rack::CONTENT_TYPE => 'application/json'), parse_json_body: { 'message' => 'go away' })
       end
 
       it 'leaves a string body to the API format' do
         subject.get('/there') { redirect '/ha', body: 'go away' }
 
         get '/there'
-        expect(last_response.headers[Rack::CONTENT_TYPE]).to eq('application/json')
-        expect(last_response.body).to eq '"go away"'
+        expect(last_response).to have_attributes(headers: include(Rack::CONTENT_TYPE => 'application/json'), body: '"go away"')
       end
 
       it 'leaves the format of other routes alone' do
         subject.get('/plain') { { a: 1 } }
 
         get '/plain'
-        expect(last_response.headers[Rack::CONTENT_TYPE]).to eq('application/json')
-        expect(last_response.body).to eq({ a: 1 }.to_json)
+        expect(last_response).to have_attributes(headers: include(Rack::CONTENT_TYPE => 'application/json'), parse_json_body: { 'a' => 1 })
       end
     end
 
@@ -813,10 +805,7 @@ describe Grape::Endpoint do
       it 'still redirects' do
         get '/hey'
 
-        expect(last_response.status).to eq 302
-        expect(last_response.headers['Location']).to eq '/ha'
-        expect(last_response.headers[Rack::CONTENT_TYPE]).to eq('text/plain')
-        expect(last_response.body).to eq 'This resource has been moved temporarily to /ha.'
+        expect(last_response).to have_attributes(status: 302, headers: include('Location' => '/ha', Rack::CONTENT_TYPE => 'text/plain'), body: 'This resource has been moved temporarily to /ha.')
       end
     end
   end
@@ -969,8 +958,7 @@ describe Grape::Endpoint do
       it 'responds to /example/and/some/more for the non-anchored delete method' do
         subject.delete '/example', anchor: false
         delete '/example/and/some/more'
-        expect(last_response).to be_no_content
-        expect(last_response.body).to be_empty
+        expect(last_response).to have_attributes(status: 204, body: be_empty)
       end
     end
 
@@ -1118,8 +1106,7 @@ describe Grape::Endpoint do
 
     it 'returns the errors, and passes headers' do
       get '/'
-      expect(last_response).to have_attributes(status: 400, body: 'id is missing')
-      expect(last_response.headers['Access-Control-Allow-Origin']).to eq('*')
+      expect(last_response).to have_attributes(status: 400, body: 'id is missing', headers: include('Access-Control-Allow-Origin' => '*'))
     end
   end
 
