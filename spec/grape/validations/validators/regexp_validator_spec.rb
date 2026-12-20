@@ -35,14 +35,12 @@ describe Grape::Validations::Validators::RegexpValidator do
     context 'invalid input' do
       it 'refuses inapppopriate' do
         get '/', name: 'invalid name'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('{"error":"name is invalid"}')
+        expect(last_response).to have_attributes(status: 400, body: '{"error":"name is invalid"}')
       end
 
       it 'refuses empty' do
         get '/', name: ''
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('{"error":"name is invalid"}')
+        expect(last_response).to have_attributes(status: 400, body: '{"error":"name is invalid"}')
       end
     end
 
@@ -71,20 +69,17 @@ describe Grape::Validations::Validators::RegexpValidator do
 
     it 'refuses inapppopriate items' do
       get '/regexp_with_array', names: ['invalid name', 'abc']
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('{"error":"names is invalid"}')
+      expect(last_response).to have_attributes(status: 400, body: '{"error":"names is invalid"}')
     end
 
     it 'refuses empty items' do
       get '/regexp_with_array', names: ['', 'abc']
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('{"error":"names is invalid"}')
+      expect(last_response).to have_attributes(status: 400, body: '{"error":"names is invalid"}')
     end
 
     it 'refuses nil items' do
       get '/regexp_with_array', names: [nil, 'abc']
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('{"error":"names is invalid"}')
+      expect(last_response).to have_attributes(status: 400, body: '{"error":"names is invalid"}')
     end
 
     it 'accepts valid items' do
@@ -114,8 +109,7 @@ describe Grape::Validations::Validators::RegexpValidator do
 
     it 'refuses inapppopriate' do
       get '/nested_regexp_with_array', people: 'invalid name'
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('{"error":"people is invalid, people[names] is missing"}')
+      expect(last_response).to have_attributes(status: 400, body: '{"error":"people is invalid, people[names] is missing"}')
     end
   end
 
@@ -141,14 +135,12 @@ describe Grape::Validations::Validators::RegexpValidator do
     context 'with invalid input' do
       it 'refuses inapppopriate' do
         get '/custom_message', name: 'invalid name'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('{"error":"name format is invalid"}')
+        expect(last_response).to have_attributes(status: 400, body: '{"error":"name format is invalid"}')
       end
 
       it 'refuses empty' do
         get '/custom_message', name: ''
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('{"error":"name format is invalid"}')
+        expect(last_response).to have_attributes(status: 400, body: '{"error":"name format is invalid"}')
       end
     end
 
@@ -165,20 +157,17 @@ describe Grape::Validations::Validators::RegexpValidator do
     context 'regexp with array' do
       it 'refuses inapppopriate items' do
         get '/custom_message/regexp_with_array', names: ['invalid name', 'abc']
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('{"error":"names format is invalid"}')
+        expect(last_response).to have_attributes(status: 400, body: '{"error":"names format is invalid"}')
       end
 
       it 'refuses empty items' do
         get '/custom_message/regexp_with_array', names: ['', 'abc']
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('{"error":"names format is invalid"}')
+        expect(last_response).to have_attributes(status: 400, body: '{"error":"names format is invalid"}')
       end
 
       it 'refuses nil items' do
         get '/custom_message/regexp_with_array', names: [nil, 'abc']
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('{"error":"names can\'t be nil"}')
+        expect(last_response).to have_attributes(status: 400, body: '{"error":"names can\'t be nil"}')
       end
 
       it 'accepts valid items' do

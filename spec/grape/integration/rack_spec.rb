@@ -119,8 +119,7 @@ describe Rack do
 
       it 'leaves the tempfile open for the next route and unlinks it once the response is closed' do
         post '/upload', file: upload
-        expect(last_response.status).to eq(201)
-        expect(last_response.body).to eq(File.size(__FILE__).to_s)
+        expect(last_response).to have_attributes(status: 201, body: File.size(__FILE__).to_s)
         expect(uploaded_paths.size).to eq(1)
         expect(File.exist?(uploaded_paths.first)).to be(false)
       end

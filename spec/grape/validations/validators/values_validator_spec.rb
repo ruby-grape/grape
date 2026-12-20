@@ -93,28 +93,24 @@ describe Grape::Validations::Validators::ValuesValidator do
 
     it 'allows a valid value for a parameter' do
       get('/custom_message', type: 'valid-type1')
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq({ type: 'valid-type1' }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { type: 'valid-type1' }.to_json)
     end
 
     it 'does not allow an invalid value for a parameter' do
       get('/custom_message', type: 'invalid-type')
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq({ error: 'type value does not include in values' }.to_json)
+      expect(last_response).to have_attributes(status: 400, body: { error: 'type value does not include in values' }.to_json)
     end
 
     it 'validates against values in a proc' do
       ValuesModel.add_value('valid-type4')
 
       get('/custom_message/lambda', type: 'valid-type4')
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq({ type: 'valid-type4' }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { type: 'valid-type4' }.to_json)
     end
 
     it 'does not allow an invalid value for a parameter using lambda' do
       get('/custom_message/lambda', type: 'invalid-type')
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq({ error: 'type value does not include in values' }.to_json)
+      expect(last_response).to have_attributes(status: 400, body: { error: 'type value does not include in values' }.to_json)
     end
   end
 
@@ -134,21 +130,18 @@ describe Grape::Validations::Validators::ValuesValidator do
 
     it 'allows a valid value for a parameter' do
       get('/', type: 'valid-type1')
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq({ type: 'valid-type1' }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { type: 'valid-type1' }.to_json)
     end
 
     it 'does not allow an invalid value for a parameter' do
       get('/', type: 'invalid-type')
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq({ error: 'type does not have a valid value' }.to_json)
+      expect(last_response).to have_attributes(status: 400, body: { error: 'type does not have a valid value' }.to_json)
     end
 
     context 'nil value for a parameter' do
       it 'does not allow for root params scope' do
         get('/', type: nil)
-        expect(last_response.status).to eq 400
-        expect(last_response.body).to eq({ error: 'type does not have a valid value' }.to_json)
+        expect(last_response).to have_attributes(status: 400, body: { error: 'type does not have a valid value' }.to_json)
       end
     end
 
@@ -156,8 +149,7 @@ describe Grape::Validations::Validators::ValuesValidator do
       app # Instantiate with the existing values.
       ValuesModel.add_value('valid-type4')
       get('/', type: 'valid-type4')
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq({ error: 'type does not have a valid value' }.to_json)
+      expect(last_response).to have_attributes(status: 400, body: { error: 'type does not have a valid value' }.to_json)
     end
   end
 
@@ -175,8 +167,7 @@ describe Grape::Validations::Validators::ValuesValidator do
 
     it 'rejects all values if values is an empty array' do
       get('/empty', type: 'invalid-type')
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq({ error: 'type does not have a valid value' }.to_json)
+      expect(last_response).to have_attributes(status: 400, body: { error: 'type does not have a valid value' }.to_json)
     end
   end
 
@@ -235,32 +226,27 @@ describe Grape::Validations::Validators::ValuesValidator do
 
     it 'does not allow nil in an array scope' do
       post_json '/lines', lines: [{ qty: 5 }, { qty: nil }]
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq({ error: 'lines[1][qty] does not have a valid value' }.to_json)
+      expect(last_response).to have_attributes(status: 400, body: { error: 'lines[1][qty] does not have a valid value' }.to_json)
     end
 
     it 'does not allow a value that coerces to nil in an array scope' do
       post_json '/lines', lines: [{ qty: '' }]
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq({ error: 'lines[0][qty] does not have a valid value' }.to_json)
+      expect(last_response).to have_attributes(status: 400, body: { error: 'lines[0][qty] does not have a valid value' }.to_json)
     end
 
     it 'does not allow nil in a hash scope' do
       post_json '/address', address: { country: nil }
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq({ error: 'address[country] does not have a valid value' }.to_json)
+      expect(last_response).to have_attributes(status: 400, body: { error: 'address[country] does not have a valid value' }.to_json)
     end
 
     it 'reports a missing param the way the root scope does' do
       post_json '/address', address: {}
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq({ error: 'address[country] is missing' }.to_json)
+      expect(last_response).to have_attributes(status: 400, body: { error: 'address[country] is missing' }.to_json)
     end
 
     it 'does not allow nil in a given block whose dependency is met' do
       post_json '/given', kind: 'physical', size: nil
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq({ error: 'size does not have a valid value' }.to_json)
+      expect(last_response).to have_attributes(status: 400, body: { error: 'size does not have a valid value' }.to_json)
     end
 
     it 'does not validate a given block whose dependency is not met' do
@@ -270,8 +256,7 @@ describe Grape::Validations::Validators::ValuesValidator do
 
     it 'accepts a valid value' do
       post_json '/lines', lines: [{ qty: 5 }, { qty: 7 }]
-      expect(last_response.status).to eq 201
-      expect(last_response.body).to eq({ total: 12 }.to_json)
+      expect(last_response).to have_attributes(status: 201, body: { total: 12 }.to_json)
     end
   end
 
@@ -309,8 +294,7 @@ describe Grape::Validations::Validators::ValuesValidator do
 
     it 'allows a valid default value' do
       get('/default/valid')
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq({ type: 'valid-type2' }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { type: 'valid-type2' }.to_json)
     end
   end
 
@@ -330,8 +314,7 @@ describe Grape::Validations::Validators::ValuesValidator do
 
     it 'allows a valid default value' do
       get('/default/hash/valid')
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq({ type: 'valid-type2' }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { type: 'valid-type2' }.to_json)
     end
   end
 
@@ -351,30 +334,26 @@ describe Grape::Validations::Validators::ValuesValidator do
 
     it 'allows a proc for values' do
       get('/lambda', type: 'valid-type1')
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq({ type: 'valid-type1' }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { type: 'valid-type1' }.to_json)
     end
 
     it 'validates against values in a proc' do
       ValuesModel.add_value('valid-type4')
 
       get('/lambda', type: 'valid-type4')
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq({ type: 'valid-type4' }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { type: 'valid-type4' }.to_json)
     end
 
     it 'does not allow an invalid value for a parameter using lambda' do
       get('/lambda', type: 'invalid-type')
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq({ error: 'type does not have a valid value' }.to_json)
+      expect(last_response).to have_attributes(status: 400, body: { error: 'type does not have a valid value' }.to_json)
     end
 
     it 'evaluates the proc per-request, not at definition time (e.g. for DB-backed values)' do
       app # instantiate at definition time, before the new value is added
       ValuesModel.add_value('valid-type4')
       get('/lambda', type: 'valid-type4')
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq({ type: 'valid-type4' }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { type: 'valid-type4' }.to_json)
     end
   end
 
@@ -394,14 +373,12 @@ describe Grape::Validations::Validators::ValuesValidator do
 
     it 'validates against values in an endless range' do
       get('/endless', type: 10)
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq({ type: 10 }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { type: 10 }.to_json)
     end
 
     it 'does not allow an invalid value for a parameter using an endless range' do
       get('/endless', type: 0)
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq({ error: 'type does not have a valid value' }.to_json)
+      expect(last_response).to have_attributes(status: 400, body: { error: 'type does not have a valid value' }.to_json)
     end
   end
 
@@ -421,14 +398,12 @@ describe Grape::Validations::Validators::ValuesValidator do
 
     it 'validates against values in a beginless range' do
       get('/beginless', type: 5)
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq({ type: 5 }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { type: 5 }.to_json)
     end
 
     it 'does not allow an invalid value for a parameter using a beginless range' do
       get('/beginless', type: 11)
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq({ error: 'type does not have a valid value' }.to_json)
+      expect(last_response).to have_attributes(status: 400, body: { error: 'type does not have a valid value' }.to_json)
     end
   end
 
@@ -467,60 +442,51 @@ describe Grape::Validations::Validators::ValuesValidator do
     context 'with an exclusive upper bound (0.0...5.0)' do
       it 'allows a value just below the upper bound' do
         get('/exclusive_bounds/exclusive_end', score: 4.9999)
-        expect(last_response.status).to eq 200
-        expect(last_response.body).to eq({ score: 4.9999 }.to_json)
+        expect(last_response).to have_attributes(status: 200, body: { score: 4.9999 }.to_json)
       end
 
       it 'rejects the upper bound itself' do
         get('/exclusive_bounds/exclusive_end', score: 5.0)
-        expect(last_response.status).to eq 400
-        expect(last_response.body).to eq({ error: 'score does not have a valid value' }.to_json)
+        expect(last_response).to have_attributes(status: 400, body: { error: 'score does not have a valid value' }.to_json)
       end
 
       it 'allows the lower bound (inclusive)' do
         get('/exclusive_bounds/exclusive_end', score: 0.0)
-        expect(last_response.status).to eq 200
-        expect(last_response.body).to eq({ score: 0.0 }.to_json)
+        expect(last_response).to have_attributes(status: 200, body: { score: 0.0 }.to_json)
       end
     end
 
     context 'with an exclusive lower bound (via values: 0.0.. + except_values: [0.0])' do
       it 'allows a value just above the lower bound' do
         get('/exclusive_bounds/exclusive_start', amount: 0.0001)
-        expect(last_response.status).to eq 200
-        expect(last_response.body).to eq({ amount: 0.0001 }.to_json)
+        expect(last_response).to have_attributes(status: 200, body: { amount: 0.0001 }.to_json)
       end
 
       it 'rejects exactly the excluded lower bound' do
         get('/exclusive_bounds/exclusive_start', amount: 0.0)
-        expect(last_response.status).to eq 400
-        expect(last_response.body).to eq({ error: 'amount has a value not allowed' }.to_json)
+        expect(last_response).to have_attributes(status: 400, body: { error: 'amount has a value not allowed' }.to_json)
       end
 
       it 'rejects a value below the lower bound' do
         get('/exclusive_bounds/exclusive_start', amount: -1.0)
-        expect(last_response.status).to eq 400
-        expect(last_response.body).to eq({ error: 'amount does not have a valid value' }.to_json)
+        expect(last_response).to have_attributes(status: 400, body: { error: 'amount does not have a valid value' }.to_json)
       end
     end
 
     context 'with an exclusive lower bound (via values: ->(v) { v > 0.0 }, the cleaner alternative)' do
       it 'allows a value just above the lower bound' do
         get('/exclusive_bounds/exclusive_start_predicate', amount: 0.0001)
-        expect(last_response.status).to eq 200
-        expect(last_response.body).to eq({ amount: 0.0001 }.to_json)
+        expect(last_response).to have_attributes(status: 200, body: { amount: 0.0001 }.to_json)
       end
 
       it 'rejects exactly the lower bound' do
         get('/exclusive_bounds/exclusive_start_predicate', amount: 0.0)
-        expect(last_response.status).to eq 400
-        expect(last_response.body).to eq({ error: 'amount does not have a valid value' }.to_json)
+        expect(last_response).to have_attributes(status: 400, body: { error: 'amount does not have a valid value' }.to_json)
       end
 
       it 'rejects a value below the lower bound' do
         get('/exclusive_bounds/exclusive_start_predicate', amount: -1.0)
-        expect(last_response.status).to eq 400
-        expect(last_response.body).to eq({ error: 'amount does not have a valid value' }.to_json)
+        expect(last_response).to have_attributes(status: 400, body: { error: 'amount does not have a valid value' }.to_json)
       end
     end
   end
@@ -576,100 +542,85 @@ describe Grape::Validations::Validators::ValuesValidator do
     context 'when a positive quantity is required (greater_than: 0)' do
       it 'allows a positive value' do
         get('/open_ranges/quantity', quantity: 1)
-        expect(last_response.status).to eq 200
-        expect(last_response.body).to eq({ quantity: 1 }.to_json)
+        expect(last_response).to have_attributes(status: 200, body: { quantity: 1 }.to_json)
       end
 
       it 'rejects zero' do
         get('/open_ranges/quantity', quantity: 0)
-        expect(last_response.status).to eq 400
-        expect(last_response.body).to eq({ error: 'quantity does not have a valid value' }.to_json)
+        expect(last_response).to have_attributes(status: 400, body: { error: 'quantity does not have a valid value' }.to_json)
       end
 
       it 'rejects a negative value' do
         get('/open_ranges/quantity', quantity: -1)
-        expect(last_response.status).to eq 400
-        expect(last_response.body).to eq({ error: 'quantity does not have a valid value' }.to_json)
+        expect(last_response).to have_attributes(status: 400, body: { error: 'quantity does not have a valid value' }.to_json)
       end
     end
 
     context 'when a percentage is required (greater_than_or_equal_to: 0, less_than_or_equal_to: 100)' do
       it 'allows a value within range' do
         get('/open_ranges/discount', discount: 50)
-        expect(last_response.status).to eq 200
-        expect(last_response.body).to eq({ discount: 50.0 }.to_json)
+        expect(last_response).to have_attributes(status: 200, body: { discount: 50.0 }.to_json)
       end
 
       it 'allows the lower bound' do
         get('/open_ranges/discount', discount: 0)
-        expect(last_response.status).to eq 200
-        expect(last_response.body).to eq({ discount: 0.0 }.to_json)
+        expect(last_response).to have_attributes(status: 200, body: { discount: 0.0 }.to_json)
       end
 
       it 'allows the upper bound' do
         get('/open_ranges/discount', discount: 100)
-        expect(last_response.status).to eq 200
-        expect(last_response.body).to eq({ discount: 100.0 }.to_json)
+        expect(last_response).to have_attributes(status: 200, body: { discount: 100.0 }.to_json)
       end
 
       it 'rejects a value below the range' do
         get('/open_ranges/discount', discount: -1)
-        expect(last_response.status).to eq 400
-        expect(last_response.body).to eq({ error: 'discount does not have a valid value' }.to_json)
+        expect(last_response).to have_attributes(status: 400, body: { error: 'discount does not have a valid value' }.to_json)
       end
 
       it 'rejects a value above the range' do
         get('/open_ranges/discount', discount: 101)
-        expect(last_response.status).to eq 400
-        expect(last_response.body).to eq({ error: 'discount does not have a valid value' }.to_json)
+        expect(last_response).to have_attributes(status: 400, body: { error: 'discount does not have a valid value' }.to_json)
       end
     end
 
     context 'when an exact value is required (equal_to: 5)' do
       it 'allows the exact value' do
         get('/open_ranges/rating', rating: 5)
-        expect(last_response.status).to eq 200
-        expect(last_response.body).to eq({ rating: 5 }.to_json)
+        expect(last_response).to have_attributes(status: 200, body: { rating: 5 }.to_json)
       end
 
       it 'rejects any other value' do
         get('/open_ranges/rating', rating: 4)
-        expect(last_response.status).to eq 400
-        expect(last_response.body).to eq({ error: 'rating does not have a valid value' }.to_json)
+        expect(last_response).to have_attributes(status: 400, body: { error: 'rating does not have a valid value' }.to_json)
       end
     end
 
     context 'when a positive integer is required (greater_than: 0, only_integer: true)' do
       it 'allows a positive integer' do
         get('/open_ranges/page', page: 1)
-        expect(last_response.status).to eq 200
-        expect(last_response.body).to eq({ page: 1 }.to_json)
+        expect(last_response).to have_attributes(status: 200, body: { page: 1 }.to_json)
       end
 
       it 'rejects a non-integer value' do
         get('/open_ranges/page', page: 1.5)
-        expect(last_response.status).to eq 400
-        expect(last_response.body).to eq({ error: 'page is invalid, page does not have a valid value' }.to_json)
+        expect(last_response).to have_attributes(status: 400, body: { error: 'page is invalid, page does not have a valid value' }.to_json)
       end
 
       it 'rejects zero' do
         get('/open_ranges/page', page: 0)
-        expect(last_response.status).to eq 400
-        expect(last_response.body).to eq({ error: 'page does not have a valid value' }.to_json)
+        expect(last_response).to have_attributes(status: 400, body: { error: 'page does not have a valid value' }.to_json)
       end
     end
 
     context 'when every array element must satisfy the constraint (greater_than: 0)' do
       it 'allows an array whose elements all satisfy the constraint' do
         get('/open_ranges/numbers', numbers: [1, 2, 3])
-        expect(last_response.status).to eq 200
-        expect(last_response.body).to eq({ numbers: [1, 2, 3] }.to_json)
+        expect(last_response).to have_attributes(status: 200, body: { numbers: [1, 2, 3] }.to_json)
       end
 
       it 'rejects an array with an element violating the constraint' do
         get('/open_ranges/numbers', numbers: [1, 0, 3])
-        expect(last_response.status).to eq 400
-        expect(last_response.body).to eq({ error: 'numbers does not have a valid value' }.to_json)
+        expect(last_response).to have_attributes(status: 400, body: { error: 'numbers does not have a valid value' }.to_json)
       end
     end
   end
@@ -690,14 +641,12 @@ describe Grape::Validations::Validators::ValuesValidator do
 
     it 'allows value using lambda' do
       get('/lambda_val', type: 'valid-type1')
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq({ type: 'valid-type1' }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { type: 'valid-type1' }.to_json)
     end
 
     it 'does not allow invalid value using lambda' do
       get('/lambda_val', type: 'invalid-type')
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq({ error: 'type does not have a valid value' }.to_json)
+      expect(last_response).to have_attributes(status: 400, body: { error: 'type does not have a valid value' }.to_json)
     end
   end
 
@@ -717,20 +666,17 @@ describe Grape::Validations::Validators::ValuesValidator do
 
     it 'does not allow non-numeric string value for int value using lambda' do
       get('/lambda_int_val', number: 'foo')
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq({ error: 'number is invalid, number does not have a valid value' }.to_json)
+      expect(last_response).to have_attributes(status: 400, body: { error: 'number is invalid, number does not have a valid value' }.to_json)
     end
 
     it 'does not allow nil for int value using lambda' do
       get('/lambda_int_val', number: nil)
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq({ error: 'number does not have a valid value' }.to_json)
+      expect(last_response).to have_attributes(status: 400, body: { error: 'number does not have a valid value' }.to_json)
     end
 
     it 'allows numeric string for int value using lambda' do
       get('/lambda_int_val', number: '3')
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq({ number: 3 }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { number: 3 }.to_json)
     end
   end
 
@@ -748,8 +694,7 @@ describe Grape::Validations::Validators::ValuesValidator do
 
     it 'validates against an empty array in a proc' do
       get('/empty_lambda', type: 'any')
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq({ error: 'type does not have a valid value' }.to_json)
+      expect(last_response).to have_attributes(status: 400, body: { error: 'type does not have a valid value' }.to_json)
     end
   end
 
@@ -770,8 +715,7 @@ describe Grape::Validations::Validators::ValuesValidator do
 
     it 'accepts any value when the proc hands back no list' do
       get('/nil_lambda', type: 'any')
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq({ type: 'any' }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { type: 'any' }.to_json)
     end
   end
 
@@ -883,8 +827,7 @@ describe Grape::Validations::Validators::ValuesValidator do
     it 'allows a value from the list' do
       get('/values/optional_boolean', type: true)
 
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq({ type: true }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { type: true }.to_json)
     end
 
     it 'rejects a value which is not in the list' do
@@ -910,8 +853,7 @@ describe Grape::Validations::Validators::ValuesValidator do
 
     it 'allows values to be a kind of the coerced type not just an instance of it' do
       get('/values/coercion', type: 10)
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq({ type: 10 }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { type: 10 }.to_json)
     end
   end
 
@@ -931,8 +873,7 @@ describe Grape::Validations::Validators::ValuesValidator do
 
     it 'allows values to be a kind of the coerced type in an array' do
       get('/values/array_coercion', type: [10])
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq({ type: [10] }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { type: [10] }.to_json)
     end
   end
 
@@ -960,8 +901,7 @@ describe Grape::Validations::Validators::ValuesValidator do
     # ActiveSupport counts false as blank, but a Boolean false is a value.
     it 'still checks false against the values' do
       get 'allow_blank', flag: false
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq({ error: 'flag does not have a valid value' }.to_json)
+      expect(last_response).to have_attributes(status: 400, body: { error: 'flag does not have a valid value' }.to_json)
     end
   end
 
@@ -1013,26 +953,22 @@ describe Grape::Validations::Validators::ValuesValidator do
 
     it 'allows a single value inside of the range' do
       get('/value', value: 5.2)
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq({ value: 5.2 }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { value: 5.2 }.to_json)
     end
 
     it 'allows an array of values inside of the range' do
       get('/values', values: [8.6, 7.5, 3, 0.9])
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq({ values: [8.6, 7.5, 3.0, 0.9] }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { values: [8.6, 7.5, 3.0, 0.9] }.to_json)
     end
 
     it 'rejects a single value outside the range' do
       get('/value', value: 'a')
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq('value is invalid, value does not have a valid value')
+      expect(last_response).to have_attributes(status: 400, body: 'value is invalid, value does not have a valid value')
     end
 
     it 'rejects an array of values if any of them are outside the range' do
       get('/values', values: [8.6, 75, 3, 0.9])
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq('values does not have a valid value')
+      expect(last_response).to have_attributes(status: 400, body: 'values does not have a valid value')
     end
   end
 
@@ -1052,20 +988,17 @@ describe Grape::Validations::Validators::ValuesValidator do
 
     it 'allows value, but not in except' do
       get '/mixed/value/except', type: 2
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq({ type: 2 }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { type: 2 }.to_json)
     end
 
     it 'rejects except' do
       get '/mixed/value/except', type: 3
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq({ error: 'type has a value not allowed' }.to_json)
+      expect(last_response).to have_attributes(status: 400, body: { error: 'type has a value not allowed' }.to_json)
     end
 
     it 'rejects outside except and outside value' do
       get '/mixed/value/except', type: 10
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq({ error: 'type does not have a valid value' }.to_json)
+      expect(last_response).to have_attributes(status: 400, body: { error: 'type does not have a valid value' }.to_json)
     end
   end
 
@@ -1085,26 +1018,22 @@ describe Grape::Validations::Validators::ValuesValidator do
 
     it 'accepts a single valid value' do
       get '/proc', type: 'valid-type1'
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq({ type: 'valid-type1' }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { type: 'valid-type1' }.to_json)
     end
 
     it 'accepts multiple valid values' do
       get '/proc', type: %w[valid-type1 valid-type3]
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq({ type: %w[valid-type1 valid-type3] }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { type: %w[valid-type1 valid-type3] }.to_json)
     end
 
     it 'rejects a single invalid value' do
       get '/proc', type: 'invalid-type1'
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq({ error: 'type does not have a valid value' }.to_json)
+      expect(last_response).to have_attributes(status: 400, body: { error: 'type does not have a valid value' }.to_json)
     end
 
     it 'rejects an invalid value among valid ones' do
       get '/proc', type: %w[valid-type1 invalid-type1 valid-type3]
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq({ error: 'type does not have a valid value' }.to_json)
+      expect(last_response).to have_attributes(status: 400, body: { error: 'type does not have a valid value' }.to_json)
     end
   end
 
@@ -1122,8 +1051,7 @@ describe Grape::Validations::Validators::ValuesValidator do
 
     it 'uses supplied message' do
       get '/proc/message', type: 'invalid-type1'
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq({ error: 'type failed check' }.to_json)
+      expect(last_response).to have_attributes(status: 400, body: { error: 'type failed check' }.to_json)
     end
   end
 
@@ -1143,14 +1071,12 @@ describe Grape::Validations::Validators::ValuesValidator do
 
     it 'accepts a valid value' do
       get '/proc/custom_message', number: 4
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq({ message: 'success' }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { message: 'success' }.to_json)
     end
 
     it 'rejects an invalid value' do
       get '/proc/custom_message', number: 5
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq({ error: 'number must be even' }.to_json)
+      expect(last_response).to have_attributes(status: 400, body: { error: 'number must be even' }.to_json)
     end
   end
 
@@ -1206,8 +1132,7 @@ describe Grape::Validations::Validators::ValuesValidator do
     it 'rejects an invalid value' do
       get 'values_wrapped_by_with_block'
 
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq({ error: 'type is missing' }.to_json)
+      expect(last_response).to have_attributes(status: 400, body: { error: 'type is missing' }.to_json)
     end
   end
 end

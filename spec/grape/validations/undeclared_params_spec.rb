@@ -22,7 +22,7 @@ describe Grape::Validations::UndeclaredParams do
     it 'hands the endpoint the params it did not declare' do
       post_json '/users', name: 'Bob', admin: true
       expect(last_response).to be_created
-      expect(JSON.parse(last_response.body)).to eq('name' => 'Bob', 'admin' => true)
+      expect(last_response.parse_json_body).to eq('name' => 'Bob', 'admin' => true)
     end
   end
 
@@ -49,7 +49,7 @@ describe Grape::Validations::UndeclaredParams do
     it 'serves a request that sends only what is declared' do
       post_json '/users', name: 'Bob'
       expect(last_response).to be_created
-      expect(JSON.parse(last_response.body)).to eq('name' => 'Bob')
+      expect(last_response.parse_json_body).to eq('name' => 'Bob')
     end
 
     it 'reports undeclared params along with the other validation errors' do
@@ -73,8 +73,7 @@ describe Grape::Validations::UndeclaredParams do
 
       it 'raises them as Grape::Exceptions::ValidationErrors' do
         post_json '/users', name: 'Bob', admin: true
-        expect(last_response.status).to eq(422)
-        expect(JSON.parse(last_response.body)).to eq('admin' => ['is not allowed'])
+        expect(last_response).to have_attributes(status: 422, parse_json_body: { 'admin' => ['is not allowed'] })
       end
     end
 
@@ -174,7 +173,7 @@ describe Grape::Validations::UndeclaredParams do
       it 'accepts its path params, its namespace params, a renamed param by its name, a given param and the format' do
         post_json '/accounts/1/users/2?format=json', name: 'Bob', kind: 'k', extra: 'e'
         expect(last_response).to be_created
-        expect(JSON.parse(last_response.body)).to eq('account_id' => 1, 'full_name' => 'Bob', 'kind' => 'k', 'extra' => 'e')
+        expect(last_response.parse_json_body).to eq('account_id' => 1, 'full_name' => 'Bob', 'kind' => 'k', 'extra' => 'e')
       end
     end
 

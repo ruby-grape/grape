@@ -20,29 +20,27 @@ describe Grape::Parser::Jsonl do
 
   it 'answers each line as an element of the request body, leaving params empty' do
     post_lines %({"a":1}\n{"b":2}\n)
-    expect(last_response.status).to eq(201)
-    expect(JSON.parse(last_response.body)).to eq('body' => [{ 'a' => 1 }, { 'b' => 2 }], 'params' => {})
+    expect(last_response).to have_attributes(status: 201, parse_json_body: { 'body' => [{ 'a' => 1 }, { 'b' => 2 }], 'params' => {} })
   end
 
   it 'reads a last line that has no newline' do
     post_lines %({"a":1}\n{"b":2})
-    expect(JSON.parse(last_response.body)['body']).to eq([{ 'a' => 1 }, { 'b' => 2 }])
+    expect(last_response.parse_json_body['body']).to eq([{ 'a' => 1 }, { 'b' => 2 }])
   end
 
   it 'skips blank lines and reads CRLF line ends' do
     post_lines %({"a":1}\r\n\r\n  \n{"b":2}\r\n)
-    expect(JSON.parse(last_response.body)['body']).to eq([{ 'a' => 1 }, { 'b' => 2 }])
+    expect(last_response.parse_json_body['body']).to eq([{ 'a' => 1 }, { 'b' => 2 }])
   end
 
   it 'keeps a line holding null or false' do
     post_lines %(null\nfalse\n)
-    expect(JSON.parse(last_response.body)['body']).to eq([nil, false])
+    expect(last_response.parse_json_body['body']).to eq([nil, false])
   end
 
   it 'answers 400 when a line is not JSON' do
     post_lines %({"a":1}\nnope\n)
-    expect(last_response.status).to eq(400)
-    expect(last_response.body).to include('message body does not match declared format')
+    expect(last_response).to have_attributes(status: 400, body: include('message body does not match declared format'))
   end
 
   context 'with a content type registered for :jsonl' do

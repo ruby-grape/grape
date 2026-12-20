@@ -44,8 +44,7 @@ describe Grape::Formatter::Xml do
       it 'keeps the status of an error' do
         get '/denied', nil, 'HTTP_ACCEPT' => browser_accept
 
-        expect(last_response.status).to eq(401)
-        expect(last_response.body).to eq('{"error":"nope"}')
+        expect(last_response).to have_attributes(status: 401, body: '{"error":"nope"}')
       end
 
       it 'answers an XML Accept header in the default format' do
@@ -58,8 +57,7 @@ describe Grape::Formatter::Xml do
       it 'answers an XML body with 415' do
         post '/echo', '<a>1</a>', 'CONTENT_TYPE' => 'application/xml'
 
-        expect(last_response.status).to eq(415)
-        expect(last_response.body).to eq("The provided content-type 'application/xml' is not supported.")
+        expect(last_response).to have_attributes(status: 415, body: "The provided content-type 'application/xml' is not supported.")
       end
     end
 

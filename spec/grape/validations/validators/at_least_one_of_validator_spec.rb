@@ -45,10 +45,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
 
         it 'returns a validation error' do
           validate
-          expect(last_response.status).to eq 400
-          expect(JSON.parse(last_response.body)).to eq(
-            'beer,wine,grapefruit' => ['are missing, at least one parameter must be provided']
-          )
+          expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,wine,grapefruit' => ['are missing, at least one parameter must be provided'] })
         end
       end
 
@@ -107,10 +104,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
 
       it 'returns a validation error' do
         validate
-        expect(last_response.status).to eq 400
-        expect(JSON.parse(last_response.body)).to eq(
-          'beer,wine,grapefruit' => ['you should choose something']
-        )
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,wine,grapefruit' => ['you should choose something'] })
       end
     end
 
@@ -147,10 +141,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
 
         it 'returns a validation error with full names of the params' do
           validate
-          expect(last_response.status).to eq 400
-          expect(JSON.parse(last_response.body)).to eq(
-            'item[beer],item[wine],item[grapefruit]' => ['fail']
-          )
+          expect(last_response).to have_attributes(status: 400, parse_json_body: { 'item[beer],item[wine],item[grapefruit]' => ['fail'] })
         end
       end
     end
@@ -188,10 +179,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
 
         it 'returns a validation error with full names of the params' do
           validate
-          expect(last_response.status).to eq 400
-          expect(JSON.parse(last_response.body)).to eq(
-            'items[1][beer],items[1][wine],items[1][grapefruit]' => ['fail']
-          )
+          expect(last_response).to have_attributes(status: 400, parse_json_body: { 'items[1][beer],items[1][wine],items[1][grapefruit]' => ['fail'] })
         end
       end
     end
@@ -231,10 +219,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
 
         it 'returns a validation error with full names of the params' do
           validate
-          expect(last_response.status).to eq 400
-          expect(JSON.parse(last_response.body)).to eq(
-            'items[0][nested_items][0][beer],items[0][nested_items][0][wine],items[0][nested_items][0][grapefruit]' => ['fail']
-          )
+          expect(last_response).to have_attributes(status: 400, parse_json_body: { 'items[0][nested_items][0][beer],items[0][nested_items][0][wine],items[0][nested_items][0][grapefruit]' => ['fail'] })
         end
       end
     end
@@ -277,10 +262,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
 
         it 'returns a validation error for that element' do
           validate
-          expect(last_response.status).to eq 400
-          expect(JSON.parse(last_response.body)).to eq(
-            'items[1][meta][beer],items[1][meta][wine]' => ['are missing, at least one parameter must be provided']
-          )
+          expect(last_response).to have_attributes(status: 400, parse_json_body: { 'items[1][meta][beer],items[1][meta][wine]' => ['are missing, at least one parameter must be provided'] })
         end
       end
     end
@@ -344,10 +326,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
 
       it 'returns a validation error for an element sent empty' do
         validate
-        expect(last_response.status).to eq 400
-        expect(JSON.parse(last_response.body)).to eq(
-          'items[1][beer],items[1][wine]' => ['are missing, at least one parameter must be provided']
-        )
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'items[1][beer],items[1][wine]' => ['are missing, at least one parameter must be provided'] })
       end
     end
 
@@ -399,10 +378,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
 
       it 'returns a validation error with deduplicated names' do
         validate
-        expect(last_response.status).to eq 400
-        expect(JSON.parse(last_response.body)).to eq(
-          'beer,wine' => ['are missing, at least one parameter must be provided']
-        )
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,wine' => ['are missing, at least one parameter must be provided'] })
       end
     end
   end

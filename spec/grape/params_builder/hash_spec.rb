@@ -21,8 +21,7 @@ describe Grape::ParamsBuilder::Hash do
 
       it 'is of type Hash' do
         get '/'
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('Hash')
+        expect(last_response).to have_attributes(status: 200, body: 'Hash')
       end
     end
   end
@@ -41,8 +40,7 @@ describe Grape::ParamsBuilder::Hash do
 
       it 'is Hash' do
         get '/'
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('Hash')
+        expect(last_response).to have_attributes(status: 200, body: 'Hash')
       end
     end
 
@@ -61,16 +59,14 @@ describe Grape::ParamsBuilder::Hash do
       end
 
       get '/foo', 'a' => { b: { c: 'bar' }, 'd' => ['foo'] }
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('["bar", ["foo"]]')
+      expect(last_response).to have_attributes(status: 200, body: '["bar", ["foo"]]')
     end
 
     it 'symbolizes the keys of Hashes nested in Arrays of a body' do
       subject.post('/foo') { params.inspect }
 
       post '/foo', { 'a' => [[{ 'b' => 1 }], 'c'], 'd' => { 'e' => [{ 'f' => nil }] } }.to_json, 'CONTENT_TYPE' => 'application/json'
-      expect(last_response.status).to eq(201)
-      expect(last_response.body).to eq({ a: [[{ b: 1 }], 'c'], d: { e: [{ f: nil }] } }.inspect)
+      expect(last_response).to have_attributes(status: 201, body: eq({ a: [[{ b: 1 }], 'c'], d: { e: [{ f: nil }] } }.inspect))
     end
 
     it 'keeps an uploaded file as Rack hands it over' do
@@ -80,8 +76,7 @@ describe Grape::ParamsBuilder::Hash do
       subject.post('/foo') { [params[:file].keys.sort, params[:file][:tempfile].read] }
 
       post '/foo', file: Rack::Test::UploadedFile.new(StringIO.new('content'), 'text/plain', original_filename: 'a.txt')
-      expect(last_response.status).to eq(201)
-      expect(last_response.body).to eq('[[:filename, :head, :name, :tempfile, :type], "content"]')
+      expect(last_response).to have_attributes(status: 201, body: '[[:filename, :head, :name, :tempfile, :type], "content"]')
     end
 
     it 'symbolizes the params' do
@@ -95,8 +90,7 @@ describe Grape::ParamsBuilder::Hash do
       end
 
       get '/foo', a: 'bar'
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('["bar", nil]')
+      expect(last_response).to have_attributes(status: 200, body: '["bar", nil]')
     end
 
     describe 'params declared with String names' do
@@ -107,8 +101,7 @@ describe Grape::ParamsBuilder::Hash do
         subject.get('/foo') { params[:a] }
 
         get '/foo', a: 'bar'
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('bar')
+        expect(last_response).to have_attributes(status: 200, body: 'bar')
       end
 
       it 'validates an optional one' do
@@ -118,8 +111,7 @@ describe Grape::ParamsBuilder::Hash do
         subject.get('/foo') { params[:a].inspect }
 
         get '/foo', a: 'x'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('a is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'a is invalid')
       end
 
       it 'declares their values' do
@@ -141,8 +133,7 @@ describe Grape::ParamsBuilder::Hash do
         subject.get('/foo') { params[:a][:b] }
 
         get '/foo', a: { b: 'bar' }
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('bar')
+        expect(last_response).to have_attributes(status: 200, body: 'bar')
       end
 
       it 'finds the params of an Array scope' do
@@ -154,8 +145,7 @@ describe Grape::ParamsBuilder::Hash do
         subject.get('/foo') { params[:items].map { |item| item[:b] }.join(',') }
 
         get '/foo', items: [{ b: 'x' }, { b: 'y' }]
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('x,y')
+        expect(last_response).to have_attributes(status: 200, body: 'x,y')
       end
 
       it 'validates the params under a given' do
@@ -168,8 +158,7 @@ describe Grape::ParamsBuilder::Hash do
         subject.get('/foo') { 'ok' }
 
         get '/foo', a: 'x'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('b is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'b is missing')
       end
 
       it 'compares the param a same_as names' do
@@ -183,8 +172,7 @@ describe Grape::ParamsBuilder::Hash do
         expect(last_response.status).to eq(200)
 
         get '/foo', a: 'x', b: 'y'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('b is not the same as a')
+        expect(last_response).to have_attributes(status: 400, body: 'b is not the same as a')
       end
     end
 
@@ -196,8 +184,7 @@ describe Grape::ParamsBuilder::Hash do
       end
 
       get '/route_param/bar', foo: 'baz'
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('{"foo":"bar"}')
+      expect(last_response).to have_attributes(status: 200, body: '{"foo":"bar"}')
     end
 
     it 'does not overwrite route_param with a defined regular param if they have same name' do
@@ -213,8 +200,7 @@ describe Grape::ParamsBuilder::Hash do
       end
 
       get '/route_param/bar', foo: 'baz'
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('bar')
+      expect(last_response).to have_attributes(status: 200, body: 'bar')
     end
   end
 end

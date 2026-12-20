@@ -19,18 +19,15 @@ describe Grape::Validations do
 
       it 'validates when params is present' do
         get '/optional', a_number: 'string'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('a_number is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'a_number is invalid')
 
         get '/optional', a_number: 45
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('optional works!')
+        expect(last_response).to have_attributes(status: 200, body: 'optional works!')
       end
 
       it "doesn't validate when param not present" do
         get '/optional', a_number: nil, attachment: nil
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('optional works!')
+        expect(last_response).to have_attributes(status: 200, body: 'optional works!')
       end
 
       it 'adds to declared parameters' do
@@ -55,8 +52,7 @@ describe Grape::Validations do
         end
         subject.get('/with_message') { 'ok' }
         get '/with_message'
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('ok')
+        expect(last_response).to have_attributes(status: 200, body: 'ok')
       end
     end
 
@@ -87,20 +83,17 @@ describe Grape::Validations do
 
       it 'works when field_a and field_b are not present' do
         get '/optional'
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('optional with using works')
+        expect(last_response).to have_attributes(status: 200, body: 'optional with using works')
       end
 
       it 'works when field_a is present' do
         get '/optional', field_a: 'woof'
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('optional with using works')
+        expect(last_response).to have_attributes(status: 200, body: 'optional with using works')
       end
 
       it 'works when field_b is present' do
         get '/optional', field_b: 'woof'
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('optional with using works')
+        expect(last_response).to have_attributes(status: 200, body: 'optional with using works')
       end
     end
 
@@ -115,7 +108,7 @@ describe Grape::Validations do
 
       it 'leaves that field out of the declared params' do
         get '/', field_a: 'a', field_b: 'b'
-        expect(JSON.parse(last_response.body)).to eq('field_b' => 'b')
+        expect(last_response.parse_json_body).to eq('field_b' => 'b')
       end
     end
 
@@ -145,14 +138,12 @@ describe Grape::Validations do
 
       it 'errors when param not present' do
         get '/required'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('key is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'key is missing')
       end
 
       it "doesn't throw a missing param when param is present" do
         get '/required', key: 'cool'
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('required works')
+        expect(last_response).to have_attributes(status: 200, body: 'required works')
       end
 
       it 'adds to declared parameters' do
@@ -170,8 +161,7 @@ describe Grape::Validations do
 
       it 'works when required field is present but nil' do
         put '/required', { key: nil }.to_json, 'CONTENT_TYPE' => 'application/json'
-        expect(last_response.status).to eq(200)
-        expect(JSON.parse(last_response.body)).to eq('key' => nil)
+        expect(last_response).to have_attributes(status: 200, parse_json_body: { 'key' => nil })
       end
     end
 
@@ -223,10 +213,10 @@ describe Grape::Validations do
       it 'validates correctly in deep nested params' do
         put '/required', request_params.to_json, 'CONTENT_TYPE' => 'application/json'
 
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq(
-          'first_level[second_level][1][third_level][0][value] is invalid, ' \
-          'first_level[second_level][1][third_level][1][fourth_level][0][value] is missing'
+        expect(last_response).to have_attributes(
+          status: 400,
+          body: 'first_level[second_level][1][third_level][0][value] is invalid, ' \
+                'first_level[second_level][1][third_level][1][fourth_level][0][value] is missing'
         )
       end
     end
@@ -253,20 +243,17 @@ describe Grape::Validations do
 
       it 'validates an empty element sent with others' do
         post '/', { items: [{ subs: [{}, { x: 1 }] }] }.to_json, 'CONTENT_TYPE' => 'application/json'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('items[0][subs][0][x] is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'items[0][subs][0][x] is missing')
       end
 
       it 'rejects a blank element that is not a Hash sent with others' do
         post '/', { items: [{ subs: [{ x: 1 }, nil] }] }.to_json, 'CONTENT_TYPE' => 'application/json'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('items[0][subs][1] is invalid, items[0][subs][1][x] is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'items[0][subs][1] is invalid, items[0][subs][1][x] is missing')
       end
 
       it 'still validates an element that is not empty' do
         post '/', { items: [{ subs: [{ y: 1 }, { x: 1 }] }] }.to_json, 'CONTENT_TYPE' => 'application/json'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('items[0][subs][0][x] is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'items[0][subs][0][x] is missing')
       end
     end
 
@@ -289,8 +276,7 @@ describe Grape::Validations do
         body = { a: [{ b: { c: [{ d: 'x' }, {}] } }, { b: { c: [{ d: 'x' }] } }, { b: { c: [{}] } }] }
         post '/', body.to_json, 'CONTENT_TYPE' => 'application/json'
 
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('a[0][b][c][1][d] is missing, a[2][b][c][0][d] is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'a[0][b][c][1][d] is missing, a[2][b][c][0][d] is missing')
       end
     end
 
@@ -310,16 +296,14 @@ describe Grape::Validations do
         body = { points: [{ location: [{ id: 1 }] }, { location: [{ id: 1 }, { id: 2 }] }, { location: 0 }] }
         post '/', body.to_json, 'CONTENT_TYPE' => 'application/json'
 
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('points[2][location] is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'points[2][location] is invalid')
       end
 
       it 'reports one left out under its own name only' do
         body = { points: [{ location: [{ id: 1 }, { id: 2 }] }, {}] }
         post '/', body.to_json, 'CONTENT_TYPE' => 'application/json'
 
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('points[1][location] is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'points[1][location] is missing')
       end
     end
 
@@ -354,14 +338,12 @@ describe Grape::Validations do
 
       it 'errors when required_field is not present' do
         get '/required'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('required_field is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'required_field is missing')
       end
 
       it 'works when required_field is present' do
         get '/required', required_field: 'woof'
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('required works')
+        expect(last_response).to have_attributes(status: 200, body: 'required works')
       end
     end
 
@@ -395,14 +377,12 @@ describe Grape::Validations do
 
       it 'errors when required_field is not present' do
         get '/required'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('required_field is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'required_field is missing')
       end
 
       it 'works when required_field is present' do
         get '/required', required_field: 'woof'
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('required works')
+        expect(last_response).to have_attributes(status: 200, body: 'required works')
       end
     end
 
@@ -422,14 +402,12 @@ describe Grape::Validations do
 
       it 'works when the documented fields are present' do
         get '/things', id: '1', password: 'secret'
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('things works')
+        expect(last_response).to have_attributes(status: 200, body: 'things works')
       end
 
       it 'errors when a documented field is not present' do
         get '/things', password: 'secret'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('id is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'id is missing')
       end
     end
 
@@ -487,30 +465,25 @@ describe Grape::Validations do
 
       it 'errors when param not present' do
         get '/required'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('items is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'items is missing')
       end
 
       it 'errors when param is not an Array' do
         get '/required', items: 'hello'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('items is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'items is invalid')
 
         get '/required', items: { key: 'foo' }
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('items is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'items is invalid')
       end
 
       it "doesn't throw a missing param when param is present" do
         get '/required', items: [{ key: 'hello' }, { key: 'world' }]
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('required works')
+        expect(last_response).to have_attributes(status: 200, body: 'required works')
       end
 
       it "doesn't throw a missing param when param is present but empty" do
         put '/required', { items: [] }.to_json, 'CONTENT_TYPE' => 'application/json'
-        expect(last_response.status).to eq(200)
-        expect(JSON.parse(last_response.body)).to eq('items' => [])
+        expect(last_response).to have_attributes(status: 200, parse_json_body: { 'items' => [] })
       end
 
       it 'adds to declared parameters' do
@@ -546,8 +519,7 @@ describe Grape::Validations do
 
       it 'does not output index [0] for Hash types' do
         get '/required', cats: ['Garfield'], items: { foo: 'bar' }
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('items[key] is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'items[key] is missing')
       end
     end
 
@@ -565,30 +537,25 @@ describe Grape::Validations do
 
       it 'errors when param not present' do
         get '/required'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('items is missing, items[key] is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'items is missing, items[key] is missing')
       end
 
       it 'errors when nested param not present' do
         get '/required', items: { foo: 'bar' }
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('items[key] is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'items[key] is missing')
       end
 
       it 'errors when param is not a Hash' do
         get '/required', items: 'hello'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('items is invalid, items[key] is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'items is invalid, items[key] is missing')
 
         get '/required', items: [{ key: 'foo' }]
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('items is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'items is invalid')
       end
 
       it "doesn't throw a missing param when param is present" do
         get '/required', items: { key: 'hello' }
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('required works')
+        expect(last_response).to have_attributes(status: 200, body: 'required works')
       end
 
       it 'adds to declared parameters' do
@@ -621,8 +588,7 @@ describe Grape::Validations do
 
       it 'passes over an element that left the block out' do
         post '/', { order: [{}, { items: { sku: 'A' } }] }.to_json, 'CONTENT_TYPE' => 'application/json'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('order is invalid, order[items] is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'order is invalid, order[items] is invalid')
       end
     end
 
@@ -640,18 +606,15 @@ describe Grape::Validations do
 
       it 'errors when param is not a Hash' do
         get '/required', items: 'not a hash'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('items is invalid, items[key] is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'items is invalid, items[key] is missing')
 
         get '/required', items: [{ key: 'hash in array' }]
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('items is invalid, items[key] does not have a valid value')
+        expect(last_response).to have_attributes(status: 400, body: 'items is invalid, items[key] does not have a valid value')
       end
 
       it 'works when all params match' do
         get '/required', items: { key: 'a' }
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('required works')
+        expect(last_response).to have_attributes(status: 200, body: 'required works')
       end
     end
 
@@ -669,14 +632,12 @@ describe Grape::Validations do
 
       it 'errors when param not present' do
         get '/required'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('items is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'items is missing')
       end
 
       it "doesn't throw a missing param when param is present" do
         get '/required', items: [{ key: 'hello' }]
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('required works')
+        expect(last_response).to have_attributes(status: 200, body: 'required works')
       end
 
       it 'adds to declared parameters' do
@@ -799,8 +760,7 @@ describe Grape::Validations do
           { name: 'John', parents: [{ name: 'Jane' }, { name: 'Bob' }] },
           { name: 'Joe', parents: [{ name: 'Josie' }] }
         ]
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('within array works')
+        expect(last_response).to have_attributes(status: 200, body: 'within array works')
       end
 
       it 'errors when a parameter is not present' do
@@ -810,8 +770,7 @@ describe Grape::Validations do
         ]
         # NOTE: with body parameters in json or XML or similar this
         # should actually fail with: children[parents][name] is missing.
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('children[1][parents] is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'children[1][parents] is missing')
       end
 
       it 'errors when a parameter is not present in array within array' do
@@ -820,8 +779,7 @@ describe Grape::Validations do
           { name: 'Job', parents: [{ name: 'Bill' }, { name: '' }] }
         ]
 
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('children[1][parents][1][name] is empty')
+        expect(last_response).to have_attributes(status: 400, body: 'children[1][parents][1][name] is empty')
       end
 
       it 'handle errors for all array elements' do
@@ -830,10 +788,10 @@ describe Grape::Validations do
           { name: 'Job', parents: [] }
         ]
 
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq(
-          'children[0][parents][0][name] is missing, ' \
-          'children[1][parents][0][name] is missing'
+        expect(last_response).to have_attributes(
+          status: 400,
+          body: 'children[0][parents][0][name] is missing, ' \
+                'children[1][parents][0][name] is missing'
         )
       end
 
@@ -841,26 +799,21 @@ describe Grape::Validations do
         # NOTE: with body parameters in json or XML or similar this
         # should actually return 200, since an empty array is valid.
         get '/within_array', children: []
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('children[0][name] is missing, children[0][parents] is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'children[0][name] is missing, children[0][parents] is missing')
 
         get '/within_array', children: [{ name: 'Jay' }]
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('children[0][parents] is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'children[0][parents] is missing')
       end
 
       it 'errors when param is not an Array' do
         get '/within_array', children: 'hello'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('children is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'children is invalid')
 
         get '/within_array', children: { name: 'foo' }
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('children is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'children is invalid')
 
         get '/within_array', children: [{ name: 'Jay', parents: { name: 'Fred' } }]
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('children[0][parents] is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'children[0][parents] is invalid')
       end
     end
 
@@ -906,12 +859,10 @@ describe Grape::Validations do
 
       it 'requires defaults to Array type' do
         get '/req', planets: 'Jupiter, Saturn'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('planets is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'planets is invalid')
 
         get '/req', planets: { name: 'Jupiter' }
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('planets is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'planets is invalid')
 
         get '/req', planets: [{ name: 'Venus' }, { name: 'Mars' }]
         expect(last_response.status).to eq(200)
@@ -922,12 +873,10 @@ describe Grape::Validations do
 
       it 'optional defaults to Array type' do
         get '/opt', name: 'Jupiter', moons: 'Europa, Ganymede'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('moons is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'moons is invalid')
 
         get '/opt', name: 'Jupiter', moons: { name: 'Ganymede' }
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('moons is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'moons is invalid')
 
         get '/opt', name: 'Jupiter', moons: [{ name: 'Io' }, { name: 'Callisto' }]
         expect(last_response.status).to eq(200)
@@ -941,12 +890,10 @@ describe Grape::Validations do
 
       it 'group defaults to Array type' do
         get '/grp', stars: 'Sun'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('stars is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'stars is invalid')
 
         get '/grp', stars: { name: 'Sun' }
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('stars is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'stars is invalid')
 
         get '/grp', stars: [{ name: 'Sun' }]
         expect(last_response.status).to eq(200)
@@ -976,8 +923,7 @@ describe Grape::Validations do
           { name: 'John', parents: [{ name: 'Jane' }, { name: 'Bob' }] },
           { name: 'Joe', parents: [{ name: 'Josie' }] }
         ]
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('within array works')
+        expect(last_response).to have_attributes(status: 200, body: 'within array works')
       end
 
       it 'errors when a parameter is not present' do
@@ -985,16 +931,14 @@ describe Grape::Validations do
           { name: 'Jim', parents: [{}] },
           { name: 'Job', parents: [{ name: 'Joy' }] }
         ]
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('children[0][parents][0][name] is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'children[0][parents][0][name] is missing')
       end
 
       it 'safely handles empty arrays and blank parameters' do
         put_with_json '/within_array', children: []
         expect(last_response.status).to eq(200)
         put_with_json '/within_array', children: [{ name: 'Jay' }]
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('children[0][parents] is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'children[0][parents] is missing')
       end
     end
 
@@ -1012,20 +956,17 @@ describe Grape::Validations do
 
       it "doesn't throw a missing param when the group isn't present" do
         get '/optional_group'
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('optional group works')
+        expect(last_response).to have_attributes(status: 200, body: 'optional group works')
       end
 
       it "doesn't throw a missing param when both group and param are given" do
         get '/optional_group', items: [{ key: 'foo' }]
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('optional group works')
+        expect(last_response).to have_attributes(status: 200, body: 'optional group works')
       end
 
       it 'errors when group is present, but required param is not' do
         get '/optional_group', items: [{ not_key: 'foo' }]
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('items[0][key] is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'items[0][key] is missing')
       end
 
       it 'validates the elements that are empty when others are not' do
@@ -1037,8 +978,7 @@ describe Grape::Validations do
         subject.post('/optional_group') { 'optional group works' }
 
         post_with_json '/optional_group', items: [{}, { not_key: 'foo' }]
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('items[0][key] is missing, items[1][key] is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'items[0][key] is missing, items[1][key] is missing')
       end
 
       it 'rejects the blank elements that are not a Hash when others are not blank' do
@@ -1051,8 +991,7 @@ describe Grape::Validations do
 
         [[{ key: 'a' }, nil], [{ key: 'a' }, ''], [{ key: 'a' }, []]].each do |items|
           post_with_json('/optional_group', items:)
-          expect(last_response.status).to eq(400)
-          expect(last_response.body).to start_with('items[1] is invalid, items[1][key] is missing')
+          expect(last_response).to have_attributes(status: 400, body: start_with('items[1] is invalid, items[1][key] is missing'))
         end
       end
 
@@ -1065,14 +1004,12 @@ describe Grape::Validations do
         subject.post('/optional_group') { 'optional group works' }
 
         post_with_json '/optional_group', items: [{ key: 'a' }, 'b', 3]
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('items[1] is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'items[1] is invalid')
       end
 
       it 'rejects an element holding an invalid byte instead of raising' do
         get '/optional_group', items: ["\xFF"]
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to start_with('items[0] is invalid')
+        expect(last_response).to have_attributes(status: 400, body: start_with('items[0] is invalid'))
       end
 
       it "doesn't validate the group when every element is blank" do
@@ -1084,18 +1021,15 @@ describe Grape::Validations do
         subject.post('/optional_group') { 'optional group works' }
 
         post_with_json '/optional_group', items: [false, ' ']
-        expect(last_response.status).to eq(201)
-        expect(last_response.body).to eq('optional group works')
+        expect(last_response).to have_attributes(status: 201, body: 'optional group works')
       end
 
       it "errors when param is present but isn't an Array" do
         get '/optional_group', items: 'hello'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('items is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'items is invalid')
 
         get '/optional_group', items: { key: 'foo' }
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('items is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'items is invalid')
       end
 
       it 'adds to declared parameters' do
@@ -1128,42 +1062,34 @@ describe Grape::Validations do
 
       it 'does no internal validations if the outer group is blank' do
         get '/nested_optional_group'
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('nested optional group works')
+        expect(last_response).to have_attributes(status: 200, body: 'nested optional group works')
       end
 
       it 'does internal validations if the outer group is present' do
         get '/nested_optional_group', items: [{ key: 'foo' }]
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('items[0][required_subitems] is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'items[0][required_subitems] is missing')
 
         get '/nested_optional_group', items: [{ key: 'foo', required_subitems: [{ value: 'bar' }] }]
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('nested optional group works')
+        expect(last_response).to have_attributes(status: 200, body: 'nested optional group works')
       end
 
       it 'handles deep nesting' do
         get '/nested_optional_group', items: [{ key: 'foo', required_subitems: [{ value: 'bar' }], optional_subitems: [{ not_value: 'baz' }] }]
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('items[0][optional_subitems][0][value] is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'items[0][optional_subitems][0][value] is missing')
 
         get '/nested_optional_group', items: [{ key: 'foo', required_subitems: [{ value: 'bar' }], optional_subitems: [{ value: 'baz' }] }]
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('nested optional group works')
+        expect(last_response).to have_attributes(status: 200, body: 'nested optional group works')
       end
 
       it 'handles validation within arrays' do
         get '/nested_optional_group', items: [{ key: 'foo' }]
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('items[0][required_subitems] is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'items[0][required_subitems] is missing')
 
         get '/nested_optional_group', items: [{ key: 'foo', required_subitems: [{ value: 'bar' }] }]
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('nested optional group works')
+        expect(last_response).to have_attributes(status: 200, body: 'nested optional group works')
 
         get '/nested_optional_group', items: [{ key: 'foo', required_subitems: [{ value: 'bar' }], optional_subitems: [{ not_value: 'baz' }] }]
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('items[0][optional_subitems][0][value] is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'items[0][optional_subitems][0][value] is missing')
       end
 
       it 'adds to declared parameters' do
@@ -1216,8 +1142,7 @@ describe Grape::Validations do
           }
 
           get '/validate_required_arrays_under_optional_arrays', data
-          expect(last_response.body).to eq('validate_required_arrays_under_optional_arrays works!')
-          expect(last_response.status).to eq(200)
+          expect(last_response).to have_attributes(status: 200, body: 'validate_required_arrays_under_optional_arrays works!')
         end
 
         it 'simplest example using Array -> Array -> Hash -> String' do
@@ -1242,8 +1167,7 @@ describe Grape::Validations do
           }
 
           get '/validate_required_arrays_under_optional_arrays', data
-          expect(last_response.body).to eq('validate_required_arrays_under_optional_arrays works!')
-          expect(last_response.status).to eq(200)
+          expect(last_response).to have_attributes(status: 200, body: 'validate_required_arrays_under_optional_arrays works!')
         end
 
         it 'simplest example using Array -> Hash -> String' do
@@ -1268,8 +1192,7 @@ describe Grape::Validations do
           }
 
           get '/validate_required_arrays_under_optional_arrays', data
-          expect(last_response.body).to eq('validate_required_arrays_under_optional_arrays works!')
-          expect(last_response.status).to eq(200)
+          expect(last_response).to have_attributes(status: 200, body: 'validate_required_arrays_under_optional_arrays works!')
         end
 
         it 'correctly indexes invalida data' do
@@ -1295,8 +1218,7 @@ describe Grape::Validations do
           }
 
           get '/correctly_indexes', data
-          expect(last_response.body).to eq('orders[1][drugs][1][quantity] is missing')
-          expect(last_response.status).to eq(400)
+          expect(last_response).to have_attributes(status: 400, body: 'orders[1][drugs][1][quantity] is missing')
         end
 
         context 'multiple levels of optional and requires settings' do
@@ -1342,8 +1264,7 @@ describe Grape::Validations do
             }
 
             get '/multi_level', data
-            expect(last_response.body).to eq('multi_level works!')
-            expect(last_response.status).to eq(200)
+            expect(last_response).to have_attributes(status: 200, body: 'multi_level works!')
           end
 
           it 'with invalid data' do
@@ -1400,8 +1321,7 @@ describe Grape::Validations do
         }
 
         get '/exactly_one_of', data
-        expect(last_response.body).to eq('exactly_one_of works!')
-        expect(last_response.status).to eq(200)
+        expect(last_response).to have_attributes(status: 200, body: 'exactly_one_of works!')
       end
 
       it 'at_least_one_of' do
@@ -1428,8 +1348,7 @@ describe Grape::Validations do
         }
 
         get '/at_least_one_of', data
-        expect(last_response.body).to eq('at_least_one_of works!')
-        expect(last_response.status).to eq(200)
+        expect(last_response).to have_attributes(status: 200, body: 'at_least_one_of works!')
       end
 
       it 'all_or_none_of' do
@@ -1456,8 +1375,7 @@ describe Grape::Validations do
         }
 
         get '/all_or_none_of', data
-        expect(last_response.body).to eq('all_or_none_of works!')
-        expect(last_response.status).to eq(200)
+        expect(last_response).to have_attributes(status: 200, body: 'all_or_none_of works!')
       end
     end
 
@@ -1474,8 +1392,7 @@ describe Grape::Validations do
 
       it 'throws the validation errors' do
         get '/two_required'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to include('yolo is missing')
+        expect(last_response).to have_attributes(status: 400, body: include('yolo is missing'))
         expect(last_response.body).to include('swag is missing')
       end
     end
@@ -1512,18 +1429,15 @@ describe Grape::Validations do
 
         it 'validates when param is present' do
           get '/optional_custom', custom: 'im custom'
-          expect(last_response.status).to eq(200)
-          expect(last_response.body).to eq('optional with custom works!')
+          expect(last_response).to have_attributes(status: 200, body: 'optional with custom works!')
 
           get '/optional_custom', custom: 'im wrong'
-          expect(last_response.status).to eq(400)
-          expect(last_response.body).to eq('custom is not custom!')
+          expect(last_response).to have_attributes(status: 400, body: 'custom is not custom!')
         end
 
         it "skips validation when parameter isn't present" do
           get '/optional_custom'
-          expect(last_response.status).to eq(200)
-          expect(last_response.body).to eq('optional with custom works!')
+          expect(last_response).to have_attributes(status: 200, body: 'optional with custom works!')
         end
 
         it 'validates with custom validator when param present and incorrect type' do
@@ -1532,8 +1446,7 @@ describe Grape::Validations do
           end
 
           get '/optional_custom', custom: 123
-          expect(last_response.status).to eq(400)
-          expect(last_response.body).to eq('custom is not custom!')
+          expect(last_response).to have_attributes(status: 400, body: 'custom is not custom!')
         end
       end
 
@@ -1564,26 +1477,22 @@ describe Grape::Validations do
 
         it 'reports the param missing without calling the validator' do
           post '/alpha_numeric'
-          expect(last_response.status).to eq(400)
-          expect(last_response.body).to eq('text is missing')
+          expect(last_response).to have_attributes(status: 400, body: 'text is missing')
         end
 
         it 'reports it missing from an element of an Array without calling the validator' do
           post '/alpha_numeric', { text: 'abc', items: [{ code: 'x1' }, { other: 1 }] }.to_json, 'CONTENT_TYPE' => 'application/json'
-          expect(last_response.status).to eq(400)
-          expect(last_response.body).to eq('items[1][code] is missing')
+          expect(last_response).to have_attributes(status: 400, body: 'items[1][code] is missing')
         end
 
         it 'reports an element that is not a Hash without calling the validator' do
           post '/alpha_numeric', { text: 'abc', items: ['x'] }.to_json, 'CONTENT_TYPE' => 'application/json'
-          expect(last_response.status).to eq(400)
-          expect(last_response.body).to eq('items[0] is invalid, items[0][code] is missing')
+          expect(last_response).to have_attributes(status: 400, body: 'items[0] is invalid, items[0][code] is missing')
         end
 
         it 'calls the validator when the param is present' do
           post '/alpha_numeric', text: 'a b'
-          expect(last_response.status).to eq(400)
-          expect(last_response.body).to eq('text must consist of alpha-numeric characters')
+          expect(last_response).to have_attributes(status: 400, body: 'text must consist of alpha-numeric characters')
         end
       end
 
@@ -1599,18 +1508,15 @@ describe Grape::Validations do
 
         it 'validates when param is present' do
           get '/required_custom', custom: 'im wrong, validate me'
-          expect(last_response.status).to eq(400)
-          expect(last_response.body).to eq('custom is not custom!')
+          expect(last_response).to have_attributes(status: 400, body: 'custom is not custom!')
 
           get '/required_custom', custom: 'im custom'
-          expect(last_response.status).to eq(200)
-          expect(last_response.body).to eq('required with custom works!')
+          expect(last_response).to have_attributes(status: 200, body: 'required with custom works!')
         end
 
         it 'reports a param that is not present as missing, without calling the validator' do
           get '/required_custom'
-          expect(last_response.status).to eq(400)
-          expect(last_response.body).to eq('custom is missing')
+          expect(last_response).to have_attributes(status: 400, body: 'custom is missing')
         end
 
         context 'nested namespaces' do
@@ -1657,26 +1563,22 @@ describe Grape::Validations do
 
           specify 'the parent namespace uses the validator' do
             get '/nested/one', custom: 'im wrong, validate me'
-            expect(last_response.status).to eq(400)
-            expect(last_response.body).to eq('custom is not custom!')
+            expect(last_response).to have_attributes(status: 400, body: 'custom is not custom!')
           end
 
           specify 'the nested namespace inherits the custom validator' do
             get '/nested/nested/two', custom: 'im wrong, validate me'
-            expect(last_response.status).to eq(400)
-            expect(last_response.body).to eq('custom is not custom!')
+            expect(last_response).to have_attributes(status: 400, body: 'custom is not custom!')
           end
 
           specify 'peer namespaces does not have the validator' do
             get '/peer/one', custom: 'im not validated'
-            expect(last_response.status).to eq(200)
-            expect(last_response.body).to eq('no validation required')
+            expect(last_response).to have_attributes(status: 200, body: 'no validation required')
           end
 
           specify 'namespaces nested in peers should also not have the validator' do
             get '/peer/nested/two', custom: 'im not validated'
-            expect(last_response.status).to eq(200)
-            expect(last_response.body).to eq('no validation required')
+            expect(last_response).to have_attributes(status: 200, body: 'no validation required')
           end
 
           specify 'when nested, specifying a route should clear out the validations for deeper nested params' do
@@ -1716,12 +1618,10 @@ describe Grape::Validations do
 
         it 'validates param with custom validator with options' do
           get '/optional_custom', custom: 'im custom with options'
-          expect(last_response.status).to eq(200)
-          expect(last_response.body).to eq('optional with custom works!')
+          expect(last_response).to have_attributes(status: 200, body: 'optional with custom works!')
 
           get '/optional_custom', custom: 'im wrong'
-          expect(last_response.status).to eq(400)
-          expect(last_response.body).to eq('custom is not custom with options!')
+          expect(last_response).to have_attributes(status: 400, body: 'custom is not custom with options!')
         end
       end
     end
@@ -1797,26 +1697,22 @@ describe Grape::Validations do
 
         it 'returns defaults' do
           get '/order'
-          expect(last_response.status).to eq(200)
-          expect(last_response.body).to eq({ order: :asc, order_by: :created_at }.to_json)
+          expect(last_response).to have_attributes(status: 200, body: { order: :asc, order_by: :created_at }.to_json)
         end
 
         it 'overrides default value for order' do
           get '/order?order=desc'
-          expect(last_response.status).to eq(200)
-          expect(last_response.body).to eq({ order: :desc, order_by: :created_at }.to_json)
+          expect(last_response).to have_attributes(status: 200, body: { order: :desc, order_by: :created_at }.to_json)
         end
 
         it 'overrides default value for order_by' do
           get '/order?order_by=name'
-          expect(last_response.status).to eq(200)
-          expect(last_response.body).to eq({ order: :asc, order_by: :name }.to_json)
+          expect(last_response).to have_attributes(status: 200, body: { order: :asc, order_by: :name }.to_json)
         end
 
         it 'fails with invalid value' do
           get '/order?order=invalid'
-          expect(last_response.status).to eq(400)
-          expect(last_response.body).to eq('{"error":"order does not have a valid value"}')
+          expect(last_response).to have_attributes(status: 400, body: '{"error":"order does not have a valid value"}')
         end
       end
     end
@@ -1842,8 +1738,7 @@ describe Grape::Validations do
       it 'passes the keyword argument to the block' do
         get '/shared_params'
 
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq({ param: 'value' }.to_json)
+        expect(last_response).to have_attributes(status: 200, body: { param: 'value' }.to_json)
       end
     end
 
@@ -1889,20 +1784,17 @@ describe Grape::Validations do
         context 'with a custom validation message' do
           it 'errors when any one is present' do
             get '/custom_message/all_or_none', beer: 'string'
-            expect(last_response.status).to eq(400)
-            expect(last_response.body).to eq 'beer, wine, juice all params are required or none is required'
+            expect(last_response).to have_attributes(status: 400, body: 'beer, wine, juice all params are required or none is required')
           end
 
           it 'works when all params are present' do
             get '/custom_message/all_or_none', beer: 'string', wine: 'anotherstring', juice: 'anotheranotherstring'
-            expect(last_response.status).to eq(200)
-            expect(last_response.body).to eq 'all_or_none works!'
+            expect(last_response).to have_attributes(status: 200, body: 'all_or_none works!')
           end
 
           it 'works when none are present' do
             get '/custom_message/all_or_none'
-            expect(last_response.status).to eq(200)
-            expect(last_response.body).to eq 'all_or_none works!'
+            expect(last_response).to have_attributes(status: 200, body: 'all_or_none works!')
           end
         end
       end
@@ -1924,8 +1816,7 @@ describe Grape::Validations do
               end
             end
             get '/custom_message/mutually_exclusive', beer: 'string', wine: 'anotherstring'
-            expect(last_response.status).to eq(400)
-            expect(last_response.body).to eq 'beer, wine are mutually exclusive cannot pass both params'
+            expect(last_response).to have_attributes(status: 400, body: 'beer, wine are mutually exclusive cannot pass both params')
           end
         end
 
@@ -1941,8 +1832,7 @@ describe Grape::Validations do
           end
 
           get '/mutually_exclusive', beer: 'string', wine: 'anotherstring'
-          expect(last_response.status).to eq(400)
-          expect(last_response.body).to eq 'beer, wine are mutually exclusive'
+          expect(last_response).to have_attributes(status: 400, body: 'beer, wine are mutually exclusive')
         end
       end
 
@@ -1970,9 +1860,10 @@ describe Grape::Validations do
               end
             end
             get '/custom_message/mutually_exclusive', beer: 'true', wine: 'true', nested: { scotch: 'true', aquavit: 'true' }, nested2: [{ scotch2: 'true' }, { scotch2: 'true', aquavit2: 'true' }]
-            expect(last_response.status).to eq(400)
-            expect(last_response.body).to eq(
-              'beer, wine are mutually exclusive pass only one, nested[scotch], nested[aquavit] are mutually exclusive pass only one, nested2[1][scotch2], nested2[1][aquavit2] are mutually exclusive pass only one'
+            expect(last_response).to have_attributes(
+              status: 400,
+              body: 'beer, wine are mutually exclusive pass only one, nested[scotch], nested[aquavit] are mutually exclusive pass only one, ' \
+                    'nested2[1][scotch2], nested2[1][aquavit2] are mutually exclusive pass only one'
             )
           end
         end
@@ -1998,8 +1889,10 @@ describe Grape::Validations do
           end
 
           get '/mutually_exclusive', beer: 'true', wine: 'true', nested: { scotch: 'true', aquavit: 'true' }, nested2: [{ scotch2: 'true' }, { scotch2: 'true', aquavit2: 'true' }]
-          expect(last_response.status).to eq(400)
-          expect(last_response.body).to eq 'beer, wine are mutually exclusive, nested[scotch], nested[aquavit] are mutually exclusive, nested2[1][scotch2], nested2[1][aquavit2] are mutually exclusive'
+          expect(last_response).to have_attributes(
+            status: 400,
+            body: 'beer, wine are mutually exclusive, nested[scotch], nested[aquavit] are mutually exclusive, nested2[1][scotch2], nested2[1][aquavit2] are mutually exclusive'
+          )
         end
       end
 
@@ -2054,8 +1947,7 @@ describe Grape::Validations do
           end
 
           post '/mutually_exclusive', wine: '2015 sauvignon'
-          expect(last_response.status).to eq(400)
-          expect(last_response.body).to eq 'wine is invalid'
+          expect(last_response).to have_attributes(status: 400, body: 'wine is invalid')
         end
       end
     end
@@ -2089,39 +1981,33 @@ describe Grape::Validations do
         context 'with a custom validation message' do
           it 'errors when none are present' do
             get '/custom_message/exactly_one_of'
-            expect(last_response.status).to eq(400)
-            expect(last_response.body).to eq 'beer, wine, juice are missing, exactly one parameter is required'
+            expect(last_response).to have_attributes(status: 400, body: 'beer, wine, juice are missing, exactly one parameter is required')
           end
 
           it 'succeeds when one is present' do
             get '/custom_message/exactly_one_of', beer: 'string'
-            expect(last_response.status).to eq(200)
-            expect(last_response.body).to eq 'exactly_one_of works!'
+            expect(last_response).to have_attributes(status: 200, body: 'exactly_one_of works!')
           end
 
           it 'errors when two or more are present' do
             get '/custom_message/exactly_one_of', beer: 'string', wine: 'anotherstring'
-            expect(last_response.status).to eq(400)
-            expect(last_response.body).to eq 'beer, wine are missing, exactly one parameter is required'
+            expect(last_response).to have_attributes(status: 400, body: 'beer, wine are missing, exactly one parameter is required')
           end
         end
 
         it 'errors when none are present' do
           get '/exactly_one_of'
-          expect(last_response.status).to eq(400)
-          expect(last_response.body).to eq 'beer, wine, juice are missing, exactly one parameter must be provided'
+          expect(last_response).to have_attributes(status: 400, body: 'beer, wine, juice are missing, exactly one parameter must be provided')
         end
 
         it 'succeeds when one is present' do
           get '/exactly_one_of', beer: 'string'
-          expect(last_response.status).to eq(200)
-          expect(last_response.body).to eq 'exactly_one_of works!'
+          expect(last_response).to have_attributes(status: 200, body: 'exactly_one_of works!')
         end
 
         it 'errors when two or more are present' do
           get '/exactly_one_of', beer: 'string', wine: 'anotherstring'
-          expect(last_response.status).to eq(400)
-          expect(last_response.body).to eq 'beer, wine are mutually exclusive'
+          expect(last_response).to have_attributes(status: 400, body: 'beer, wine are mutually exclusive')
         end
       end
 
@@ -2148,20 +2034,17 @@ describe Grape::Validations do
 
         it 'errors when none are present' do
           get '/exactly_one_of_nested'
-          expect(last_response.status).to eq(400)
-          expect(last_response.body).to eq 'nested is missing, nested[beer_nested], nested[wine_nested], nested[juice_nested] are missing, exactly one parameter must be provided'
+          expect(last_response).to have_attributes(status: 400, body: 'nested is missing, nested[beer_nested], nested[wine_nested], nested[juice_nested] are missing, exactly one parameter must be provided')
         end
 
         it 'succeeds when one is present' do
           get '/exactly_one_of_nested', nested: { beer_nested: 'string' }
-          expect(last_response.status).to eq(200)
-          expect(last_response.body).to eq 'exactly_one_of works!'
+          expect(last_response).to have_attributes(status: 200, body: 'exactly_one_of works!')
         end
 
         it 'errors when two or more are present' do
           get '/exactly_one_of_nested', nested: { beer_nested: 'string' }, nested2: [{ beer_nested2: 'string', wine_nested2: 'anotherstring' }]
-          expect(last_response.status).to eq(400)
-          expect(last_response.body).to eq 'nested2[0][beer_nested2], nested2[0][wine_nested2] are mutually exclusive'
+          expect(last_response).to have_attributes(status: 400, body: 'nested2[0][beer_nested2], nested2[0][wine_nested2] are mutually exclusive')
         end
       end
     end
@@ -2195,39 +2078,33 @@ describe Grape::Validations do
         context 'with a custom validation message' do
           it 'errors when none are present' do
             get '/custom_message/at_least_one_of'
-            expect(last_response.status).to eq(400)
-            expect(last_response.body).to eq 'beer, wine, juice are missing, please specify at least one param'
+            expect(last_response).to have_attributes(status: 400, body: 'beer, wine, juice are missing, please specify at least one param')
           end
 
           it 'does not error when one is present' do
             get '/custom_message/at_least_one_of', beer: 'string'
-            expect(last_response.status).to eq(200)
-            expect(last_response.body).to eq 'at_least_one_of works!'
+            expect(last_response).to have_attributes(status: 200, body: 'at_least_one_of works!')
           end
 
           it 'does not error when two are present' do
             get '/custom_message/at_least_one_of', beer: 'string', wine: 'string'
-            expect(last_response.status).to eq(200)
-            expect(last_response.body).to eq 'at_least_one_of works!'
+            expect(last_response).to have_attributes(status: 200, body: 'at_least_one_of works!')
           end
         end
 
         it 'errors when none are present' do
           get '/at_least_one_of'
-          expect(last_response.status).to eq(400)
-          expect(last_response.body).to eq 'beer, wine, juice are missing, at least one parameter must be provided'
+          expect(last_response).to have_attributes(status: 400, body: 'beer, wine, juice are missing, at least one parameter must be provided')
         end
 
         it 'does not error when one is present' do
           get '/at_least_one_of', beer: 'string'
-          expect(last_response.status).to eq(200)
-          expect(last_response.body).to eq 'at_least_one_of works!'
+          expect(last_response).to have_attributes(status: 200, body: 'at_least_one_of works!')
         end
 
         it 'does not error when two are present' do
           get '/at_least_one_of', beer: 'string', wine: 'string'
-          expect(last_response.status).to eq(200)
-          expect(last_response.body).to eq 'at_least_one_of works!'
+          expect(last_response).to have_attributes(status: 200, body: 'at_least_one_of works!')
         end
       end
 
@@ -2254,20 +2131,17 @@ describe Grape::Validations do
 
         it 'errors when none are present' do
           get '/at_least_one_of_nested'
-          expect(last_response.status).to eq(400)
-          expect(last_response.body).to eq 'nested is missing, nested[beer], nested[wine], nested[juice] are missing, at least one parameter must be provided'
+          expect(last_response).to have_attributes(status: 400, body: 'nested is missing, nested[beer], nested[wine], nested[juice] are missing, at least one parameter must be provided')
         end
 
         it 'does not error when one is present' do
           get '/at_least_one_of_nested', nested: { beer: 'string' }, nested2: [{ beer: 'string' }]
-          expect(last_response.status).to eq(200)
-          expect(last_response.body).to eq 'at_least_one_of works!'
+          expect(last_response).to have_attributes(status: 200, body: 'at_least_one_of works!')
         end
 
         it 'does not error when two are present' do
           get '/at_least_one_of_nested', nested: { beer: 'string', wine: 'string' }, nested2: [{ beer: 'string', wine: 'string' }]
-          expect(last_response.status).to eq(200)
-          expect(last_response.body).to eq 'at_least_one_of works!'
+          expect(last_response).to have_attributes(status: 200, body: 'at_least_one_of works!')
         end
       end
     end

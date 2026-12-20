@@ -14,24 +14,21 @@ describe Grape::Validations::Validators::LengthValidator do
     context 'when length is within limits' do
       it do
         post '/with_min_max', list: [1, 2]
-        expect(last_response.status).to eq(201)
-        expect(last_response.body).to eq('')
+        expect(last_response).to have_attributes(status: 201, body: '')
       end
     end
 
     context 'when length is exceeded' do
       it do
         post '/with_min_max', list: [1, 2, 3, 4, 5]
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('list is expected to have length within 2 and 3')
+        expect(last_response).to have_attributes(status: 400, body: 'list is expected to have length within 2 and 3')
       end
     end
 
     context 'when length is less than minimum' do
       it do
         post '/with_min_max', list: [1]
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('list is expected to have length within 2 and 3')
+        expect(last_response).to have_attributes(status: 400, body: 'list is expected to have length within 2 and 3')
       end
     end
   end
@@ -49,16 +46,14 @@ describe Grape::Validations::Validators::LengthValidator do
     context 'when length is less than limits' do
       it do
         post '/with_max_only', list: [1, 2]
-        expect(last_response.status).to eq(201)
-        expect(last_response.body).to eq('')
+        expect(last_response).to have_attributes(status: 201, body: '')
       end
     end
 
     context 'when length is exceeded' do
       it do
         post '/with_max_only', list: [1, 2, 3, 4, 5]
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('list is expected to have length less than or equal to 3')
+        expect(last_response).to have_attributes(status: 400, body: 'list is expected to have length less than or equal to 3')
       end
     end
   end
@@ -76,16 +71,14 @@ describe Grape::Validations::Validators::LengthValidator do
     context 'when length is greater than limit' do
       it do
         post '/with_min_only', list: [1, 2]
-        expect(last_response.status).to eq(201)
-        expect(last_response.body).to eq('')
+        expect(last_response).to have_attributes(status: 201, body: '')
       end
     end
 
     context 'when length is less than limit' do
       it do
         post '/with_min_only', list: [1]
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('list is expected to have length greater than or equal to 2')
+        expect(last_response).to have_attributes(status: 400, body: 'list is expected to have length greater than or equal to 2')
       end
     end
   end
@@ -103,16 +96,14 @@ describe Grape::Validations::Validators::LengthValidator do
     context 'when length is equal to the limit' do
       it do
         post '/zero_min', list: '[]'
-        expect(last_response.status).to eq(201)
-        expect(last_response.body).to eq('')
+        expect(last_response).to have_attributes(status: 201, body: '')
       end
     end
 
     context 'when length is greater than limit' do
       it do
         post '/zero_min', list: [{ key: 'value' }]
-        expect(last_response.status).to eq(201)
-        expect(last_response.body).to eq('')
+        expect(last_response).to have_attributes(status: 201, body: '')
       end
     end
   end
@@ -130,16 +121,14 @@ describe Grape::Validations::Validators::LengthValidator do
     context 'when length is within the limit' do
       it do
         post '/zero_max', list: '[]'
-        expect(last_response.status).to eq(201)
-        expect(last_response.body).to eq('')
+        expect(last_response).to have_attributes(status: 201, body: '')
       end
     end
 
     context 'when length is greater than limit' do
       it do
         post '/zero_max', list: [{ key: 'value' }]
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('list is expected to have length less than or equal to 0')
+        expect(last_response).to have_attributes(status: 400, body: 'list is expected to have length less than or equal to 0')
       end
     end
   end
@@ -176,16 +165,14 @@ describe Grape::Validations::Validators::LengthValidator do
     context 'when length is within limits' do
       it do
         post 'type_supports_length', list: { key: 'value' }
-        expect(last_response.status).to eq(201)
-        expect(last_response.body).to eq('')
+        expect(last_response).to have_attributes(status: 201, body: '')
       end
     end
 
     context 'when length exceeds the limit' do
       it do
         post 'type_supports_length', list: { key: 'value', key1: 'value', key3: 'value', key4: 'value' }
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('list is expected to have length less than or equal to 3')
+        expect(last_response).to have_attributes(status: 400, body: 'list is expected to have length less than or equal to 3')
       end
     end
   end
@@ -288,24 +275,21 @@ describe Grape::Validations::Validators::LengthValidator do
     context 'when array meets expectations' do
       it do
         post 'min_equal_to_max', list: [1, 2, 3]
-        expect(last_response.status).to eq(201)
-        expect(last_response.body).to eq('')
+        expect(last_response).to have_attributes(status: 201, body: '')
       end
     end
 
     context 'when array is less than min' do
       it do
         post 'min_equal_to_max', list: [1, 2]
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('list is expected to have length within 3 and 3')
+        expect(last_response).to have_attributes(status: 400, body: 'list is expected to have length within 3 and 3')
       end
     end
 
     context 'when array is greater than max' do
       it do
         post 'min_equal_to_max', list: [1, 2, 3, 4]
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('list is expected to have length within 3 and 3')
+        expect(last_response).to have_attributes(status: 400, body: 'list is expected to have length within 3 and 3')
       end
     end
   end
@@ -323,16 +307,14 @@ describe Grape::Validations::Validators::LengthValidator do
     context 'is within limits' do
       it do
         post '/custom-message', list: [1, 2, 3]
-        expect(last_response.status).to eq(201)
-        expect(last_response.body).to eq('')
+        expect(last_response).to have_attributes(status: 201, body: '')
       end
     end
 
     context 'is outside limit' do
       it do
         post '/custom-message', list: [1]
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('list not match')
+        expect(last_response).to have_attributes(status: 400, body: 'list not match')
       end
     end
   end
@@ -350,32 +332,28 @@ describe Grape::Validations::Validators::LengthValidator do
     context 'when length is exact' do
       it do
         post 'is', code: 'ZZ'
-        expect(last_response.status).to eq(201)
-        expect(last_response.body).to eq('')
+        expect(last_response).to have_attributes(status: 201, body: '')
       end
     end
 
     context 'when length exceeds the limit' do
       it do
         post 'is', code: 'aze'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('code is expected to have length exactly equal to 2')
+        expect(last_response).to have_attributes(status: 400, body: 'code is expected to have length exactly equal to 2')
       end
     end
 
     context 'when length is less than the limit' do
       it do
         post 'is', code: 'a'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('code is expected to have length exactly equal to 2')
+        expect(last_response).to have_attributes(status: 400, body: 'code is expected to have length exactly equal to 2')
       end
     end
 
     context 'when length is zero' do
       it do
         post 'is', code: ''
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('code is expected to have length exactly equal to 2')
+        expect(last_response).to have_attributes(status: 400, body: 'code is expected to have length exactly equal to 2')
       end
     end
   end
@@ -428,8 +406,7 @@ describe Grape::Validations::Validators::LengthValidator do
 
     it 'responds with a validation error instead of raising a TypeError' do
       post '/nested', list: ['str']
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('list[0] is invalid, list[0][name] is missing')
+      expect(last_response).to have_attributes(status: 400, body: 'list[0] is invalid, list[0][name] is missing')
     end
   end
 end

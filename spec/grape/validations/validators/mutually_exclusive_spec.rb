@@ -27,10 +27,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
 
         it 'returns a validation error' do
           validate
-          expect(last_response.status).to eq 400
-          expect(JSON.parse(last_response.body)).to eq(
-            'beer,wine,grapefruit' => ['are mutually exclusive']
-          )
+          expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,wine,grapefruit' => ['are mutually exclusive'] })
         end
       end
 
@@ -40,10 +37,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
 
         it 'returns a validation error' do
           validate
-          expect(last_response.status).to eq 400
-          expect(JSON.parse(last_response.body)).to eq(
-            'beer,grapefruit' => ['are mutually exclusive']
-          )
+          expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,grapefruit' => ['are mutually exclusive'] })
         end
       end
 
@@ -81,10 +75,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
 
       it 'returns a validation error' do
         validate
-        expect(last_response.status).to eq 400
-        expect(JSON.parse(last_response.body)).to eq(
-          'beer,wine,grapefruit' => ['are mutually exclusive']
-        )
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,wine,grapefruit' => ['are mutually exclusive'] })
       end
     end
 
@@ -110,10 +101,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
 
       it 'returns a validation error' do
         validate
-        expect(last_response.status).to eq 400
-        expect(JSON.parse(last_response.body)).to eq(
-          'beer,wine' => ['you should not mix beer and wine']
-        )
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,wine' => ['you should not mix beer and wine'] })
       end
     end
 
@@ -141,10 +129,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
 
       it 'returns a validation error with full names of the params' do
         validate
-        expect(last_response.status).to eq 400
-        expect(JSON.parse(last_response.body)).to eq(
-          'item[beer],item[wine]' => ['are mutually exclusive']
-        )
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'item[beer],item[wine]' => ['are mutually exclusive'] })
       end
     end
 
@@ -174,10 +159,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
 
         it 'returns a validation error with full names of the params' do
           validate
-          expect(last_response.status).to eq 400
-          expect(JSON.parse(last_response.body)).to eq(
-            'item[beer],item[wine]' => ['are mutually exclusive']
-          )
+          expect(last_response).to have_attributes(status: 400, parse_json_body: { 'item[beer],item[wine]' => ['are mutually exclusive'] })
         end
       end
 
@@ -215,10 +197,10 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
 
       it 'returns a validation error with full names of the params' do
         validate
-        expect(last_response.status).to eq 400
-        expect(JSON.parse(last_response.body)).to eq(
-          'items[0][beer],items[0][wine]' => ['are mutually exclusive'],
-          'items[1][wine],items[1][grapefruit]' => ['are mutually exclusive']
+        expect(last_response).to have_attributes(
+          status: 400,
+          parse_json_body: { 'items[0][beer],items[0][wine]' => ['are mutually exclusive'],
+                             'items[1][wine],items[1][grapefruit]' => ['are mutually exclusive'] }
         )
       end
     end
@@ -247,10 +229,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
 
       it 'returns a validation error with full names of the params' do
         validate
-        expect(last_response.status).to eq 400
-        expect(JSON.parse(last_response.body)).to eq(
-          'items[0][nested_items][0][beer],items[0][nested_items][0][wine]' => ['are mutually exclusive']
-        )
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'items[0][nested_items][0][beer],items[0][nested_items][0][wine]' => ['are mutually exclusive'] })
       end
     end
 
@@ -277,8 +256,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
 
       it 'returns a validation error' do
         validate
-        expect(last_response.status).to eq 400
-        expect(JSON.parse(last_response.body)).to eq('beer,wine' => ['are mutually exclusive'])
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,wine' => ['are mutually exclusive'] })
       end
     end
 
@@ -313,10 +291,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
 
       it 'reports the colliding element in a large array' do
         validate
-        expect(last_response.status).to eq 400
-        expect(JSON.parse(last_response.body)).to eq(
-          'items[7][beer],items[7][wine]' => ['are mutually exclusive']
-        )
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'items[7][beer],items[7][wine]' => ['are mutually exclusive'] })
       end
     end
 

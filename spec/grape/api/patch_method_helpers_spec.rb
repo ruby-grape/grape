@@ -67,20 +67,17 @@ describe Grape::API::Helpers do
   context 'default' do
     it 'public' do
       get '/', {}, 'HTTP_ACCEPT' => 'application/vnd.grape-public-v1+json'
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq({ ok: 'public' }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { ok: 'public' }.to_json)
     end
 
     it 'private' do
       get '/', {}, 'HTTP_ACCEPT' => 'application/vnd.grape-private-v1+json'
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq({ ok: 'private' }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { ok: 'private' }.to_json)
     end
 
     it 'default' do
       get '/'
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq({ ok: 'public' }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { ok: 'public' }.to_json)
     end
   end
 end

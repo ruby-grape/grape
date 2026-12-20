@@ -346,7 +346,7 @@ describe Grape::API do
         it 'mounts the endpoint with the appropiate tags' do
           root_api.mount({ a_remounted_api => 'integer' }, with: { a_configurable_tag: 'a configured tag' })
           get '/integer/location', param_key: 'a'
-          expect(JSON.parse(last_response.body)).to eq ['not_configurable_tag', 'a configured tag']
+          expect(last_response.parse_json_body).to eq ['not_configurable_tag', 'a configured tag']
         end
       end
 

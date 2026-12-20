@@ -271,8 +271,7 @@ describe Grape::Router do
       it 'still routes a version one of them declares' do
         get '/things', {}, 'HTTP_ACCEPT' => 'application/vnd.acme-v3+txt'
 
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('v3')
+        expect(last_response).to have_attributes(status: 200, body: 'v3')
       end
     end
 
@@ -335,8 +334,7 @@ describe Grape::Router do
       it 'reaches the next app' do
         get '/things', {}, unknown_version
 
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('next app')
+        expect(last_response).to have_attributes(status: 200, body: 'next app')
       end
     end
   end
@@ -370,7 +368,7 @@ describe Grape::Router do
       get '/123', {}, 'HTTP_ACCEPT' => 'application/vnd.grape-v1+json'
 
       expect(last_response.status).to eq(200)
-      body = JSON.parse(last_response.body)
+      body = last_response.parse_json_body
       expect(body['origin']).to eq('/:name')
       expect(body['params']).to eq('name' => '123')
     end
@@ -566,8 +564,7 @@ describe Grape::Router do
 
     it 'answers HEAD to a path no route matches without a body' do
       head '/nothing/here'
-      expect(last_response.status).to eq(404)
-      expect(last_response.body).to be_empty
+      expect(last_response).to have_attributes(status: 404, body: be_empty)
 
       get '/nothing/here'
       expect(last_response.body).to eq('404 Not Found')
@@ -599,8 +596,7 @@ describe Grape::Router do
       it 'lets the next app answer the method the first one does not allow' do
         post '/items'
 
-        expect(last_response.status).to eq(201)
-        expect(last_response.body).to eq('"create"')
+        expect(last_response).to have_attributes(status: 201, body: '"create"')
       end
     end
   end

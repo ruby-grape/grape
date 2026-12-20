@@ -21,8 +21,7 @@ describe Grape::Endpoint do
       end
 
       get '/home'
-      expect(last_response.status).to eq(206)
-      expect(last_response.body).to eq('Hello')
+      expect(last_response).to have_attributes(status: 206, body: 'Hello')
     end
 
     it 'is set as default to 200 for get' do
@@ -132,13 +131,13 @@ describe Grape::Endpoint do
 
     it 'includes request headers' do
       get '/headers'
-      expect(JSON.parse(last_response.body)).to include(headers.to_h)
+      expect(last_response.parse_json_body).to include(headers.to_h)
     end
 
     it 'includes additional request headers' do
       get '/headers', nil, 'HTTP_X_GRAPE_CLIENT' => '1'
       x_grape_client_header = 'x-grape-client'
-      expect(JSON.parse(last_response.body)[x_grape_client_header]).to eq('1')
+      expect(last_response.parse_json_body[x_grape_client_header]).to eq('1')
     end
   end
 
@@ -237,8 +236,7 @@ describe Grape::Endpoint do
         end
 
         get '/foo'
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('ActiveSupport::HashWithIndifferentAccess')
+        expect(last_response).to have_attributes(status: 200, body: 'ActiveSupport::HashWithIndifferentAccess')
       end
     end
 
@@ -324,8 +322,7 @@ describe Grape::Endpoint do
           expect(last_response.status).to eq(404)
 
           get '/outer/inner/someone@testing.com/test/1'
-          expect(last_response.status).to eq(200)
-          expect(last_response.body).to eq('someone@testing.com1')
+          expect(last_response).to have_attributes(status: 200, body: 'someone@testing.com1')
         end
       end
     end
@@ -341,7 +338,7 @@ describe Grape::Endpoint do
       end
 
       it 'converts JSON bodies to params' do
-        post '/request_body', Grape::Json.dump(user: 'Bobby T.'), 'CONTENT_TYPE' => 'application/json'
+        post '/request_body', { user: 'Bobby T.' }.to_json, 'CONTENT_TYPE' => 'application/json'
         expect(last_response.body).to eq('Bobby T.')
       end
 
@@ -379,9 +376,8 @@ describe Grape::Endpoint do
           error! 400, 'expected nil' if params[:version]
           params[:user]
         end
-        post '/omitted_params', Grape::Json.dump(user: 'Bob'), 'CONTENT_TYPE' => 'application/json'
-        expect(last_response.status).to eq(201)
-        expect(last_response.body).to eq('Bob')
+        post '/omitted_params', { user: 'Bob' }.to_json, 'CONTENT_TYPE' => 'application/json'
+        expect(last_response).to have_attributes(status: 201, body: 'Bob')
       end
 
       it 'returns a 400 if given an invalid multipart body' do
@@ -423,8 +419,7 @@ describe Grape::Endpoint do
         params[:user]
       end
       put '/request_body', '<user>Bobby T.</user>', 'CONTENT_TYPE' => 'application/xml'
-      expect(last_response.status).to eq(415)
-      expect(last_response.body).to eq('{"error":"The provided content-type \'application/xml\' is not supported."}')
+      expect(last_response).to have_attributes(status: 415, body: '{"error":"The provided content-type \'application/xml\' is not supported."}')
     end
 
     it 'does not accept text/plain in JSON format if application/json is specified as content type' do
@@ -433,10 +428,9 @@ describe Grape::Endpoint do
       subject.put '/request_body' do
         params[:user]
       end
-      put '/request_body', Grape::Json.dump(user: 'Bob'), 'CONTENT_TYPE' => 'text/plain'
+      put '/request_body', { user: 'Bob' }.to_json, 'CONTENT_TYPE' => 'text/plain'
 
-      expect(last_response.status).to eq(415)
-      expect(last_response.body).to eq('{"error":"The provided content-type \'text/plain\' is not supported."}')
+      expect(last_response).to have_attributes(status: 415, body: '{"error":"The provided content-type \'text/plain\' is not supported."}')
     end
 
     context 'content type with params' do
@@ -447,7 +441,7 @@ describe Grape::Endpoint do
         subject.post do
           params[:data]
         end
-        post '/', Grape::Json.dump(data: { some: 'payload' }), 'CONTENT_TYPE' => 'application/json'
+        post '/', { data: { some: 'payload' } }.to_json, 'CONTENT_TYPE' => 'application/json'
       end
 
       it 'does not response with 406 for same type without params' do
@@ -483,16 +477,16 @@ describe Grape::Endpoint do
 
       it 'route string params have higher precedence than body params' do
         post '/123', { id: 456 }.to_json
-        expect(JSON.parse(last_response.body)['params']).to eq '123'
+        expect(last_response.parse_json_body['params']).to eq '123'
         put '/123', { id: 456 }.to_json
-        expect(JSON.parse(last_response.body)['params']).to eq '123'
+        expect(last_response.parse_json_body['params']).to eq '123'
       end
 
       it 'route string params have higher precedence than URL params' do
         get '/123?id=456'
-        expect(JSON.parse(last_response.body)['params']).to eq '123'
+        expect(last_response.parse_json_body['params']).to eq '123'
         post '/123?id=456'
-        expect(JSON.parse(last_response.body)['params']).to eq '123'
+        expect(last_response.parse_json_body['params']).to eq '123'
       end
     end
 
@@ -506,8 +500,7 @@ describe Grape::Endpoint do
         end
 
         get '/foo', a: 'foo'
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('bar')
+        expect(last_response).to have_attributes(status: 200, body: 'bar')
       end
     end
   end
@@ -520,8 +513,7 @@ describe Grape::Endpoint do
       end
 
       get '/hey'
-      expect(last_response.status).to eq(500)
-      expect(last_response.body).to eq('This is not valid.')
+      expect(last_response).to have_attributes(status: 500, body: 'This is not valid.')
     end
 
     it 'accepts a code' do
@@ -533,8 +525,7 @@ describe Grape::Endpoint do
       end
 
       get '/hey'
-      expect(last_response.status).to eq(401)
-      expect(last_response.body).to eq('Unauthorized.')
+      expect(last_response).to have_attributes(status: 401, body: 'Unauthorized.')
     end
 
     it 'accepts an object and render it in format' do
@@ -543,8 +534,7 @@ describe Grape::Endpoint do
       end
 
       get '/hey.json'
-      expect(last_response.status).to eq(403)
-      expect(last_response.body).to eq('{"dude":"rad"}')
+      expect(last_response).to have_attributes(status: 403, body: '{"dude":"rad"}')
     end
 
     it 'accepts a frozen object' do
@@ -553,8 +543,7 @@ describe Grape::Endpoint do
       end
 
       get '/hey.json'
-      expect(last_response.status).to eq(403)
-      expect(last_response.body).to eq('{"dude":"rad"}')
+      expect(last_response).to have_attributes(status: 403, body: '{"dude":"rad"}')
     end
 
     it 'can specifiy headers' do
@@ -640,8 +629,7 @@ describe Grape::Endpoint do
           subject.get('/hey') { error!({ code: 408 }, 408) }
 
           get '/hey'
-          expect(last_response.status).to eq(408)
-          expect(last_response.body).to eq('{"presented":408}')
+          expect(last_response).to have_attributes(status: 408, body: '{"presented":408}')
         end
 
         it "answers a String message unpresented when the presenter is given through #{spelling}" do
@@ -650,8 +638,7 @@ describe Grape::Endpoint do
           subject.get('/hey') { error!('took too long', 408) }
 
           get '/hey'
-          expect(last_response.status).to eq(408)
-          expect(last_response.body).to eq('{"error":"took too long"}')
+          expect(last_response).to have_attributes(status: 408, body: '{"error":"took too long"}')
         end
       end
 
@@ -667,8 +654,7 @@ describe Grape::Endpoint do
         subject.get('/hey') { 'unreachable' }
 
         get '/hey'
-        expect(last_response.status).to eq(408)
-        expect(last_response.body).to eq('{"code":408,"reason":"rejected"}')
+        expect(last_response).to have_attributes(status: 408, body: '{"code":408,"reason":"rejected"}')
       end
 
       it 'hands the presenter the version on a versioned request' do
@@ -683,8 +669,7 @@ describe Grape::Endpoint do
         subject.get('/hey') { error!({ code: 408 }, 408) }
 
         get '/v1/hey'
-        expect(last_response.status).to eq(408)
-        expect(last_response.body).to eq('{"version":"v1"}')
+        expect(last_response).to have_attributes(status: 408, body: '{"version":"v1"}')
       end
     end
 
@@ -703,8 +688,7 @@ describe Grape::Endpoint do
       subject.get('/hey') { transaction.call { error!('out of stock', 409) } }
 
       get '/hey'
-      expect(last_response.status).to eq(409)
-      expect(last_response.body).to eq('out of stock')
+      expect(last_response).to have_attributes(status: 409, body: 'out of stock')
       expect(outcome).to eq(:rolled_back)
     end
 
@@ -714,8 +698,7 @@ describe Grape::Endpoint do
       subject.get('/hey') { Fiber.new { error!('out of stock', 409) }.resume }
 
       get '/hey'
-      expect(last_response.status).to eq(409)
-      expect(last_response.body).to eq('out of stock')
+      expect(last_response).to have_attributes(status: 409, body: 'out of stock')
     end
 
     it 'is not handed to a rescue_from :all handler' do
@@ -723,8 +706,7 @@ describe Grape::Endpoint do
       subject.get('/hey') { error!('out of stock', 409) }
 
       get '/hey'
-      expect(last_response.status).to eq(409)
-      expect(last_response.body).to eq('out of stock')
+      expect(last_response).to have_attributes(status: 409, body: 'out of stock')
     end
 
     it 'is not handed to a rescue_from StandardError handler' do
@@ -732,8 +714,7 @@ describe Grape::Endpoint do
       subject.get('/hey') { error!('out of stock', 409) }
 
       get '/hey'
-      expect(last_response.status).to eq(409)
-      expect(last_response.body).to eq('out of stock')
+      expect(last_response).to have_attributes(status: 409, body: 'out of stock')
     end
   end
 
@@ -885,8 +866,7 @@ describe Grape::Endpoint do
       end
 
       get '/home'
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('Hello')
+      expect(last_response).to have_attributes(status: 200, body: 'Hello')
     end
   end
 
@@ -928,7 +908,7 @@ describe Grape::Endpoint do
       end
 
       get '/all_filters'
-      json = JSON.parse(last_response.body)
+      json = last_response.parse_json_body
       expect(json.keys).to match_array %w[before before_validation after_validation endpoint after]
     end
 
@@ -1019,8 +999,7 @@ describe Grape::Endpoint do
       it 'responds to /example delete method' do
         subject.delete(:example) { nil }
         delete '/example'
-        expect(last_response.status).to be 204
-        expect(last_response.body).to be_empty
+        expect(last_response).to have_attributes(status: 204, body: be_empty)
       end
     end
 
@@ -1028,8 +1007,7 @@ describe Grape::Endpoint do
       it 'responds to /example delete method' do
         subject.delete(:example) { '' }
         delete '/example'
-        expect(last_response.status).to be 204
-        expect(last_response.body).to be_empty
+        expect(last_response).to have_attributes(status: 204, body: be_empty)
       end
     end
 
@@ -1056,8 +1034,7 @@ describe Grape::Endpoint do
             verb
           end
           __send__(verb, '/example/and/some/more')
-          expect(last_response.status).to eql verb == 'post' ? 201 : 200
-          expect(last_response.body).to eql verb == 'head' ? '' : verb
+          expect(last_response).to have_attributes(status: eql(verb == 'post' ? 201 : 200), body: eql(verb == 'head' ? '' : verb))
         end
       end
     end
@@ -1122,8 +1099,7 @@ describe Grape::Endpoint do
 
     it 'suports stream objects in response' do
       get '/'
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq File.read(__FILE__)
+      expect(last_response).to have_attributes(status: 200, body: eq(File.read(__FILE__)))
     end
   end
 
@@ -1142,8 +1118,7 @@ describe Grape::Endpoint do
 
     it 'returns the errors, and passes headers' do
       get '/'
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq 'id is missing'
+      expect(last_response).to have_attributes(status: 400, body: 'id is missing')
       expect(last_response.headers['Access-Control-Allow-Origin']).to eq('*')
     end
   end

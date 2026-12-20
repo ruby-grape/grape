@@ -322,7 +322,7 @@ describe 'Hashie', if: defined?(Hashie) do
         end
 
         get '/declared?first=present'
-        expect(JSON.parse(last_response.body)['declared_class']).to eq('Hashie::Mash')
+        expect(last_response.parse_json_body['declared_class']).to eq('Hashie::Mash')
       end
     end
   end

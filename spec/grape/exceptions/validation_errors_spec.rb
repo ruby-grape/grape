@@ -122,7 +122,7 @@ describe Grape::Exceptions::ValidationErrors do
       end
       get '/exactly_one_of', beer: 'string', wine: 'anotherstring'
       expect(last_response).to be_bad_request
-      expect(JSON.parse(last_response.body)).to eq(
+      expect(last_response.parse_json_body).to eq(
         [
           {
             'params' => %w[beer wine],
