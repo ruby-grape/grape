@@ -95,7 +95,10 @@ module Grape
 
         def initialize(app, declared_content_types: nil, content_types: nil, **)
           @compound_formats = declared_content_types ? CompoundFormatsCache[declared_content_types] : NO_COMPOUND_FORMATS
-          content_types ||= RecognizedContentTypesCache[declared_content_types] if declared_content_types
+          # Grape's defaults even where the API serves no XML (see
+          # Grape.config.allow_undeclared_xml): what the client names is the
+          # formatter's call, and the version is read either way.
+          content_types ||= declared_content_types ? RecognizedContentTypesCache[declared_content_types] : Grape::ContentTypes::DEFAULTS
           super(app, content_types:, **)
           @media_type_for_accept = MediaTypeForAcceptCache[[vendor, available_media_types]]
           @vendor_pattern = Grape::Util::MediaType.vendor_pattern(vendor) if vendor

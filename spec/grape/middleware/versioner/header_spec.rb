@@ -475,6 +475,21 @@ describe Grape::Middleware::Versioner::Header do
     end
   end
 
+  context 'when the vendor media type names XML, which the API does not serve' do
+    let(:app) do
+      Class.new(Grape::API) do
+        version 'v1', using: :header, vendor: 'foo'
+
+        get { version }
+      end
+    end
+
+    it 'still reads the version' do
+      get '/', {}, 'HTTP_ACCEPT' => 'application/vnd.foo-v1+xml'
+      expect(last_response).to have_attributes(status: 200, body: 'v1')
+    end
+  end
+
   context 'when there are multiple versions with complex vendor specified with rescue_from :all' do
     subject do
       Class.new(Grape::API) do

@@ -128,6 +128,10 @@ module Grape
 
       private
 
+      def load_xml_support
+        Grape::Formatter::Xml.load_support if content_type_for(:xml)
+      end
+
       def format_response(env, response, negotiated)
         return unless response
 

@@ -352,27 +352,36 @@ describe Grape::Endpoint do
         expect(last_response.body).to eq('')
       end
 
-      if Object.const_defined? :MultiXml
-        it 'converts XML bodies to params on POST' do
-          post '/request_body', '<user>Bobby T.</user>', 'CONTENT_TYPE' => 'application/xml'
-          expect(last_response.body).to eq('Bobby T.')
+      context 'when the API declares XML' do
+        subject do
+          Class.new(Grape::API) do
+            content_type :xml, 'application/xml'
+            content_type :txt, 'text/plain'
+          end
         end
 
-        it 'converts XML bodies to params on PUT' do
-          put '/request_body', '<user>Bobby T.</user>', 'CONTENT_TYPE' => 'application/xml'
-          expect(last_response.body).to eq('Bobby T.')
-        end
-      else
-        let(:body) { '<user>Bobby T.</user>' }
+        if Object.const_defined? :MultiXml
+          it 'converts XML bodies to params on POST' do
+            post '/request_body', '<user>Bobby T.</user>', 'CONTENT_TYPE' => 'application/xml'
+            expect(last_response.body).to eq('Bobby T.')
+          end
 
-        it 'converts XML bodies to params without MultiXml on POST' do
-          post '/request_body', body, 'CONTENT_TYPE' => 'application/xml'
-          expect(last_response.body).to eq(Grape::Xml.parse(body)['user'].to_s)
-        end
+          it 'converts XML bodies to params on PUT' do
+            put '/request_body', '<user>Bobby T.</user>', 'CONTENT_TYPE' => 'application/xml'
+            expect(last_response.body).to eq('Bobby T.')
+          end
+        else
+          let(:body) { '<user>Bobby T.</user>' }
 
-        it 'converts XML bodies to params without MultiXml on PUT' do
-          put '/request_body', body, 'CONTENT_TYPE' => 'application/xml'
-          expect(last_response.body).to eq(Grape::Xml.parse(body)['user'].to_s)
+          it 'converts XML bodies to params without MultiXml on POST' do
+            post '/request_body', body, 'CONTENT_TYPE' => 'application/xml'
+            expect(last_response.body).to eq(Grape::Xml.parse(body)['user'].to_s)
+          end
+
+          it 'converts XML bodies to params without MultiXml on PUT' do
+            put '/request_body', body, 'CONTENT_TYPE' => 'application/xml'
+            expect(last_response.body).to eq(Grape::Xml.parse(body)['user'].to_s)
+          end
         end
       end
 

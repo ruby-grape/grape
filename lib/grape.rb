@@ -3,9 +3,7 @@
 require 'logger'
 require 'monitor'
 require 'active_support'
-require 'active_support/core_ext/array/conversions' # to_xml
 require 'active_support/core_ext/array/wrap'
-require 'active_support/core_ext/hash/conversions' # to_xml
 require 'active_support/core_ext/hash/deep_merge'
 require 'active_support/core_ext/hash/deep_transform_values'
 require 'active_support/core_ext/hash/indifferent_access' # nested_under_indifferent_access, required by HashWithIndifferentAccess.new
@@ -46,7 +44,11 @@ railtie = "#{__dir__}/grape/railtie.rb"
 # opt-in (`require 'grape/testing'`), which eager loading quietly contradicted
 # by installing it in every process.
 testing = "#{__dir__}/grape/testing.rb"
-loader.do_not_eager_load(railtie, testing)
+# Grape::Xml picks the XML parser's backend, loading ActiveSupport::XmlMini
+# unless multi_xml is loaded. It loads with the first XML body parsed, so an
+# application that parses none never loads either.
+xml = "#{__dir__}/grape/xml.rb"
+loader.do_not_eager_load(railtie, testing, xml)
 loader.setup
 
 I18n.load_path << File.expand_path('grape/locale/en.yml', __dir__)
@@ -70,6 +72,11 @@ module Grape
   # When false, such a request is answered 400. Grape 5.0 makes false the
   # default.
   setting :allow_undeclared_params, default: true
+  # Serve XML from an API that does not declare it, first among
+  # Grape::ContentTypes::DEFAULTS when it declares no content types, and warn
+  # when such an API compiles. When false, it serves JSON, binary and text.
+  # Grape 5.0 makes false the default. Read when an API compiles.
+  setting :allow_undeclared_xml, default: true
   # Publish Grape's ActiveSupport::Notifications events. When false, a request
   # skips asking whether anyone listens to each of them. Read when an API
   # compiles.

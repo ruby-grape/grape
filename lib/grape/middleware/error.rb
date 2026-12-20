@@ -96,6 +96,10 @@ module Grape
 
       private
 
+      def load_xml_support
+        Grape::Formatter::Xml.load_support if content_type_for(:xml) || format == :xml || default_error_formatter.equal?(Grape::ErrorFormatter::Xml)
+      end
+
       # Whether the app answered is recorded rather than returned from inside
       # the +catch+ block: a +return+ there leaves the method through Kernel#catch,
       # which unwinds like a throw and allocates for it, on every request that

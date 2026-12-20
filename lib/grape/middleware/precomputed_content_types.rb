@@ -26,6 +26,7 @@ module Grape
         super
         content_types
         content_types_lookup
+        load_xml_support
       end
 
       def content_types
@@ -54,6 +55,14 @@ module Grape
       end
 
       private
+
+      # Loads what XML needs when the middleware is built for an API that may
+      # render it, rather than with its first XML response (see
+      # Grape::Formatter::Xml.load_support): the formatter and error
+      # middleware answer whether it may. A hook rather than an +initialize+
+      # of their own, whose keyword splat would allocate a Hash for every
+      # endpoint.
+      def load_xml_support; end
 
       def content_types_lookup
         @content_types_lookup ||= Grape::ContentTypes.lookup_for(content_types)

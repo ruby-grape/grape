@@ -16,7 +16,8 @@ module Grape
     MIME_TYPES = Grape::ContentTypes::DEFAULTS.except(:serializable_hash).invert.freeze
 
     # What an API that declares no content types serves when Grape's XML
-    # formatter cannot load the builder gem (see Grape::Formatter::Xml.renders?).
+    # formatter cannot load the builder gem (see Grape::Formatter::Xml.renders?),
+    # or when Grape.config.allow_undeclared_xml is false: Grape 5.0's defaults.
     DEFAULTS_WITHOUT_XML = DEFAULTS.except(:xml).freeze
 
     # Formats known by more than one name. A request naming one of them -- by
@@ -30,8 +31,12 @@ module Grape
       markdown: :md, 'markdown' => :md
     }.freeze
 
+    # An API that declares no content types serves DEFAULTS, XML first, unless
+    # Grape.config.allow_undeclared_xml is false.
     def content_types_for(from_settings)
-      from_settings.presence || DEFAULTS
+      return from_settings if from_settings.present?
+
+      Grape.config[:allow_undeclared_xml] ? DEFAULTS : DEFAULTS_WITHOUT_XML
     end
 
     # Identity rather than +==+ for the defaults, and the pairs rather than

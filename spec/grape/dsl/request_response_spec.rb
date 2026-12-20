@@ -116,7 +116,14 @@ describe Grape::DSL::RequestResponse do
   end
 
   describe '.content_types' do
-    it 'returns all content types' do
+    it 'returns the default content types' do
+      expect(subject.content_types).to eq(serializable_hash: 'application/json',
+                                          json: 'application/json',
+                                          txt: 'text/plain',
+                                          binary: 'application/octet-stream')
+    end
+
+    it 'returns XML among them while Grape.config.allow_undeclared_xml is true', :allow_undeclared_xml do
       expect(subject.content_types).to eq(xml: 'application/xml',
                                           serializable_hash: 'application/json',
                                           json: 'application/json',

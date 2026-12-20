@@ -3,6 +3,51 @@ Upgrading Grape
 
 ### Upgrading to >= 4.4.0
 
+#### XML among the default content types is deprecated
+
+An API that declares no content types serves XML first among the defaults, so browsers and axios, whose `Accept` headers end in `*/*`, get XML from an API that never mentions it. Such an API now warns when it compiles, through `Grape.deprecator`, and Grape 5.0 drops XML from the default content types. An API that declares its content types, or sets `format`, is not affected.
+
+To keep serving XML, declare the content types the API serves. In this order they serve what the defaults do:
+
+```ruby
+content_type :xml, 'application/xml'
+content_type :json, 'application/json'
+content_type :binary, 'application/octet-stream'
+content_type :txt, 'text/plain'
+```
+
+To get Grape 5.0's defaults now, set `allow_undeclared_xml` to `false`, which also silences the warning:
+
+```ruby
+Grape.configure do |config|
+  config.allow_undeclared_xml = false
+end
+```
+
+What changes for an API that declares no content types, now with `allow_undeclared_xml` set to `false` and in Grape 5.0:
+
+| Request | `allow_undeclared_xml` `true` | `false`, and Grape 5.0 |
+|---|---|---|
+| A browser's or axios's `Accept` header | XML | JSON |
+| `Accept: application/xml`, or a `.xml` extension | XML | The default format, `:txt` unless set |
+| `error!` answering a browser | XML | JSON |
+| An XML request body | Parsed | `415` |
+| No `Accept` header, or `*/*`, with a header versioner | XML | The default format |
+
+`default_format :xml` in an API that declares no content types raises `Grape::Exceptions::UndeclaredXml` when the API compiles, rather than answering `406` to every request that asks for no other format.
+
+#### Grape loads ActiveSupport's XML conversions only where XML may be rendered
+
+Grape used to require ActiveSupport's Hash and Array conversions when it loaded, and to load `ActiveSupport::XmlMini`, for XML alone. It now loads the conversions when an API that serves XML, declared or by default, compiles, or else with the first XML it renders, as when an endpoint sets `env['api.format']` to `:xml`. It loads `ActiveSupport::XmlMini` with the first XML it renders or parses. An application without Rails gets what they define, such as `Hash#to_query`, `Object#to_param`, `Hash#to_xml`, `Hash.from_xml` and `Array#to_sentence`, and `Base64`, which `XmlMini` requires, only from then on, and never if it renders no XML. Require what you use:
+
+```ruby
+require 'active_support/core_ext/hash/conversions'
+require 'active_support/core_ext/array/conversions'
+require 'base64'
+```
+
+`Grape::Xml`, the XML back-end, now loads with the first XML body parsed rather than with Grape, so `multi_xml` is detected if it is required by then.
+
 #### What an overridden DSL method declares reaches the API's mounts
 
 ```ruby
