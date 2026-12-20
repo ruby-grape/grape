@@ -465,6 +465,26 @@ describe Grape::Middleware::Versioner::Header do
     end
   end
 
+  context 'when the API declares a format that is not a default' do
+    let(:app) do
+      Class.new(Grape::API) do
+        version 'v1', using: :header, vendor: 'foo'
+        content_type :json, 'application/json'
+        content_type :csv, 'text/csv'
+        formatter :csv, ->(object, _env) { object.map { |pair| pair.join(',') }.join("\n") }
+
+        get { { version: } }
+      end
+    end
+
+    it 'serves it and sets the requested version' do
+      get '/', {}, 'HTTP_ACCEPT' => 'application/vnd.foo-v1+csv'
+      expect(last_response.status).to eq(200)
+      expect(last_response.media_type).to eq('text/csv')
+      expect(last_response.body).to eq('version,v1')
+    end
+  end
+
   context 'when there are multiple versions with complex vendor specified with rescue_from :all' do
     subject do
       Class.new(Grape::API) do

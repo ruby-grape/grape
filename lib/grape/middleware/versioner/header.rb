@@ -54,6 +54,22 @@ module Grape
           end
         end
 
+        # A vendor media type names a version, and its suffix a format, as in
+        # +application/vnd.acme-v1+csv+. The version is read only out of a
+        # media type whose suffix is recognized, so the versioner recognizes
+        # Grape's default formats, which a client may name whatever the API
+        # declares, and every format the API declares. Whether the API serves
+        # it is the formatter's call. Shared per declared content types, as
+        # each endpoint builds its own versioner.
+        class RecognizedContentTypesCache < Grape::Util::Cache
+          def initialize
+            super
+            @cache = Hash.new do |h, declared|
+              h[declared.dup.freeze] = Grape::ContentTypes::DEFAULTS.merge(declared).freeze
+            end
+          end
+        end
+
         # Each endpoint builds a versioner, but endpoints with the same
         # declared content types can share the mapping from subtype to format.
         class CompoundFormatsCache < Grape::Util::Cache
@@ -77,9 +93,10 @@ module Grape
           end
         end
 
-        def initialize(app, declared_content_types: nil, **)
+        def initialize(app, declared_content_types: nil, content_types: nil, **)
           @compound_formats = declared_content_types ? CompoundFormatsCache[declared_content_types] : NO_COMPOUND_FORMATS
-          super(app, **)
+          content_types ||= RecognizedContentTypesCache[declared_content_types] if declared_content_types
+          super(app, content_types:, **)
           @media_type_for_accept = MediaTypeForAcceptCache[[vendor, available_media_types]]
           @vendor_pattern = Grape::Util::MediaType.vendor_pattern(vendor) if vendor
         end
