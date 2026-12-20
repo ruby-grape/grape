@@ -15,6 +15,10 @@ module Grape
 
     MIME_TYPES = Grape::ContentTypes::DEFAULTS.except(:serializable_hash).invert.freeze
 
+    # What an API that declares no content types serves when Grape's XML
+    # formatter cannot load the builder gem (see Grape::Formatter::Xml.renders?).
+    DEFAULTS_WITHOUT_XML = DEFAULTS.except(:xml).freeze
+
     # Formats known by more than one name. A request naming one of them -- by
     # extension, +?format=+ or +default_format+ -- is served under whichever
     # the API declared, so declaring +:md+ answers +.markdown+ too, through

@@ -13,6 +13,7 @@
 * [#3203](https://github.com/ruby-grape/grape/pull/3203): Speed up `build_with :hash` by symbolizing params keys without `deep_symbolize_keys` - [@ericproulx](https://github.com/ericproulx).
 * [#3204](https://github.com/ruby-grape/grape/pull/3204): Keep the message of an `InvalidValue` returned by a `coerce_with` on a Hash, Array or Set param - [@ericproulx](https://github.com/ericproulx).
 * [#3205](https://github.com/ruby-grape/grape/pull/3205): Add `Grape::Util::DeepSymbolizeKeys` and `Grape::Util::DeepCopyContainers` - [@ericproulx](https://github.com/ericproulx).
+* [#3206](https://github.com/ruby-grape/grape/pull/3206): Fail cleanly when the gems XML needs are missing - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.
 
 ### 4.2.2 (2026-12-18)
