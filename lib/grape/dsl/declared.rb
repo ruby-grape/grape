@@ -33,7 +33,10 @@ module Grape
 
         declared_params = compiled_declared_params
         handler = DeclaredParamsHandler.new(include_missing:, evaluate_given:, stringify:, contract_key_map: declared_params.contract_key_maps)
-        handler.call(passed_params, include_parent_namespaces ? declared_params.all : declared_params.own)
+        declarations = include_parent_namespaces ? declared_params.all : declared_params.own
+        return handler.call(passed_params, declarations) unless evaluate_given
+
+        track_declared_param_helpers { handler.call(passed_params, declarations) }
       end
     end
   end

@@ -49,6 +49,30 @@ describe Grape::Validations::Validators::ValuesValidator do
     stub_const('ValuesModel', values_model)
   end
 
+  describe 'a values predicate calling an endpoint helper' do
+    let(:app) do
+      Class.new(Grape::API) do
+        format :json
+        helpers do
+          def allowed_value?(value)
+            error!('forbidden', 403) unless value == 'allowed'
+            true
+          end
+        end
+        params do
+          requires :value, values: ->(value) { allowed_value?(value) }
+        end
+        get('/') { { value: params[:value] } }
+      end
+    end
+
+    it 'keeps the response without warning about the halt', :aggregate_failures do
+      expect { get '/', value: 'denied' }.not_to output.to_stderr
+      expect(last_response.status).to eq(403)
+      expect(JSON.parse(last_response.body)).to eq('error' => 'forbidden')
+    end
+  end
+
   describe '#bad encoding' do
     let(:app) do
       Class.new(Grape::API) do

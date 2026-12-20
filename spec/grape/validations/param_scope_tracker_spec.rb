@@ -19,6 +19,19 @@ describe Grape::Validations::ParamScopeTracker do
       expect(described_class.current).to be_nil
     end
 
+    it 'releases the endpoint even when a child fiber inherits the tracker and validation raises' do
+      helpers = Module.new { def process_query; end }
+      child = nil
+      expect do
+        described_class.track(Object.new.extend(helpers), helpers) do
+          child = Fiber.new { described_class.current&.helper_receiver(:process_query) }
+          raise 'boom'
+        end
+      end.to raise_error('boom')
+
+      expect(child.resume).to be_nil
+    end
+
     it 'restores nil after an exception' do
       expect { described_class.track { raise 'boom' } }.to raise_error('boom')
       expect(described_class.current).to be_nil

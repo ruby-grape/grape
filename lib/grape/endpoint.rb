@@ -290,6 +290,10 @@ module Grape
       @_state.declared_params
     end
 
+    def track_declared_param_helpers(&)
+      Grape::Validations::ParamScopeTracker.track(self, @_state.helpers, &)
+    end
+
     # The answer of an allowed-methods route, which the router hands a request
     # for a method its path has no route for: the Allow header, with a 204 to an
     # auto-OPTIONS and a 405 to anything else.
@@ -304,7 +308,7 @@ module Grape
     def validation_exceptions_from(validators, request)
       validation_exceptions = nil
 
-      Grape::Validations::ParamScopeTracker.track do
+      Grape::Validations::ParamScopeTracker.track(self, @_state.helpers) do
         instrument_run_validators(validators, request) do
           validators.each do |validator|
             validator.validate(request)
@@ -400,13 +404,14 @@ module Grape
       warn_registered_below_mount
       @_state = @_state.with(
         app:,
+        helpers: build_helpers,
         callbacks: build_callbacks,
         build_params_with: inheritable_setting.build_params_with,
         undeclared_params: build_undeclared_params,
         declared_params: build_declared_params,
         instrumentation: Grape.config[:instrumentation]
       )
-      @prototype = build_prototype(build_helpers)
+      @prototype = build_prototype
     end
 
     # A mount answers through the endpoints of the API it mounts, whose own
@@ -480,7 +485,8 @@ module Grape
     # from the DSL's arguments — a fresh settings copy, a fresh +config+,
     # another +block_to_unbound_method+ — and would still not hold what
     # +compile!+ has just computed, while the State already holds all of it.
-    def build_prototype(helpers)
+    def build_prototype
+      helpers = @_state.helpers
       (helpers ? helpers_class(helpers) : self.class).allocate.become_prototype(@_state)
     end
 

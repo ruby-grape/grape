@@ -25,6 +25,15 @@ module Grape
         extend Grape::Util::FreezeOnNew
         include Grape::Util::Translation
 
+        # Match only errors that validation can turn into an invalid value.
+        # A Halt already carries the response the endpoint chose.
+        module NonHaltError
+          def self.===(exception)
+            exception.is_a?(StandardError) && !exception.is_a?(Grape::Exceptions::Halt)
+          end
+        end
+        private_constant :NonHaltError
+
         attr_reader :attrs
 
         # +allow_blank+ / +fail_fast+ are read straight off the internal
