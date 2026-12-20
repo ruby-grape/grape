@@ -574,6 +574,8 @@ format :hal
 
 Basically all tokens between the final `-` and the first `+` will be interpreted as the version.
 
+The `format` is one of Grape's default formats or one the API declares, such as `csv` once it declares `content_type :csv, 'text/csv'`. The version is read either way, even when the API doesn't serve that format. No version is read from any other suffix.
+
 Using this versioning strategy, clients should pass the desired version in the HTTP `Accept` header.
 
     curl -H Accept:application/vnd.twitter-v1+json http://localhost:9292/statuses/public_timeline
