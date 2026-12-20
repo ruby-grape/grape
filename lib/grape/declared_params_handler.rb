@@ -43,8 +43,32 @@ module Grape
         name = declared_param.name
         next unless @include_missing || passed_params.key?(name)
 
-        memo[@stringify ? declared_param.string_key : declared_param.key] = declared_value(passed_params[name], declared_param, passed_params)
+        file_value(memo, declared_param, declared_value(passed_params[name], declared_param, passed_params))
       end
+    end
+
+    # Filed under its key, merged with a value an earlier declaration of the
+    # same param already filed there (see #merge_values).
+    def file_value(memo, declared_param, value)
+      key = @stringify ? declared_param.string_key : declared_param.key
+      memo[key] = memo.key?(key) ? merge_values(memo[key], value) : value
+    end
+
+    # The same param declared more than once -- under two different +given+
+    # blocks, say -- is filed once, with what every declaration kept of it.
+    # The later declaration's value replaces the earlier one, except where
+    # both are Hashes or Arrays of the same length, which merge.
+    def merge_values(first, second)
+      return first.merge(second) { |_key, old, new| merge_values(old, new) } if first.is_a?(Hash) && second.is_a?(Hash)
+      return merge_arrays(first, second) if first.is_a?(Array) && second.is_a?(Array)
+
+      second
+    end
+
+    def merge_arrays(first, second)
+      return second unless first.size == second.size
+
+      first.zip(second).map { |old, new| merge_values(old, new) }
     end
 
     # What a declared param is filed as: its value, or the empty value its

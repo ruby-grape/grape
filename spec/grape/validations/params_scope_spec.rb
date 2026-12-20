@@ -1550,10 +1550,10 @@ describe Grape::Validations::ParamsScope do
 
         it 'evaluate_given_false' do
           get '/evaluate_given_false', a: 'x'
-          expect(JSON.parse(last_response.body)).to eq('a' => 'x', 'b' => { 'd' => nil }, 'e' => nil, 'f' => nil)
+          expect(JSON.parse(last_response.body)).to eq('a' => 'x', 'b' => { 'c' => nil, 'd' => nil }, 'e' => nil, 'f' => nil)
 
           get '/evaluate_given_false', a: 'y'
-          expect(JSON.parse(last_response.body)).to eq('a' => 'y', 'b' => { 'd' => nil }, 'e' => nil, 'f' => nil)
+          expect(JSON.parse(last_response.body)).to eq('a' => 'y', 'b' => { 'c' => nil, 'd' => nil }, 'e' => nil, 'f' => nil)
         end
 
         it 'evaluate_given_true' do
@@ -1599,16 +1599,16 @@ describe Grape::Validations::ParamsScope do
 
         it 'evaluate_given_false' do
           get '/evaluate_given_false', a: 'x'
-          expect(JSON.parse(last_response.body)).to eq('a' => 'x', 'b' => { 'd' => nil, 'f' => nil, 'e' => { 'i' => nil } })
+          expect(JSON.parse(last_response.body)).to eq('a' => 'x', 'b' => { 'c' => nil, 'd' => nil, 'f' => nil, 'g' => nil, 'e' => { 'h' => nil, 'i' => nil } })
 
           get '/evaluate_given_false', a: 'x', b: { c: 'c' }
-          expect(JSON.parse(last_response.body)).to eq('a' => 'x', 'b' => { 'd' => nil, 'f' => nil, 'e' => { 'i' => nil } })
+          expect(JSON.parse(last_response.body)).to eq('a' => 'x', 'b' => { 'c' => 'c', 'd' => nil, 'f' => nil, 'g' => nil, 'e' => { 'h' => nil, 'i' => nil } })
 
           get '/evaluate_given_false', a: 'y'
-          expect(JSON.parse(last_response.body)).to eq('a' => 'y', 'b' => { 'd' => nil, 'f' => nil, 'e' => { 'i' => nil } })
+          expect(JSON.parse(last_response.body)).to eq('a' => 'y', 'b' => { 'c' => nil, 'd' => nil, 'f' => nil, 'g' => nil, 'e' => { 'h' => nil, 'i' => nil } })
 
           get '/evaluate_given_false', a: 'y', b: { d: 'd' }
-          expect(JSON.parse(last_response.body)).to eq('a' => 'y', 'b' => { 'd' => 'd', 'f' => nil, 'e' => { 'i' => nil } })
+          expect(JSON.parse(last_response.body)).to eq('a' => 'y', 'b' => { 'c' => nil, 'd' => 'd', 'f' => nil, 'g' => nil, 'e' => { 'h' => nil, 'i' => nil } })
         end
 
         it 'evaluate_given_true' do
@@ -1623,6 +1623,49 @@ describe Grape::Validations::ParamsScope do
 
           get '/evaluate_given_true', a: 'y', b: { d: 'd' }
           expect(JSON.parse(last_response.body)).to eq('a' => 'y', 'b' => { 'd' => 'd', 'f' => nil, 'e' => { 'i' => nil } })
+        end
+      end
+
+      context 'the same hash parameter declared under two given blocks' do
+        before do
+          subject.params do
+            requires :type, type: String
+            given type: ->(val) { val == 'A' } do
+              requires :conditional, type: Hash do
+                requires :a, type: String
+              end
+            end
+            given type: ->(val) { val == 'B' } do
+              requires :conditional, type: Hash do
+                requires :b, type: String
+              end
+            end
+          end
+          subject.post('/conditional') do
+            {
+              plain: declared(params),
+              present: declared(params, include_missing: false),
+              evaluated: declared(params, evaluate_given: true)
+            }.to_json
+          end
+        end
+
+        it 'keeps what every given block declared' do
+          post '/conditional', { type: 'A', conditional: { a: 'letter A' } }.to_json, 'CONTENT_TYPE' => 'application/json'
+          expect(JSON.parse(last_response.body)['plain']).to eq('type' => 'A', 'conditional' => { 'a' => 'letter A', 'b' => nil })
+
+          post '/conditional', { type: 'B', conditional: { b: 'letter B' } }.to_json, 'CONTENT_TYPE' => 'application/json'
+          expect(JSON.parse(last_response.body)['plain']).to eq('type' => 'B', 'conditional' => { 'a' => nil, 'b' => 'letter B' })
+        end
+
+        it 'keeps only what was sent when missing params are left out' do
+          post '/conditional', { type: 'A', conditional: { a: 'letter A' } }.to_json, 'CONTENT_TYPE' => 'application/json'
+          expect(JSON.parse(last_response.body)['present']).to eq('type' => 'A', 'conditional' => { 'a' => 'letter A' })
+        end
+
+        it 'keeps only the matching given block when given is evaluated' do
+          post '/conditional', { type: 'A', conditional: { a: 'letter A' } }.to_json, 'CONTENT_TYPE' => 'application/json'
+          expect(JSON.parse(last_response.body)['evaluated']).to eq('type' => 'A', 'conditional' => { 'a' => 'letter A' })
         end
       end
 
