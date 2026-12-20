@@ -754,20 +754,17 @@ describe Grape::Validations::Validators::CoerceValidator do
 
       it 'reports it missing, without coercing it' do
         post '/', {}.to_json, 'CONTENT_TYPE' => 'application/json'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('ids is missing, tags is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'ids is missing, tags is missing')
       end
 
       it 'reports one left out of an element missing, without coercing it' do
         post '/', { ids: '1', tags: ['a'], items: [{ n: ' 3' }, {}] }.to_json, 'CONTENT_TYPE' => 'application/json'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('items[1][n] is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'items[1][n] is missing')
       end
 
       it 'coerces one sent as null' do
         post '/', { ids: '1', tags: nil }.to_json, 'CONTENT_TYPE' => 'application/json'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('tags is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'tags is invalid')
       end
     end
 
@@ -782,11 +779,11 @@ describe Grape::Validations::Validators::CoerceValidator do
 
         get '/ints', values: '1 2 3 4'
         expect(last_response).to be_successful
-        expect(JSON.parse(last_response.body)).to eq([1, 2, 3, 4])
+        expect(last_response.parse_json_body).to eq([1, 2, 3, 4])
 
         get '/ints', values: 'a b c d'
         expect(last_response).to be_successful
-        expect(JSON.parse(last_response.body)).to eq([0, 0, 0, 0])
+        expect(last_response.parse_json_body).to eq([0, 0, 0, 0])
       end
 
       it 'parses parameters with Array[String] type' do
@@ -799,11 +796,11 @@ describe Grape::Validations::Validators::CoerceValidator do
 
         get '/strings', values: '1 2 3 4'
         expect(last_response).to be_successful
-        expect(JSON.parse(last_response.body)).to eq(%w[1 2 3 4])
+        expect(last_response.parse_json_body).to eq(%w[1 2 3 4])
 
         get '/strings', values: 'a b c d'
         expect(last_response).to be_successful
-        expect(JSON.parse(last_response.body)).to eq(%w[a b c d])
+        expect(last_response.parse_json_body).to eq(%w[a b c d])
       end
 
       it 'parses parameters with Array[Array[String]] type and coerce_with' do
@@ -814,19 +811,19 @@ describe Grape::Validations::Validators::CoerceValidator do
           params[:values]
         end
 
-        post '/coerce_nested_strings', Grape::Json.dump(values: 'a,b,c,d'), 'CONTENT_TYPE' => 'application/json'
+        post '/coerce_nested_strings', { values: 'a,b,c,d' }.to_json, 'CONTENT_TYPE' => 'application/json'
         expect(last_response).to be_created
-        expect(JSON.parse(last_response.body)).to eq([%w[a b c d]])
+        expect(last_response.parse_json_body).to eq([%w[a b c d]])
 
-        post '/coerce_nested_strings', Grape::Json.dump(values: [%w[a c], %w[b]]), 'CONTENT_TYPE' => 'application/json'
+        post '/coerce_nested_strings', { values: [%w[a c], %w[b]] }.to_json, 'CONTENT_TYPE' => 'application/json'
         expect(last_response).to be_created
-        expect(JSON.parse(last_response.body)).to eq([%w[a c], %w[b]])
+        expect(last_response.parse_json_body).to eq([%w[a c], %w[b]])
 
-        post '/coerce_nested_strings', Grape::Json.dump(values: [[]]), 'CONTENT_TYPE' => 'application/json'
+        post '/coerce_nested_strings', { values: [[]] }.to_json, 'CONTENT_TYPE' => 'application/json'
         expect(last_response).to be_created
-        expect(JSON.parse(last_response.body)).to eq([[]])
+        expect(last_response.parse_json_body).to eq([[]])
 
-        post '/coerce_nested_strings', Grape::Json.dump(values: [['a', { bar: 0 }], ['b']]), 'CONTENT_TYPE' => 'application/json'
+        post '/coerce_nested_strings', { values: [['a', { bar: 0 }], ['b']] }.to_json, 'CONTENT_TYPE' => 'application/json'
         expect(last_response).to be_bad_request
       end
 
@@ -840,11 +837,11 @@ describe Grape::Validations::Validators::CoerceValidator do
 
         get '/ints', values: '1 2 3 4'
         expect(last_response).to be_successful
-        expect(JSON.parse(last_response.body)).to eq([1, 2, 3, 4])
+        expect(last_response.parse_json_body).to eq([1, 2, 3, 4])
 
         get '/ints', values: 'a b c d'
         expect(last_response).to be_successful
-        expect(JSON.parse(last_response.body)).to eq([0, 0, 0, 0])
+        expect(last_response.parse_json_body).to eq([0, 0, 0, 0])
       end
 
       it 'parses parameters even if type is valid' do
@@ -857,11 +854,11 @@ describe Grape::Validations::Validators::CoerceValidator do
 
         get '/ints', values: [1, 2, 3, 4]
         expect(last_response).to be_successful
-        expect(JSON.parse(last_response.body)).to eq([2, 3, 4, 5])
+        expect(last_response.parse_json_body).to eq([2, 3, 4, 5])
 
         get '/ints', values: %w[a b c d]
         expect(last_response).to be_successful
-        expect(JSON.parse(last_response.body)).to eq([1, 1, 1, 1])
+        expect(last_response.parse_json_body).to eq([1, 1, 1, 1])
       end
 
       context 'Array type and coerce_with should' do
@@ -1297,8 +1294,7 @@ describe Grape::Validations::Validators::CoerceValidator do
         expect(last_response.body).to eq('["1haha","2haha"]')
 
         get '/?a=red,blue'
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('["red","blue"]')
+        expect(last_response).to have_attributes(status: 200, body: '["red","blue"]')
       end
 
       it 'fails when no coercion is possible' do

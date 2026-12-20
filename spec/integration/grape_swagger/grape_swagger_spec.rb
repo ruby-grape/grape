@@ -42,7 +42,7 @@ describe 'GrapeSwagger', if: defined?(GrapeSwagger) do
   describe 'GET /swagger_doc' do
     let(:swagger) do
       get '/swagger_doc'
-      JSON.parse(last_response.body)
+      last_response.parse_json_body
     end
 
     it 'returns a successful Swagger 2.0 document' do
@@ -82,7 +82,7 @@ describe 'GrapeSwagger', if: defined?(GrapeSwagger) do
   describe 'GET /swagger_doc/:name' do
     let(:swagger) do
       get '/swagger_doc/widgets'
-      JSON.parse(last_response.body)
+      last_response.parse_json_body
     end
 
     it 'returns the documentation scoped to a single resource' do

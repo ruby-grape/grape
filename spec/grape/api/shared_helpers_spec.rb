@@ -41,14 +41,12 @@ describe Grape::API::Helpers do
 
   it 'defines parameters' do
     get '/'
-    expect(last_response.status).to eq 200
-    expect(last_response.body).to eq({ page: nil, size: nil }.to_json)
+    expect(last_response).to have_attributes(status: 200, body: { page: nil, size: nil }.to_json)
   end
 
   it 'inherits parameters' do
     get '/child'
-    expect(last_response.status).to eq 200
-    expect(last_response.body).to eq({ page: nil, size: nil }.to_json)
+    expect(last_response).to have_attributes(status: 200, body: { page: nil, size: nil }.to_json)
   end
 
   describe 'named params used by a mounted API' do
@@ -86,14 +84,12 @@ describe Grape::API::Helpers do
 
       it 'validates them' do
         get '/child', page: 'x'
-        expect(last_response.status).to eq 400
-        expect(last_response.body).to eq({ error: 'page is invalid' }.to_json)
+        expect(last_response).to have_attributes(status: 400, body: { error: 'page is invalid' }.to_json)
       end
 
       it 'declares them' do
         get '/child', page: '2'
-        expect(last_response.status).to eq 200
-        expect(last_response.body).to eq({ page: 2 }.to_json)
+        expect(last_response).to have_attributes(status: 200, body: { page: 2 }.to_json)
       end
     end
 
@@ -111,8 +107,7 @@ describe Grape::API::Helpers do
 
       it 'validates them' do
         get '/child', page: 'x'
-        expect(last_response.status).to eq 400
-        expect(last_response.body).to eq({ error: 'page is invalid' }.to_json)
+        expect(last_response).to have_attributes(status: 400, body: { error: 'page is invalid' }.to_json)
       end
     end
 
@@ -146,8 +141,7 @@ describe Grape::API::Helpers do
 
       it "uses its superclass's" do
         get '/child', page: 'x'
-        expect(last_response.status).to eq 400
-        expect(last_response.body).to eq({ error: 'page is invalid' }.to_json)
+        expect(last_response).to have_attributes(status: 400, body: { error: 'page is invalid' }.to_json)
       end
     end
 
@@ -168,8 +162,7 @@ describe Grape::API::Helpers do
 
       it 'answers an invalid route param with 400' do
         get '/users/abc/child'
-        expect(last_response.status).to eq 400
-        expect(last_response.body).to eq({ error: 'id is invalid' }.to_json)
+        expect(last_response).to have_attributes(status: 400, body: { error: 'id is invalid' }.to_json)
       end
     end
 

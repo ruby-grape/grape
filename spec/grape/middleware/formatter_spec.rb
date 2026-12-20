@@ -20,7 +20,7 @@ describe Grape::Middleware::Formatter do
 
     it 'looks at the bodies for possibly serializable data' do
       r = Rack::MockResponse[*subject.call(env)]
-      expect(r.body).to eq(Grape::Json.dump(body))
+      expect(r.body).to eq(body.to_json)
     end
 
     context 'default format' do
@@ -107,7 +107,7 @@ describe Grape::Middleware::Formatter do
 
       expect(env[Grape::Env::API_FORMAT]).to eq(:json)
       expect(headers[Rack::CONTENT_TYPE]).to eq('application/json')
-      expect(bodies).to eq([Grape::Json.dump(body)])
+      expect(bodies).to eq([body.to_json])
     end
   end
 
@@ -342,7 +342,7 @@ describe Grape::Middleware::Formatter do
 
       it 'uses default json formatter' do
         r = Rack::MockResponse[*subject.call(Rack::PATH_INFO => '/info.json')]
-        expect(r.body).to eq(Grape::Json.dump(body))
+        expect(r.body).to eq(body.to_json)
       end
     end
 

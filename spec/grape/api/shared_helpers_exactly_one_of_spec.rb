@@ -33,9 +33,11 @@ describe Grape::API::Helpers do
 
   it 'defines parameters' do
     get '/', orderType: 'food', pizza: 'mista'
-    expect(last_response.status).to eq 200
-    expect(last_response.body).to eq({ orderType: 'food',
-                                       pasta: nil, pizza: 'mista',
-                                       beer: nil, wine: nil }.to_json)
+    expect(last_response).to have_attributes(
+      status: 200,
+      body: { orderType: 'food',
+              pasta: nil, pizza: 'mista',
+              beer: nil, wine: nil }.to_json
+    )
   end
 end

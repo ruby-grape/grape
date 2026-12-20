@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 describe Grape::ErrorFormatter::ProblemJson do
-  subject(:problem) { JSON.parse(last_response.body) }
+  subject(:problem) { last_response.parse_json_body }
 
   let(:app) do
     Class.new(Grape::API) do

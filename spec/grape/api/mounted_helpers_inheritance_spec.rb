@@ -29,8 +29,7 @@ describe Grape::API do
 
     it 'inherits helpers from parent API to mounted child API' do
       get '/test'
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('parent helper value')
+      expect(last_response).to have_attributes(status: 200, body: 'parent helper value')
     end
   end
 end

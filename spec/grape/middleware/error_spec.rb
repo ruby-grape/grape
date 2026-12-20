@@ -60,8 +60,7 @@ describe Grape::Middleware::Error do
     it 'renders through the text formatter' do
       err_app.error = { status: 410, message: 'Awesome stuff.' }
       get '/'
-      expect(last_response.status).to eq(410)
-      expect(last_response.body).to eq('Awesome stuff.')
+      expect(last_response).to have_attributes(status: 410, body: 'Awesome stuff.')
     end
 
     context 'when the API set a default error formatter' do

@@ -41,7 +41,7 @@ describe Grape::Parser::Json, if: !defined?(MultiJson) do
       post '/data', body, 'CONTENT_TYPE' => 'application/json'
 
       expect(last_response.status).to eq(201)
-      parsed = JSON.parse(last_response.body)
+      parsed = last_response.parse_json_body
       expect(parsed['json_class']).to eq('JsonClassTarget')
     end
   end

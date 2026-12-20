@@ -41,8 +41,7 @@ describe Grape::API do
 
     it 'keeps the helpers its superclass declares' do
       get '/v2/user', {}, 'HTTP_X_TOKEN' => 'secret'
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq({ user: 'alice' }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { user: 'alice' }.to_json)
     end
 
     it 'runs the before filters its superclass declares' do
@@ -57,8 +56,7 @@ describe Grape::API do
 
     it 'rescues with the handlers its superclass declares' do
       get '/v2/raise', {}, 'HTTP_X_TOKEN' => 'secret'
-      expect(last_response.status).to eq(418)
-      expect(last_response.body).to eq({ error: 'rescued by the superclass' }.to_json)
+      expect(last_response).to have_attributes(status: 418, body: { error: 'rescued by the superclass' }.to_json)
     end
 
     it 'takes the prefix its superclass declares, as it would its own' do
@@ -294,8 +292,7 @@ describe Grape::API do
 
       it 'mounts the API with what its superclass declares' do
         get '/ping'
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq({ ping: 'pong' }.to_json)
+        expect(last_response).to have_attributes(status: 200, body: { ping: 'pong' }.to_json)
       end
     end
 
@@ -309,8 +306,7 @@ describe Grape::API do
 
       it 'mounts the API' do
         get '/ping'
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq({ ping: 'pong' }.to_json)
+        expect(last_response).to have_attributes(status: 200, body: { ping: 'pong' }.to_json)
       end
     end
   end

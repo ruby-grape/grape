@@ -16,8 +16,7 @@ describe Grape::Endpoint do
       end
 
       get '/test.id.with.dots'
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq 'test.id.with.dots'
+      expect(last_response).to have_attributes(status: 200, body: 'test.id.with.dots')
     end
 
     it 'routes to a path with multiple params with dots' do
@@ -27,8 +26,7 @@ describe Grape::Endpoint do
       end
 
       get '/test.id/test2.id'
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq 'test.id/test2.id'
+      expect(last_response).to have_attributes(status: 200, body: 'test.id/test2.id')
     end
 
     it 'routes to namespace and path params with dots, with overridden requirements' do
@@ -40,8 +38,7 @@ describe Grape::Endpoint do
       end
 
       get '/test.id/test2.id'
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq 'test.id/test2.id'
+      expect(last_response).to have_attributes(status: 200, body: 'test.id/test2.id')
     end
 
     it 'routes to namespace and path params with dots, with merged requirements' do
@@ -52,8 +49,7 @@ describe Grape::Endpoint do
       end
 
       get '/test.id/test2.id'
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq 'test.id/test2.id'
+      expect(last_response).to have_attributes(status: 200, body: 'test.id/test2.id')
     end
   end
 end

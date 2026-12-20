@@ -28,8 +28,7 @@ describe Grape::Formatter::Jsonl do
 
   it 'renders an empty Array as an empty body' do
     get '/empty'
-    expect(last_response.status).to eq(200)
-    expect(last_response.body).to eq('')
+    expect(last_response).to have_attributes(status: 200, body: '')
   end
 
   it 'serves a String as it is' do

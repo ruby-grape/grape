@@ -18,8 +18,7 @@ describe Grape::Validations::Validators::DefaultValidator do
 
     it 'set default value for optional param' do
       get('/')
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq({ id: nil, type: 'default-type' }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { id: nil, type: 'default-type' }.to_json)
     end
   end
 
@@ -40,14 +39,12 @@ describe Grape::Validations::Validators::DefaultValidator do
 
     it 'set default values for optional params' do
       get('/user')
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq({ type1: 'default-type1', type2: 'default-type2' }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { type1: 'default-type1', type2: 'default-type2' }.to_json)
     end
 
     it 'set default values for missing params in the request' do
       get('/user?type2=value2')
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq({ type1: 'default-type1', type2: 'value2' }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { type1: 'default-type1', type2: 'value2' }.to_json)
     end
   end
 
@@ -70,8 +67,7 @@ describe Grape::Validations::Validators::DefaultValidator do
 
     it 'set default values for optional params and allow to use required fields in the same time' do
       get('/message?id=1')
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq({ id: '1', type1: 'default-type1', type2: 'default-type2' }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { id: '1', type1: 'default-type1', type2: 'default-type2' }.to_json)
     end
   end
 
@@ -93,10 +89,10 @@ describe Grape::Validations::Validators::DefaultValidator do
     it 'sets lambda based defaults at the time of call' do
       get('/numbers')
       expect(last_response.status).to eq(200)
-      before = JSON.parse(last_response.body)
+      before = last_response.parse_json_body
       get('/numbers')
       expect(last_response.status).to eq(200)
-      after = JSON.parse(last_response.body)
+      after = last_response.parse_json_body
 
       expect(before['non_random_number']).to eq(after['non_random_number'])
       expect(before['random_number']).not_to eq(after['random_number'])
@@ -122,8 +118,7 @@ describe Grape::Validations::Validators::DefaultValidator do
 
     it 'sets default values for grouped arrays' do
       get('/array?array[][name]=name&array[][name]=name2&array[][with_default]=bar2')
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq({ array: [{ name: 'name', with_default: 'default' }, { name: 'name2', with_default: 'bar2' }] }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { array: [{ name: 'name', with_default: 'default' }, { name: 'name2', with_default: 'bar2' }] }.to_json)
     end
   end
 
@@ -148,8 +143,7 @@ describe Grape::Validations::Validators::DefaultValidator do
 
     it 'defaults a null, keeps a false and hands a proc the params of its own scope' do
       post '/defaults', { type: nil, kept: false, nested: { name: 'n' } }.to_json, 'CONTENT_TYPE' => 'application/json'
-      expect(last_response.status).to eq(201)
-      expect(JSON.parse(last_response.body)).to eq('type' => 'default-type', 'kept' => false, 'nested' => { 'name' => 'n', 'label' => 'n-label' })
+      expect(last_response).to have_attributes(status: 201, parse_json_body: { 'type' => 'default-type', 'kept' => false, 'nested' => { 'name' => 'n', 'label' => 'n-label' } })
     end
   end
 
@@ -173,8 +167,7 @@ describe Grape::Validations::Validators::DefaultValidator do
 
     it 'lets you leave required values nested inside an optional blank' do
       get '/optional_array', thing1: 'stuff'
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq({ thing1: 'stuff' }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { thing1: 'stuff' }.to_json)
     end
   end
 
@@ -206,8 +199,7 @@ describe Grape::Validations::Validators::DefaultValidator do
                    { foo: 'two' },
                    { foo: 'three', options: [{ name: 'wooop', value: 'yap' }] }] }
       get '/nested_optional_array', root: params
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq({ root: params }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { root: params }.to_json)
     end
 
     it 'does not allows faulty optional arrays' do
@@ -219,8 +211,7 @@ describe Grape::Validations::Validators::DefaultValidator do
                    ] }
       error = { error: 'root[some_things][1][options][0][value] is missing' }
       get '/nested_optional_array', root: params
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq(error.to_json)
+      expect(last_response).to have_attributes(status: 400, body: error.to_json)
     end
   end
 
@@ -254,8 +245,7 @@ describe Grape::Validations::Validators::DefaultValidator do
                      { foo: 'three' }
                    ] }
       get '/another_nested_optional_array', root: params
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq({ root: params }.to_json)
+      expect(last_response).to have_attributes(status: 200, body: { root: params }.to_json)
     end
   end
 
@@ -284,12 +274,14 @@ describe Grape::Validations::Validators::DefaultValidator do
 
       get("/default_values_from_other_params?foo=#{expected_foo_value}")
 
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq({
-        foo: expected_foo_value,
-        bar: expected_foo_value,
-        qux: expected_foo_value
-      }.to_json)
+      expect(last_response).to have_attributes(
+        status: 200,
+        body: {
+          foo: expected_foo_value,
+          bar: expected_foo_value,
+          qux: expected_foo_value
+        }.to_json
+      )
     end
   end
 
@@ -318,8 +310,7 @@ describe Grape::Validations::Validators::DefaultValidator do
 
       it 'returns nil for optional array if param is not provided' do
         post '/optional_array'
-        expect(last_response.status).to eq(201)
-        expect(last_response.body).to eq({ optional_array: nil }.to_json)
+        expect(last_response).to have_attributes(status: 201, body: { optional_array: nil }.to_json)
       end
     end
 
@@ -337,8 +328,7 @@ describe Grape::Validations::Validators::DefaultValidator do
 
       it 'sets default value for optional array if param is not provided' do
         post '/optional_array_with_default'
-        expect(last_response.status).to eq(201)
-        expect(last_response.body).to eq({ optional_array_with_default: [] }.to_json)
+        expect(last_response).to have_attributes(status: 201, body: { optional_array_with_default: [] }.to_json)
       end
     end
 
@@ -356,14 +346,12 @@ describe Grape::Validations::Validators::DefaultValidator do
 
       it 'returns nil for optional hash if param is not provided' do
         post '/optional_hash_without_default'
-        expect(last_response.status).to eq(201)
-        expect(last_response.body).to eq({ optional_hash_without_default: nil }.to_json)
+        expect(last_response).to have_attributes(status: 201, body: { optional_hash_without_default: nil }.to_json)
       end
 
       it 'does not fail even if invalid params is passed to default validator' do
         expect { post '/optional_hash_without_default', optional_hash_without_default: '5678' }.not_to raise_error
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq({ error: 'optional_hash_without_default is invalid' }.to_json)
+        expect(last_response).to have_attributes(status: 400, body: { error: 'optional_hash_without_default is invalid' }.to_json)
       end
     end
 
@@ -391,20 +379,17 @@ describe Grape::Validations::Validators::DefaultValidator do
 
       it 'sets default value for optional hash if param is not provided' do
         post '/optional_hash_with_default_empty_hash'
-        expect(last_response.status).to eq(201)
-        expect(last_response.body).to eq({ optional_hash_with_default: {} }.to_json)
+        expect(last_response).to have_attributes(status: 201, body: { optional_hash_with_default: {} }.to_json)
       end
 
       it 'sets default value from parent defaults for inner param if parent param is not provided' do
         post '/optional_hash_with_default_inner_params'
-        expect(last_response.status).to eq(201)
-        expect(last_response.body).to eq({ foo_in_optional_hash: 'parent_default' }.to_json)
+        expect(last_response).to have_attributes(status: 201, body: { foo_in_optional_hash: 'parent_default' }.to_json)
       end
 
       it 'sets own default value for inner param if parent param is provided' do
         post '/optional_hash_with_default_inner_params', optional_hash_with_default: { some_param: 'param' }
-        expect(last_response.status).to eq(201)
-        expect(last_response.body).to eq({ foo_in_optional_hash: 'own_default' }.to_json)
+        expect(last_response).to have_attributes(status: 201, body: { foo_in_optional_hash: 'own_default' }.to_json)
       end
     end
   end
@@ -450,8 +435,7 @@ describe Grape::Validations::Validators::DefaultValidator do
           end
 
           get '/default_value', param: nil
-          expect(last_response.status).to eq(200)
-          expect(last_response.body).to eq(default.to_json)
+          expect(last_response).to have_attributes(status: 200, body: default.to_json)
         end
       end
     end
@@ -475,8 +459,7 @@ describe Grape::Validations::Validators::DefaultValidator do
           end
 
           get '/default_value', param: nil
-          expect(last_response.status).to eq(200)
-          expect(last_response.body).to eq(default.to_json)
+          expect(last_response).to have_attributes(status: 200, body: default.to_json)
         end
       end
     end
@@ -501,8 +484,7 @@ describe Grape::Validations::Validators::DefaultValidator do
           end
 
           get '/default_value', param: nil
-          expect(last_response.status).to eq(200)
-          expect(last_response.body).to eq(default.to_json)
+          expect(last_response).to have_attributes(status: 200, body: default.to_json)
         end
       end
     end
@@ -523,8 +505,7 @@ describe Grape::Validations::Validators::DefaultValidator do
           end
 
           get '/default_value', param: nil
-          expect(last_response.status).to eq(200)
-          expect(last_response.body).to eq(default.to_json)
+          expect(last_response).to have_attributes(status: 200, body: default.to_json)
         end
       end
     end
@@ -574,8 +555,7 @@ describe Grape::Validations::Validators::DefaultValidator do
       }
 
       post '/nested_given_and_default', params
-      expect(last_response.status).to eq(201)
-      expect(JSON.parse(last_response.body)).to eq(expected)
+      expect(last_response).to have_attributes(status: 201, parse_json_body: eq(expected))
     end
   end
 
@@ -600,8 +580,7 @@ describe Grape::Validations::Validators::DefaultValidator do
     it 'hands each request containers it can write into' do
       2.times do
         get '/tags'
-        expect(last_response.status).to eq(200)
-        expect(JSON.parse(last_response.body)).to eq('opts' => { 'tags' => ['opts'] }, 'list' => [{ 'tags' => ['list'] }])
+        expect(last_response).to have_attributes(status: 200, parse_json_body: { 'opts' => { 'tags' => ['opts'] }, 'list' => [{ 'tags' => ['list'] }] })
       end
     end
   end
