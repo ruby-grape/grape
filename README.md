@@ -692,7 +692,7 @@ end
 Use `Grape.configure` to set up global settings at load time.
 Currently the configurable settings are:
 
-* `param_builder`: Sets the [Parameter Builder](#parameters), defaults to `:hash_with_indifferent_access`.
+* `param_builder`: Sets the [Parameter Builder](#params-class), defaults to `:hash_with_indifferent_access`. `:hash` is faster, see [Faster Params with `:hash`](#faster-params-with-hash).
 * `lint`: Checks every response against Rack's specification, defaults to `false`. See [Linting](#linting).
 * `warn_on_helper_overrides`: Warns when a helper method masks a `Grape::Endpoint` instance method, defaults to `false`.
 * `raise_rendering_errors`: Lets an error response that cannot be rendered propagate out of the middleware stack instead of being answered with a failsafe `500`, defaults to `false`. See [When the error response itself cannot be rendered](#when-the-error-response-itself-cannot-be-rendered).
@@ -785,7 +785,7 @@ Route string parameters will have precedence.
 
 ### Params Class
 
-By default parameters are available as `ActiveSupport::HashWithIndifferentAccess`. This can be changed to, for example, Ruby `Hash` or `Hashie::Mash` for the entire API.
+By default parameters are available as `ActiveSupport::HashWithIndifferentAccess`, which answers `params[:color]` and `params['color']` alike. This can be changed to, for example, Ruby `Hash` or `Hashie::Mash` for the entire API.
 
 ```ruby
 class API < Grape::API
@@ -809,10 +809,34 @@ params do
 end
 ```
 
-In the example above, `params["color"]` will return `nil` since `params` is a plain `Hash`.
-
 Available parameter builders are `:hash`, `:hash_with_indifferent_access`, and `:hashie_mash`.
 See [params_builder](lib/grape/params_builder).
+
+#### Faster Params with `:hash`
+
+`:hash` builds a plain `Hash` with Symbol keys, which Grape reads faster than a `HashWithIndifferentAccess`. Validations, coercion and `declared` all read params by key, so the gain grows with the number of params a request carries. On Ruby 4.0 with YJIT, a request with four query params was answered about 7% faster and a JSON body of 20 or 200 objects about 25% faster. Without YJIT, the gains were 11% and 30%. That is a few microseconds per request, more on large bodies, so it matters most to an API whose requests do little else. To use it for every API, set `param_builder` in the [Configuration](#configuration).
+
+Keys are then Symbols only, and a String key finds nothing, without raising:
+
+* `params['color']`, `params.dig(:address, 'city')` and `declared(params)['color']` return `nil`, `params.key?('color')` returns `false`, and `params.slice('color')` returns `{}`. Only `params.fetch('color')` raises, a `KeyError`.
+* `params['color'] = 'red'` adds a String key next to `:color` instead of replacing it.
+* `params.keys` yields Symbols, and `params`, its nested Hashes and `declared(params)` are plain `Hash`es.
+
+To find such reads in an existing API, set `Grape.config.param_builder = :hash` in your test setup and run your suite. An API that calls `build_with` keeps its own builder.
+
+Symbol keys also go straight into keyword arguments:
+
+```ruby
+params do
+  build_with :hash
+  requires :name, type: String
+  optional :page, type: Integer, default: 1
+end
+get do
+  # With HashWithIndifferentAccess, the keys are Strings and this raises ArgumentError.
+  UserSearch.call(**declared(params))
+end
+```
 
 ### Declared
 
@@ -925,7 +949,7 @@ curl -X POST -H "Content-Type: application/json" localhost:9292/users/signup -d 
 }
 ````
 
-The returned hash is an `ActiveSupport::HashWithIndifferentAccess`.
+The returned hash is of the [params class](#params-class), an `ActiveSupport::HashWithIndifferentAccess` by default.
 
 The `#declared` method is not available to `before` filters, as those are evaluated prior to parameter coercion: it raises `Grape::DSL::Declared::MethodNotYetAvailable`. A `before_validation` filter runs prior to coercion too, and `declared` there still answers, with the params as the request sent them: not coerced, and without their defaults. That is deprecated, and raises as in a `before` filter from Grape 5.0. Call `declared` in an `after_validation` filter or in the endpoint.
 
