@@ -71,8 +71,7 @@ describe Grape::PrecompiledJson do
     it 'serves pre-rendered JSON without encoding it twice' do
       get '/cached'
 
-      expect(last_response).to have_attributes(status: 200, body: '{"a":1,"b":[2,3]}')
-      expect(last_response.content_type).to eq('application/json')
+      expect(last_response).to have_attributes(status: 200, body: '{"a":1,"b":[2,3]}', content_type: 'application/json')
     end
 
     it 'splices a collection of rendered blobs' do

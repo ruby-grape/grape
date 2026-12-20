@@ -98,8 +98,7 @@ describe Grape::Middleware::Error do
     it 'labels the error with it' do
       err_app.error = { status: 410, message: 'Awesome stuff.' }
       get '/'
-      expect(last_response.content_type).to eq('application/vnd.error+json')
-      expect(last_response.body).to eq('{"message":"Awesome stuff."}')
+      expect(last_response).to have_attributes(content_type: 'application/vnd.error+json', body: '{"message":"Awesome stuff."}')
     end
 
     it 'lets a Content-Type the error carries win' do
@@ -116,7 +115,7 @@ describe Grape::Middleware::Error do
       err_app.error = { message: { code: 200 } }
       get '/'
 
-      expect(last_response.body).to eq({ code: 200 }.to_json)
+      expect(last_response.parse_json_body).to eq({ 'code' => 200 })
     end
   end
 

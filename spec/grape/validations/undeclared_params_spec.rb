@@ -21,8 +21,7 @@ describe Grape::Validations::UndeclaredParams do
   context 'when Grape.config.allow_undeclared_params is not set' do
     it 'hands the endpoint the params it did not declare' do
       post_json '/users', name: 'Bob', admin: true
-      expect(last_response).to be_created
-      expect(last_response.parse_json_body).to eq('name' => 'Bob', 'admin' => true)
+      expect(last_response).to have_attributes(status: 201, parse_json_body: { 'name' => 'Bob', 'admin' => true })
     end
   end
 
@@ -36,26 +35,22 @@ describe Grape::Validations::UndeclaredParams do
 
     it 'answers 400 to a param the endpoint did not declare' do
       post_json '/users', name: 'Bob', admin: true
-      expect(last_response).to be_bad_request
-      expect(last_response.body).to eq('{"error":"admin is not allowed"}')
+      expect(last_response).to have_attributes(status: 400, body: '{"error":"admin is not allowed"}')
     end
 
     it 'answers a query param it did not declare like a body param' do
       post '/users?admin=true', { name: 'Bob' }.to_json, 'CONTENT_TYPE' => 'application/json'
-      expect(last_response).to be_bad_request
-      expect(last_response.body).to eq('{"error":"admin is not allowed"}')
+      expect(last_response).to have_attributes(status: 400, body: '{"error":"admin is not allowed"}')
     end
 
     it 'serves a request that sends only what is declared' do
       post_json '/users', name: 'Bob'
-      expect(last_response).to be_created
-      expect(last_response.parse_json_body).to eq('name' => 'Bob')
+      expect(last_response).to have_attributes(status: 201, parse_json_body: { 'name' => 'Bob' })
     end
 
     it 'reports undeclared params along with the other validation errors' do
       post_json '/users', admin: true, role: 'root'
-      expect(last_response).to be_bad_request
-      expect(last_response.body).to eq('{"error":"name is missing, admin is not allowed, role is not allowed"}')
+      expect(last_response).to have_attributes(status: 400, body: '{"error":"name is missing, admin is not allowed, role is not allowed"}')
     end
 
     context 'with a rescue_from for validation errors' do
@@ -106,39 +101,33 @@ describe Grape::Validations::UndeclaredParams do
 
       it 'names an undeclared key of a Hash by its path' do
         post_json '/orders', address: { street: 'Main', zip: '1' }
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('{"error":"address[zip] is not allowed"}')
+        expect(last_response).to have_attributes(status: 400, body: '{"error":"address[zip] is not allowed"}')
       end
 
       it 'names an undeclared key of an Array element by its index' do
         post_json '/orders', items: [{ sku: 'a' }, { sku: 'b', price: 1, parts: [{ serial: 's', batch: 2 }] }]
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('{"error":"items[1][price] is not allowed, items[1][parts][0][batch] is not allowed"}')
+        expect(last_response).to have_attributes(status: 400, body: '{"error":"items[1][price] is not allowed, items[1][parts][0][batch] is not allowed"}')
       end
 
       it 'looks into a JSON param sent as a String' do
         post_json '/orders', settings: { theme: 'dark', admin: true }.to_json
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('{"error":"settings[admin] is not allowed"}')
+        expect(last_response).to have_attributes(status: 400, body: '{"error":"settings[admin] is not allowed"}')
       end
 
       it 'looks into each element of a JSON param sent as an Array' do
         post_json '/orders', settings: [{ theme: 'dark' }, { admin: true }]
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('{"error":"settings[1][admin] is not allowed"}')
+        expect(last_response).to have_attributes(status: 400, body: '{"error":"settings[1][admin] is not allowed"}')
       end
 
       it 'leaves a value that is not a Hash where one is declared to its validators' do
         post_json '/orders', address: 'Main', items: ['a']
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to start_with('{"error":"address is invalid')
+        expect(last_response).to have_attributes(status: 400, body: start_with('{"error":"address is invalid'))
         expect(last_response.body).not_to include('is not allowed')
       end
 
       it 'does not look into a param its validators rejected' do
         post_json '/orders', address: [{ street: 'Main', zip: '1' }], items: { sku: 'a', price: 1 }, items_count: 1
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('{"error":"address is invalid, items is invalid, items_count is not allowed"}')
+        expect(last_response).to have_attributes(status: 400, body: '{"error":"address is invalid, items is invalid, items_count is not allowed"}')
       end
 
       it 'takes anything in a param declared without a block' do
@@ -172,8 +161,7 @@ describe Grape::Validations::UndeclaredParams do
 
       it 'accepts its path params, its namespace params, a renamed param by its name, a given param and the format' do
         post_json '/accounts/1/users/2?format=json', name: 'Bob', kind: 'k', extra: 'e'
-        expect(last_response).to be_created
-        expect(last_response.parse_json_body).to eq('account_id' => 1, 'full_name' => 'Bob', 'kind' => 'k', 'extra' => 'e')
+        expect(last_response).to have_attributes(status: 201, parse_json_body: { 'account_id' => 1, 'full_name' => 'Bob', 'kind' => 'k', 'extra' => 'e' })
       end
     end
 
@@ -228,14 +216,12 @@ describe Grape::Validations::UndeclaredParams do
 
       it 'looks at the endpoints of a mounted API' do
         post '/users', name: 'Bob', admin: true
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('admin is not allowed')
+        expect(last_response).to have_attributes(status: 400, body: 'admin is not allowed')
       end
 
       it 'leaves a mounted Rack app its params' do
         get '/raw?anything=1'
-        expect(last_response).to be_ok
-        expect(last_response.body).to eq('raw')
+        expect(last_response).to have_attributes(status: 200, body: 'raw')
       end
     end
 
@@ -253,8 +239,7 @@ describe Grape::Validations::UndeclaredParams do
 
       it 'answers 400 to one that sends any' do
         get '/ping?cache_buster=1'
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('cache_buster is not allowed')
+        expect(last_response).to have_attributes(status: 400, body: 'cache_buster is not allowed')
       end
     end
 
@@ -280,8 +265,7 @@ describe Grape::Validations::UndeclaredParams do
         expect(last_response).to be_created
 
         post_json '/users/1', address: { street: 'Main', zip: '1' }
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('{"error":"address[zip] is not allowed"}')
+        expect(last_response).to have_attributes(status: 400, body: '{"error":"address[zip] is not allowed"}')
       end
     end
   end

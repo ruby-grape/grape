@@ -404,7 +404,7 @@ describe Grape::Validations::ParamsScope do
       subject.get('/rename') { declared(params).to_json }
 
       get '/rename', a: 'x'
-      expect(last_response).to have_attributes(status: 200, body: { b: 'x' }.to_json)
+      expect(last_response).to have_attributes(status: 200, parse_json_body: { 'b' => 'x' })
     end
 
     it 'takes the name from an enclosing with block' do
@@ -412,7 +412,7 @@ describe Grape::Validations::ParamsScope do
       subject.get('/group_rename') { declared(params).to_json }
 
       get '/group_rename', c: 'x'
-      expect(last_response.body).to eq({ z: 'x' }.to_json)
+      expect(last_response.parse_json_body).to eq({ 'z' => 'x' })
     end
 
     it 'lets the declaration win over the group' do
@@ -420,7 +420,7 @@ describe Grape::Validations::ParamsScope do
       subject.get('/both') { declared(params).to_json }
 
       get '/both', c: 'x'
-      expect(last_response.body).to eq({ own: 'x' }.to_json)
+      expect(last_response.parse_json_body).to eq({ 'own' => 'x' })
     end
   end
 
@@ -818,7 +818,7 @@ describe Grape::Validations::ParamsScope do
       expect(last_response).to have_attributes(status: 400, body: 'd is missing')
 
       get '/', a: 'a', b: 'b', c: 'c', d: 'd'
-      expect(last_response).to have_attributes(status: 200, body: { a: 'a', b: 'b', c: 'c', d: 'd' }.to_json)
+      expect(last_response).to have_attributes(status: 200, parse_json_body: { 'a' => 'a', 'b' => 'b', 'c' => 'c', 'd' => 'd' })
     end
 
     it 'allows renaming of dependent parameters' do
@@ -1767,14 +1767,14 @@ describe Grape::Validations::ParamsScope do
     context 'when dependency meets' do
       it 'sets default value for dependent parameter' do
         get '/', a: 'a'
-        expect(last_response.body).to eq({ a: 'a', b: 'default' }.to_json)
+        expect(last_response.parse_json_body).to eq({ 'a' => 'a', 'b' => 'default' })
       end
     end
 
     context 'when dependency does not meet' do
       it 'does not set default value for dependent parameter' do
         get '/', a: 'b'
-        expect(last_response.body).to eq({ a: 'b' }.to_json)
+        expect(last_response.parse_json_body).to eq({ 'a' => 'b' })
       end
     end
   end

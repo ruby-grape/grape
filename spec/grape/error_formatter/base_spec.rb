@@ -63,12 +63,12 @@ describe Grape::ErrorFormatter::Base do
 
         it 'presents the error under the root' do
           get '/single'
-          expect(last_response).to have_attributes(status: 408, body: { error: { code: 408 } }.to_json)
+          expect(last_response).to have_attributes(status: 408, parse_json_body: { 'error' => { 'code' => 408 } })
         end
 
         it 'presents a collection under the plural root' do
           get '/collection'
-          expect(last_response).to have_attributes(status: 408, body: { errors: [{ code: 1 }, { code: 2 }] }.to_json)
+          expect(last_response).to have_attributes(status: 408, parse_json_body: { 'errors' => [{ 'code' => 1 }, { 'code' => 2 }] })
         end
       end
 
@@ -87,7 +87,7 @@ describe Grape::ErrorFormatter::Base do
 
         it 'renders the error as JSON' do
           get '/single'
-          expect(last_response).to have_attributes(status: 408, body: { error: { code: 408 } }.to_json)
+          expect(last_response).to have_attributes(status: 408, parse_json_body: { 'error' => { 'code' => 408 } })
         end
       end
 
@@ -102,9 +102,8 @@ describe Grape::ErrorFormatter::Base do
 
         it 'adds the root to the problem as an extension member' do
           get '/single'
-          expect(last_response.status).to eq(408)
-          expect(last_response.content_type).to eq('application/problem+json')
-          expect(last_response.body).to eq({ type: 'about:blank', title: 'Request Timeout', status: 408, error: { code: 408 } }.to_json)
+          expect(last_response).to have_attributes(status: 408, content_type: 'application/problem+json',
+                                                   parse_json_body: { 'type' => 'about:blank', 'title' => 'Request Timeout', 'status' => 408, 'error' => { 'code' => 408 } })
         end
       end
     end
@@ -122,7 +121,7 @@ describe Grape::ErrorFormatter::Base do
 
       it 'serializes the entity at any depth' do
         get '/'
-        expect(last_response).to have_attributes(status: 408, body: { meta: { error: { code: 408 }, errors: [{ code: 408 }] } }.to_json)
+        expect(last_response).to have_attributes(status: 408, parse_json_body: { 'meta' => { 'error' => { 'code' => 408 }, 'errors' => [{ 'code' => 408 }] } })
       end
     end
 
@@ -142,7 +141,7 @@ describe Grape::ErrorFormatter::Base do
 
         it 'passes the env and the version' do
           get '/v1/fail'
-          expect(last_response).to have_attributes(status: 408, body: { embeds: %i[env version], version: 'v1' }.to_json)
+          expect(last_response).to have_attributes(status: 408, parse_json_body: { 'embeds' => %w[env version], 'version' => 'v1' })
         end
       end
 
@@ -154,7 +153,7 @@ describe Grape::ErrorFormatter::Base do
 
         it 'passes the env alone' do
           get '/fail'
-          expect(last_response).to have_attributes(status: 408, body: { embeds: %i[env], version: nil }.to_json)
+          expect(last_response).to have_attributes(status: 408, parse_json_body: { 'embeds' => %w[env], 'version' => nil })
         end
       end
     end
@@ -166,7 +165,7 @@ describe Grape::ErrorFormatter::Base do
 
       it 'presents the error as it is' do
         get '/'
-        expect(last_response).to have_attributes(status: 408, body: { code: 408 }.to_json)
+        expect(last_response).to have_attributes(status: 408, parse_json_body: { 'code' => 408 })
       end
     end
 

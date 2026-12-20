@@ -109,16 +109,14 @@ describe Grape::Exceptions::ValidationErrors do
     context 'with content_type json' do
       it 'returns body parsing error message' do
         post '/beer', 'test', 'CONTENT_TYPE' => 'application/json'
-        expect(last_response).to have_attributes(status: 400, body: include('message body does not match declared format'))
-        expect(last_response.body).to include 'Custom Error Contents, Original Message'
+        expect(last_response).to have_attributes(status: 400, body: include('message body does not match declared format', 'Custom Error Contents, Original Message'))
       end
     end
 
     context 'with content_type xml' do
       it 'returns body parsing error message' do
         post '/beer', 'test', 'CONTENT_TYPE' => 'application/xml'
-        expect(last_response).to have_attributes(status: 400, body: include('message body does not match declared format'))
-        expect(last_response.body).to include 'Custom Error Contents, Original Message'
+        expect(last_response).to have_attributes(status: 400, body: include('message body does not match declared format', 'Custom Error Contents, Original Message'))
       end
     end
   end
@@ -142,16 +140,14 @@ describe Grape::Exceptions::ValidationErrors do
     context 'and with content_type json' do
       it 'can recover from failed body parsing' do
         post '/beer', 'test', 'CONTENT_TYPE' => 'application/json'
-        expect(last_response).to have_attributes(status: 400, body: include('message body does not match declared format'))
-        expect(last_response.body).to include('application/json')
+        expect(last_response).to have_attributes(status: 400, body: include('message body does not match declared format', 'application/json'))
       end
     end
 
     context 'with content_type xml' do
       it 'can recover from failed body parsing' do
         post '/beer', 'test', 'CONTENT_TYPE' => 'application/xml'
-        expect(last_response).to have_attributes(status: 400, body: include('message body does not match declared format'))
-        expect(last_response.body).to include('application/xml')
+        expect(last_response).to have_attributes(status: 400, body: include('message body does not match declared format', 'application/xml'))
       end
     end
 

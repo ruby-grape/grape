@@ -36,9 +36,7 @@ describe Grape::Formatter::Xml do
       it 'answers a browser in a format it can render' do
         get '/hash', nil, 'HTTP_ACCEPT' => browser_accept
 
-        expect(last_response.status).to eq(200)
-        expect(last_response.content_type).to eq('application/json')
-        expect(last_response.body).to eq('{"a":1}')
+        expect(last_response).to have_attributes(status: 200, content_type: 'application/json', body: '{"a":1}')
       end
 
       it 'keeps the status of an error' do
@@ -50,8 +48,7 @@ describe Grape::Formatter::Xml do
       it 'answers an XML Accept header in the default format' do
         get '/hash', nil, 'HTTP_ACCEPT' => 'application/xml'
 
-        expect(last_response.status).to eq(200)
-        expect(last_response.content_type).to eq('text/plain')
+        expect(last_response).to have_attributes(status: 200, content_type: 'text/plain')
       end
 
       it 'answers an XML body with 415' do

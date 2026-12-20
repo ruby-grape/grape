@@ -16,8 +16,7 @@ describe Grape::Middleware::Auth::Base do
 
   it 'authenticates if given valid creds' do
     get '/authorized', {}, 'HTTP_AUTHORIZATION' => encode_basic_auth('admin', 'admin')
-    expect(last_response).to be_successful
-    expect(last_response.body).to eq('DONE')
+    expect(last_response).to have_attributes(status: 200, body: 'DONE')
   end
 
   it 'throws a 401 is wrong auth is given' do
