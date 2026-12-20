@@ -65,7 +65,7 @@ describe Grape::Validations::ParamsScope do
         requires :foo, as: :bar
         optional :super, as: :hiper
       end
-      subject.get('/renaming') { "#{declared(params)['bar']}-#{declared(params)['hiper']}" }
+      subject.get('/renaming') { "#{declared(params)[:bar]}-#{declared(params)[:hiper]}" }
       get '/renaming', foo: 'any', super: 'any2'
 
       expect(last_response.status).to eq(200)
@@ -76,7 +76,7 @@ describe Grape::Validations::ParamsScope do
       subject.params do
         requires :foo, as: :bar, type: String, coerce_with: lambda(&:strip)
       end
-      subject.get('/renaming-coerced') { "#{params['bar']}-#{params['foo']}" }
+      subject.get('/renaming-coerced') { "#{params[:bar]}-#{params[:foo]}" }
       get '/renaming-coerced', foo: ' there we go '
 
       expect(last_response.status).to eq(200)
