@@ -18,9 +18,12 @@ module Grape
     # A declared param: the +name+ it is read by, the +key+ and +string_key+
     # it is filed under, the params declared under it (+children+, nil for a
     # param declared without a block), the +empty_value+ it stands for when
-    # it was not passed (nil when its type has none), and the +scope+ that
-    # declared it, whose +given+ +evaluate_given+ asks about.
-    Param = Data.define(:name, :key, :string_key, :children, :empty_value, :scope)
+    # it was not passed (nil when its type has none), the +scope+ that
+    # declared it, whose +given+ +evaluate_given+ asks about, and whether an
+    # earlier declaration in the same list filed under its key
+    # (+repeated_key+), the only case where +declared+ merges two values
+    # instead of filing the later over the earlier.
+    Param = Data.define(:name, :key, :string_key, :children, :empty_value, :scope, :repeated_key)
 
     EMPTY_HASH = {}.freeze
     EMPTY_ARRAY = [].freeze
@@ -62,7 +65,7 @@ module Grape
       # @param attrs [Array<Validations::ParamsScope::Attr>]
       # @return [Array<Param>]
       def call(attrs)
-        attrs.flat_map(&@compiled).freeze
+        mark_repeated_keys(attrs.flat_map(&@compiled))
       end
 
       private
@@ -88,10 +91,30 @@ module Grape
           # with one, and an API compiles unmounted too.
           key: key.respond_to?(:to_sym) ? key.to_sym : key,
           string_key: -key.to_s,
-          children: children&.flat_map { |child| compile(child, full_name, path) }.freeze,
+          children: children && mark_repeated_keys(children.flat_map { |child| compile(child, full_name, path) }),
           empty_value: empty_value_for(full_name),
-          scope:
+          scope:,
+          repeated_key: false
         )
+      end
+
+      # Marks every param after the first that an earlier param in the same
+      # list files under the same key as +repeated_key+, so +declared+ can
+      # skip asking the result hash -- usually indifferent-access, which
+      # converts the key again -- whether the key is already there. Both
+      # spellings of the key are tracked: filing collapses a Symbol key and
+      # its String spelling onto one entry in such a hash, and which
+      # spelling a request files under is only known when it is made. A
+      # param marked here still asks the hash, since an earlier declaration
+      # may have been skipped for that request.
+      def mark_repeated_keys(params)
+        seen = {}
+        params.map do |param|
+          repeated = seen.key?(param.key) || seen.key?(param.string_key)
+          seen[param.key] = true
+          seen[param.string_key] = true
+          repeated ? param.with(repeated_key: true) : param
+        end.freeze
       end
 
       # A Hash is only empty when no param is declared under it: one that

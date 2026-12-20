@@ -37,20 +37,39 @@ module Grape
     private
 
     def declared_hash(passed_params, declared_params)
+      declared_params = applicable_declared_params(passed_params, declared_params)
       declared_params.each_with_object(passed_params.class.new) do |declared_param, memo|
-        next if @evaluate_given && !declared_param.scope.attr_meets_dependency?(passed_params)
-
         name = declared_param.name
         next unless @include_missing || passed_params.key?(name)
 
-        file_value(memo, declared_param, declared_value(passed_params[name], declared_param, passed_params))
+        if declared_param.repeated_key
+          file_value(memo, declared_param, passed_params)
+          next
+        end
+
+        key = @stringify ? declared_param.string_key : declared_param.key
+        memo[key] = declared_value(passed_params[name], declared_param, passed_params)
       end
     end
 
-    # Filed under its key, merged with a value an earlier declaration of the
-    # same param already filed there (see #merge_values).
-    def file_value(memo, declared_param, value)
+    # The declarations to file at this level: every one, or only those
+    # whose +given+ +evaluate_given+ finds met by these passed params.
+    def applicable_declared_params(passed_params, declared_params)
+      return declared_params unless @evaluate_given
+
+      declared_params.select { |declared_param| declared_param.scope.attr_meets_dependency?(passed_params) }
+    end
+
+    # A param an earlier declaration in the same list filed under the same
+    # key: filed merged with that value (see #merge_values), or filed plain
+    # when the earlier declaration was skipped for this request. Params
+    # that repeat no key skip this -- they cannot already be in the memo,
+    # whose only entries are this list's earlier filings, and asking costs
+    # a key conversion on the indifferent-access hash every param goes
+    # through.
+    def file_value(memo, declared_param, passed_params)
       key = @stringify ? declared_param.string_key : declared_param.key
+      value = declared_value(passed_params[declared_param.name], declared_param, passed_params)
       memo[key] = memo.key?(key) ? merge_values(memo[key], value) : value
     end
 
