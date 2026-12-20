@@ -70,6 +70,10 @@ module Grape
   # When false, such a request is answered 400. Grape 5.0 makes false the
   # default.
   setting :allow_undeclared_params, default: true
+  # Include XML first in the default content types when it can be rendered.
+  # Warn once per process when an API relies on this default. Set to false
+  # before compilation to try Grape 5.0's defaults of JSON, binary and text.
+  setting :allow_undeclared_xml, default: true
   # Publish Grape's ActiveSupport::Notifications events. When false, a request
   # skips asking whether anyone listens to each of them. Read when an API
   # compiles.

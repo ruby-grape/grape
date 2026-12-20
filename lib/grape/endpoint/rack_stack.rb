@@ -41,20 +41,29 @@ module Grape
         builder.to_app
       end
 
-      # XML is the one default format that needs a gem Grape does not depend
-      # on: its formatter calls ActiveSupport's +to_xml+, which loads builder.
-      # Without the gem, an XML response raises a LoadError, which no
-      # +rescue_from+ catches, and a browser's Accept header asks for XML. So
-      # an API that has XML only because it declared no content types stops
-      # offering it, and one that declared XML fails to compile rather than
-      # on its first XML response.
+      # ActiveSupport's +to_xml+ loads builder, an optional gem whose absence
+      # would raise LoadError on the first XML response. Check it at compile
+      # time for the built-in formatter only, since a custom XML formatter can
+      # work without it. Without XML among the defaults, +default_format :xml+
+      # would answer 406 to every request that asks for no other format.
       def served_content_types(setting, declared, formatters)
-        return declared if declared && !declared.key?(:xml)
-        return declared unless Grape::Formatter.formatter_for(:xml, formatters).equal?(Grape::Formatter::Xml)
-        return declared if Grape::Formatter::Xml.renders?
-        raise Grape::Exceptions::MissingXmlBuilder if declared || setting.default_format == :xml
+        return check_xml_builder(declared, formatters) if declared
+
+        allow_undeclared_xml = Grape.config[:allow_undeclared_xml]
+        return Grape::ContentTypes::DEFAULTS if allow_undeclared_xml && xml_renders?(formatters)
+        raise(allow_undeclared_xml ? Grape::Exceptions::MissingXmlBuilder : Grape::Exceptions::UndeclaredXml) if setting.default_format == :xml
 
         Grape::ContentTypes::DEFAULTS_WITHOUT_XML
+      end
+
+      def check_xml_builder(declared, formatters)
+        raise Grape::Exceptions::MissingXmlBuilder if declared.key?(:xml) && !xml_renders?(formatters)
+
+        declared
+      end
+
+      def xml_renders?(formatters)
+        !Grape::Formatter.formatter_for(:xml, formatters).equal?(Grape::Formatter::Xml) || Grape::Formatter::Xml.renders?
       end
 
       def use_error(stack, setting, scope, content_types)

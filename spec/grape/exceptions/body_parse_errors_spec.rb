@@ -1,6 +1,14 @@
 # frozen_string_literal: true
 
 describe Grape::Exceptions::ValidationErrors do
+  # XML bodies are parsed only by an API that declares XML.
+  let(:api_declaring_xml) do
+    Class.new(Grape::API) do
+      content_type :xml, 'application/xml'
+      content_type :txt, 'text/plain'
+    end
+  end
+
   context 'api with rescue_from :all handler' do
     subject { Class.new(Grape::API) }
 
@@ -28,6 +36,8 @@ describe Grape::Exceptions::ValidationErrors do
     end
 
     context 'with content_type xml' do
+      subject { api_declaring_xml }
+
       it 'can recover from failed body parsing' do
         post '/beer', 'test', 'CONTENT_TYPE' => 'application/xml'
         expect(last_response).to have_attributes(status: 400, body: 'message was processed')
@@ -78,6 +88,8 @@ describe Grape::Exceptions::ValidationErrors do
     end
 
     context 'with content_type xml' do
+      subject { api_declaring_xml }
+
       it 'returns body parsing error message' do
         post '/beer', 'test', 'CONTENT_TYPE' => 'application/xml'
         expect(last_response).to have_attributes(status: 400, body: include('message body does not match declared format'))
@@ -114,6 +126,8 @@ describe Grape::Exceptions::ValidationErrors do
     end
 
     context 'with content_type xml' do
+      subject { api_declaring_xml }
+
       it 'returns body parsing error message' do
         post '/beer', 'test', 'CONTENT_TYPE' => 'application/xml'
         expect(last_response).to have_attributes(status: 400, body: include('message body does not match declared format', 'Custom Error Contents, Original Message'))
@@ -145,6 +159,8 @@ describe Grape::Exceptions::ValidationErrors do
     end
 
     context 'with content_type xml' do
+      subject { api_declaring_xml }
+
       it 'can recover from failed body parsing' do
         post '/beer', 'test', 'CONTENT_TYPE' => 'application/xml'
         expect(last_response).to have_attributes(status: 400, body: include('message body does not match declared format', 'application/xml'))
