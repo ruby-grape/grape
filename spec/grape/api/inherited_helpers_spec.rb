@@ -25,7 +25,7 @@ describe Grape::API::Helpers do
       end
 
       get 'resource' do
-        "#{current_user}: #{params['id']}"
+        "#{current_user}: #{params[:id]}"
       end
     end
   end
@@ -34,7 +34,7 @@ describe Grape::API::Helpers do
       params { use :superclass_params }
 
       get 'resource' do
-        "#{current_user}: #{params['id']}"
+        "#{current_user}: #{params[:id]}"
       end
     end
   end
@@ -43,7 +43,7 @@ describe Grape::API::Helpers do
       params { use :superclass_params }
 
       get 'resource' do
-        "#{current_user}: #{params['id']}"
+        "#{current_user}: #{params[:id]}"
       end
     end
   end

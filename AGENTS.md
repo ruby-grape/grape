@@ -30,6 +30,7 @@ For code you write, fix RuboCop offenses directly rather than adding them to `.r
 - Run the full RSpec suite with `bundle exec rspec`.
 - The test suite uses `rack-test` for HTTP-level specs. Include `Rack::Test::Methods` and define `app` in specs that need it.
 - **Spec what a caller sees, not internals.** Don't pin an optimization with `instance_variable_get` or frozen-ivar assertions. Pick the cases it could get wrong and assert the answers, then check that each new spec fails without the change. Leave "the work was skipped" to a benchmark.
+- **Read params with Symbols in specs**, as in `params[:id]` and `declared(params)[:bar]`. A Symbol finds the value under every params builder, while a String finds nothing under `build_with :hash`. Use String keys only in a spec about a builder, and there assert both: `params['a']` answers like `params[:a]` under `HashWithIndifferentAccess` and is `nil` under `:hash`.
 - **I18n in specs.** Call `I18n.backend.translations(do_init: true)` before `store_translations` of a key `en.yml` also defines, or the lazy load overwrites it. Never call `I18n.backend.eager_load!` in a spec: every later `I18n.reload!` then reloads eagerly under whatever locales are set, which broke 21 CI jobs on #3059.
 - **Notifications in specs.** The suite runs with `Grape.config.instrumentation` off. Tag a spec that subscribes to a Grape event with `:instrumentation`, or it receives nothing.
 
