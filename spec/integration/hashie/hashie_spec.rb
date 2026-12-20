@@ -75,6 +75,32 @@ describe 'Hashie', if: defined?(Hashie) do
         expect(last_response.body).to eq('["bar", "bar"]')
       end
 
+      context 'with nested params' do
+        before do
+          subject.params do
+            optional :address, type: Hash do
+              optional :city, type: String
+            end
+            optional :items, type: Array do
+              optional :name, type: String
+            end
+          end
+          subject.route %i[get post], '/nested' do
+            [params.address.city, *params.items.map(&:name), declared(params).address.city].join(',')
+          end
+        end
+
+        it 'builds a query string into nested Mashes' do
+          get '/nested', address: { city: 'Paris' }, items: [{ name: 'a' }, { name: 'b' }]
+          expect(last_response.body).to eq('Paris,a,b,Paris')
+        end
+
+        it 'builds a form body into nested Mashes' do
+          post '/nested', address: { city: 'Paris' }, items: [{ name: 'a' }, { name: 'b' }]
+          expect(last_response.body).to eq('Paris,a,b,Paris')
+        end
+      end
+
       it 'does not overwrite route_param with a regular param if they have same name' do
         subject.namespace :route_param do
           route_param :foo do
