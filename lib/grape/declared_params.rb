@@ -102,19 +102,50 @@ module Grape
       # list files under the same key as +repeated_key+, so +declared+ can
       # skip asking the result hash -- usually indifferent-access, which
       # converts the key again -- whether the key is already there. Both
-      # spellings of the key are tracked: filing collapses a Symbol key and
-      # its String spelling onto one entry in such a hash, and which
-      # spelling a request files under is only known when it is made. A
-      # param marked here still asks the hash, since an earlier declaration
-      # may have been skipped for that request.
+      # spellings of the key are compared against both spellings of every
+      # earlier param's key: filing collapses a Symbol key and its String
+      # spelling onto one entry in such a hash, and which spelling a request
+      # files under is only known when it is made. A param marked here still
+      # asks the hash, since an earlier declaration may have been skipped for
+      # that request.
+      #
+      # A list with no repeat is returned as it came in, frozen. A tracking
+      # hash and a mapped copy cost allocations on every list an endpoint
+      # compiles, repeat or not, and Duel counts them. Comparing each param
+      # against the ones before it allocates nothing, so only a list that
+      # does repeat pays for the marked copy built here.
       def mark_repeated_keys(params)
-        seen = {}
-        params.map do |param|
-          repeated = seen.key?(param.key) || seen.key?(param.string_key)
-          seen[param.key] = true
-          seen[param.string_key] = true
-          repeated ? param.with(repeated_key: true) : param
-        end.freeze
+        return params.freeze if params.size < 2
+
+        marked = nil
+        index = 0
+        while index < params.size
+          if repeated_from_earlier?(params, index)
+            marked ||= params.dup
+            marked[index] = params[index].with(repeated_key: true)
+          end
+          index += 1
+        end
+        (marked || params).freeze
+      end
+
+      # Whether an earlier param in the same list files under either
+      # spelling of this param's key. +eql?+ spelling against spelling is
+      # the comparison a hash of the keys would make.
+      def repeated_from_earlier?(params, index)
+        param = params[index]
+        key = param.key
+        string_key = param.string_key
+        earlier_index = 0
+        while earlier_index < index
+          earlier = params[earlier_index]
+          earlier_key = earlier.key
+          return true if earlier_key.eql?(key) || earlier_key.eql?(string_key) ||
+                         earlier.string_key.eql?(key) || earlier.string_key.eql?(string_key)
+
+          earlier_index += 1
+        end
+        false
       end
 
       # A Hash is only empty when no param is declared under it: one that
