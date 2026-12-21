@@ -215,8 +215,7 @@ describe Grape::Middleware::Error do
 
     it 'responds to custom Grape exceptions appropriately' do
       get '/'
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('failed validation')
+      expect(last_response).to have_attributes(status: 400, body: 'failed validation')
     end
   end
 

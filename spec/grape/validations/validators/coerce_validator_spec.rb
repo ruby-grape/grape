@@ -41,8 +41,7 @@ describe Grape::Validations::Validators::CoerceValidator do
         end
 
         I18n.with_locale(:'zh-CN') { get '/single', age: '43a' }
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('年龄格式不正确')
+        expect(last_response).to have_attributes(status: 400, body: '年龄格式不正确')
       end
 
       context 'when the locale has no translation for the message' do
@@ -57,8 +56,7 @@ describe Grape::Validations::Validators::CoerceValidator do
           end
 
           I18n.with_locale(:'pt-BR') { get '/single', age: '43a' }
-          expect(last_response).to be_bad_request
-          expect(last_response.body).to eq('age is invalid')
+          expect(last_response).to have_attributes(status: 400, body: 'age is invalid')
         end
       end
     end
@@ -73,12 +71,10 @@ describe Grape::Validations::Validators::CoerceValidator do
         end
 
         get '/single', int: '43a'
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('int type cast is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'int type cast is invalid')
 
         get '/single', int: '43'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('int works')
+        expect(last_response).to have_attributes(status: 200, body: 'int works')
       end
 
       # +coerce:+ takes the same { value:, message: } form as +type:+.
@@ -134,20 +130,17 @@ describe Grape::Validations::Validators::CoerceValidator do
         it 'respects :coerce_with' do
           get '/', a: 'yup'
 
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('TrueClass')
+          expect(last_response).to have_attributes(status: 200, body: 'TrueClass')
         end
 
         it 'still validates type' do
           get '/', a: 'false'
-          expect(last_response).to be_bad_request
-          expect(last_response.body).to eq('a type cast is invalid')
+          expect(last_response).to have_attributes(status: 400, body: 'a type cast is invalid')
         end
 
         it 'performs no additional coercion' do
           get '/', a: 'true'
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('String')
+          expect(last_response).to have_attributes(status: 200, body: 'String')
         end
       end
     end
@@ -161,12 +154,10 @@ describe Grape::Validations::Validators::CoerceValidator do
       end
 
       get '/single', int: '43a'
-      expect(last_response).to be_bad_request
-      expect(last_response.body).to eq('int is invalid')
+      expect(last_response).to have_attributes(status: 400, body: 'int is invalid')
 
       get '/single', int: '43'
-      expect(last_response).to be_successful
-      expect(last_response.body).to eq('int works')
+      expect(last_response).to have_attributes(status: 200, body: 'int works')
     end
 
     it 'error on malformed input (Array)' do
@@ -178,12 +169,10 @@ describe Grape::Validations::Validators::CoerceValidator do
       end
 
       get 'array', ids: %w[1 2 az]
-      expect(last_response).to be_bad_request
-      expect(last_response.body).to eq('ids is invalid')
+      expect(last_response).to have_attributes(status: 400, body: 'ids is invalid')
 
       get 'array', ids: %w[1 2 890]
-      expect(last_response).to be_successful
-      expect(last_response.body).to eq('array int works')
+      expect(last_response).to have_attributes(status: 200, body: 'array int works')
     end
 
     context 'coerces' do
@@ -199,8 +188,7 @@ describe Grape::Validations::Validators::CoerceValidator do
           end
 
           post '/bigdecimal', { bigdecimal: 45.1 }.to_json, headers
-          expect(last_response).to be_created
-          expect(last_response.body).to eq('BigDecimal 45.1')
+          expect(last_response).to have_attributes(status: 201, body: 'BigDecimal 45.1')
         end
 
         it 'Grape::API::Boolean' do
@@ -212,8 +200,7 @@ describe Grape::Validations::Validators::CoerceValidator do
           end
 
           post '/boolean', { boolean: 'true' }.to_json, headers
-          expect(last_response).to be_created
-          expect(last_response.body).to eq('true')
+          expect(last_response).to have_attributes(status: 201, body: 'true')
         end
 
         context 'a number with a fractional part' do
@@ -231,26 +218,22 @@ describe Grape::Validations::Validators::CoerceValidator do
 
           it 'is not an Integer' do
             post '/numbers', { int: 2.99 }.to_json, headers
-            expect(last_response).to be_bad_request
-            expect(last_response.body).to eq({ error: 'int is invalid' }.to_json)
+            expect(last_response).to have_attributes(status: 400, parse_json_body: { 'error' => 'int is invalid' })
           end
 
           it 'is not an Integer element' do
             post '/numbers', { ints: [1, -0.5] }.to_json, headers
-            expect(last_response).to be_bad_request
-            expect(last_response.body).to eq({ error: 'ints is invalid' }.to_json)
+            expect(last_response).to have_attributes(status: 400, parse_json_body: { 'error' => 'ints is invalid' })
           end
 
           it 'is left to the next of multiple types' do
             post '/numbers', { number: 2.99 }.to_json, headers
-            expect(last_response).to be_created
-            expect(last_response.body).to eq({ int: nil, ints: nil, number: 2.99 }.to_json)
+            expect(last_response).to have_attributes(status: 201, parse_json_body: { 'int' => nil, 'ints' => nil, 'number' => 2.99 })
           end
 
           it 'is an Integer when the number is whole' do
             post '/numbers', { int: 1.0, ints: [2.0], number: 3.0 }.to_json, headers
-            expect(last_response).to be_created
-            expect(last_response.body).to eq({ int: 1, ints: [2], number: 3 }.to_json)
+            expect(last_response).to have_attributes(status: 201, parse_json_body: { 'int' => 1, 'ints' => [2], 'number' => 3 })
           end
         end
       end
@@ -264,8 +247,7 @@ describe Grape::Validations::Validators::CoerceValidator do
         end
 
         get '/bigdecimal', bigdecimal: '45'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('BigDecimal')
+        expect(last_response).to have_attributes(status: 200, body: 'BigDecimal')
       end
 
       it 'Integer' do
@@ -277,8 +259,7 @@ describe Grape::Validations::Validators::CoerceValidator do
         end
 
         get '/int', int: '45'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq(integer_class_name)
+        expect(last_response).to have_attributes(status: 200, body: eq(integer_class_name))
       end
 
       it 'String' do
@@ -290,12 +271,10 @@ describe Grape::Validations::Validators::CoerceValidator do
         end
 
         get '/string', string: 45
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('String')
+        expect(last_response).to have_attributes(status: 200, body: 'String')
 
         get '/string', string: nil
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('NilClass')
+        expect(last_response).to have_attributes(status: 200, body: 'NilClass')
       end
 
       context 'a custom type' do
@@ -310,13 +289,11 @@ describe Grape::Validations::Validators::CoerceValidator do
 
           get 'secure_uri', uri: 'https://www.example.com'
 
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('URI::HTTPS')
+          expect(last_response).to have_attributes(status: 200, body: 'URI::HTTPS')
 
           get 'secure_uri', uri: 'http://www.example.com'
 
-          expect(last_response).to be_bad_request
-          expect(last_response.body).to eq('uri is invalid')
+          expect(last_response).to have_attributes(status: 400, body: 'uri is invalid')
         end
 
         context 'returning the InvalidValue instance when invalid' do
@@ -340,8 +317,7 @@ describe Grape::Validations::Validators::CoerceValidator do
 
             get 'whatever', name: 'Bob'
 
-            expect(last_response).to be_bad_request
-            expect(last_response.body).to eq('name must be unique')
+            expect(last_response).to have_attributes(status: 400, body: 'name must be unique')
           end
 
           it 'uses the message given with the type over it' do
@@ -354,8 +330,7 @@ describe Grape::Validations::Validators::CoerceValidator do
 
             get 'whatever', name: 'Bob'
 
-            expect(last_response).to be_bad_request
-            expect(last_response.body).to eq('name is taken')
+            expect(last_response).to have_attributes(status: 400, body: 'name is taken')
           end
         end
 
@@ -368,8 +343,7 @@ describe Grape::Validations::Validators::CoerceValidator do
               subject.get('/whatever') { 'ok' }
 
               get 'whatever', name: 'Bob'
-              expect(last_response).to be_bad_request
-              expect(last_response.body).to eq('name must be unique')
+              expect(last_response).to have_attributes(status: 400, body: 'name must be unique')
             end
 
             it "rejects nil for #{type}" do
@@ -379,8 +353,7 @@ describe Grape::Validations::Validators::CoerceValidator do
               subject.get('/whatever') { 'ok' }
 
               get 'whatever', name: 'Bob'
-              expect(last_response).to be_bad_request
-              expect(last_response.body).to eq('name is invalid')
+              expect(last_response).to have_attributes(status: 400, body: 'name is invalid')
             end
           end
         end
@@ -396,8 +369,7 @@ describe Grape::Validations::Validators::CoerceValidator do
           end
 
           get '/array', arry: %w[1 2 3]
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq(integer_class_name)
+          expect(last_response).to have_attributes(status: 200, body: eq(integer_class_name))
         end
 
         it 'Array of Bools' do
@@ -409,8 +381,7 @@ describe Grape::Validations::Validators::CoerceValidator do
           end
 
           get 'array', arry: [1, 0]
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('TrueClass')
+          expect(last_response).to have_attributes(status: 200, body: 'TrueClass')
         end
 
         it 'Array of type implementing parse' do
@@ -421,8 +392,7 @@ describe Grape::Validations::Validators::CoerceValidator do
             params[:uri][0].class
           end
           get 'uri_array', uri: ['http://www.google.com']
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('URI::HTTP')
+          expect(last_response).to have_attributes(status: 200, body: 'URI::HTTP')
         end
 
         it 'Set of type implementing parse' do
@@ -433,8 +403,7 @@ describe Grape::Validations::Validators::CoerceValidator do
             "#{params[:uri].class},#{params[:uri].first.class},#{params[:uri].size}"
           end
           get 'uri_array', uri: Array.new(2) { 'http://www.example.com' }
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('Set,URI::HTTP,1')
+          expect(last_response).to have_attributes(status: 200, body: 'Set,URI::HTTP,1')
         end
 
         it 'rejects a hash for a collection of a custom type' do
@@ -460,11 +429,9 @@ describe Grape::Validations::Validators::CoerceValidator do
             params[:uri].first.class
           end
           get 'secure_uris', uri: ['https://www.example.com']
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('URI::HTTPS')
+          expect(last_response).to have_attributes(status: 200, body: 'URI::HTTPS')
           get 'secure_uris', uri: ['https://www.example.com', 'http://www.example.com']
-          expect(last_response).to be_bad_request
-          expect(last_response.body).to eq('uri is invalid')
+          expect(last_response).to have_attributes(status: 400, body: 'uri is invalid')
         end
       end
 
@@ -478,8 +445,7 @@ describe Grape::Validations::Validators::CoerceValidator do
           end
 
           get '/set', set: Set.new([1, 2, 3, 4]).to_a
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq(integer_class_name)
+          expect(last_response).to have_attributes(status: 200, body: eq(integer_class_name))
         end
 
         it 'Set of Bools' do
@@ -491,8 +457,7 @@ describe Grape::Validations::Validators::CoerceValidator do
           end
 
           get '/set', set: Set.new([1, 0]).to_a
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('TrueClass')
+          expect(last_response).to have_attributes(status: 200, body: 'TrueClass')
         end
       end
 
@@ -505,8 +470,7 @@ describe Grape::Validations::Validators::CoerceValidator do
         end
 
         get '/boolean', boolean: 1
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('TrueClass')
+        expect(last_response).to have_attributes(status: 200, body: 'TrueClass')
       end
 
       context 'File' do
@@ -522,12 +486,10 @@ describe Grape::Validations::Validators::CoerceValidator do
           end
 
           post('/upload', file:)
-          expect(last_response).to be_created
-          expect(last_response.body).to eq(filename)
+          expect(last_response).to have_attributes(status: 201, body: eq(filename))
 
           post '/upload', file: 'not a file'
-          expect(last_response).to be_bad_request
-          expect(last_response.body).to eq('file is invalid')
+          expect(last_response).to have_attributes(status: 400, body: 'file is invalid')
         end
 
         it 'File' do
@@ -539,16 +501,13 @@ describe Grape::Validations::Validators::CoerceValidator do
           end
 
           post('/upload', file:)
-          expect(last_response).to be_created
-          expect(last_response.body).to eq(filename)
+          expect(last_response).to have_attributes(status: 201, body: eq(filename))
 
           post '/upload', file: 'not a file'
-          expect(last_response).to be_bad_request
-          expect(last_response.body).to eq('file is invalid')
+          expect(last_response).to have_attributes(status: 400, body: 'file is invalid')
 
           post '/upload', file: { filename: 'fake file', tempfile: '/etc/passwd' }
-          expect(last_response).to be_bad_request
-          expect(last_response.body).to eq('file is invalid')
+          expect(last_response).to have_attributes(status: 400, body: 'file is invalid')
         end
 
         it 'collection' do
@@ -560,8 +519,7 @@ describe Grape::Validations::Validators::CoerceValidator do
           end
 
           post '/upload', files: [file]
-          expect(last_response).to be_created
-          expect(last_response.body).to eq(filename)
+          expect(last_response).to have_attributes(status: 201, body: eq(filename))
         end
       end
 
@@ -576,8 +534,7 @@ describe Grape::Validations::Validators::CoerceValidator do
         end
 
         get '/int', integers: { int: '45' }
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq(integer_class_name)
+        expect(last_response).to have_attributes(status: 200, body: eq(integer_class_name))
       end
 
       context 'nil values' do
@@ -592,8 +549,7 @@ describe Grape::Validations::Validators::CoerceValidator do
               end
 
               get '/nil_value', param: nil
-              expect(last_response).to be_successful
-              expect(last_response.body).to eq('NilClass')
+              expect(last_response).to have_attributes(status: 200, body: 'NilClass')
             end
           end
         end
@@ -609,8 +565,7 @@ describe Grape::Validations::Validators::CoerceValidator do
               end
 
               get '/nil_value', param: nil
-              expect(last_response).to be_successful
-              expect(last_response.body).to eq('NilClass')
+              expect(last_response).to have_attributes(status: 200, body: 'NilClass')
             end
           end
         end
@@ -626,8 +581,7 @@ describe Grape::Validations::Validators::CoerceValidator do
               end
 
               get '/nil_value', param: nil
-              expect(last_response).to be_successful
-              expect(last_response.body).to eq('NilClass')
+              expect(last_response).to have_attributes(status: 200, body: 'NilClass')
             end
           end
 
@@ -645,8 +599,7 @@ describe Grape::Validations::Validators::CoerceValidator do
                 end
 
                 get '/nil_value', param: nil
-                expect(last_response).to be_successful
-                expect(last_response.body).to eq('NilClass')
+                expect(last_response).to have_attributes(status: 200, body: 'NilClass')
               end
             end
           end
@@ -665,8 +618,7 @@ describe Grape::Validations::Validators::CoerceValidator do
               end
 
               get '/empty_string', param: ''
-              expect(last_response).to be_successful
-              expect(last_response.body).to eq('NilClass')
+              expect(last_response).to have_attributes(status: 200, body: 'NilClass')
             end
           end
 
@@ -679,8 +631,7 @@ describe Grape::Validations::Validators::CoerceValidator do
             end
 
             get '/empty_string', param: ''
-            expect(last_response).to be_successful
-            expect(last_response.body).to eq('String')
+            expect(last_response).to have_attributes(status: 200, body: 'String')
           end
         end
 
@@ -695,8 +646,7 @@ describe Grape::Validations::Validators::CoerceValidator do
               end
 
               get '/empty_string', param: ''
-              expect(last_response).to be_successful
-              expect(last_response.body).to eq('NilClass')
+              expect(last_response).to have_attributes(status: 200, body: 'NilClass')
             end
           end
         end
@@ -712,8 +662,7 @@ describe Grape::Validations::Validators::CoerceValidator do
               end
 
               get '/empty_string', param: ''
-              expect(last_response).to be_successful
-              expect(last_response.body).to eq('NilClass')
+              expect(last_response).to have_attributes(status: 200, body: 'NilClass')
             end
           end
 
@@ -731,8 +680,7 @@ describe Grape::Validations::Validators::CoerceValidator do
                 end
 
                 get '/empty_string', param: ''
-                expect(last_response).to be_successful
-                expect(last_response.body).to eq('NilClass')
+                expect(last_response).to have_attributes(status: 200, body: 'NilClass')
               end
             end
           end
@@ -754,20 +702,17 @@ describe Grape::Validations::Validators::CoerceValidator do
 
       it 'reports it missing, without coercing it' do
         post '/', {}.to_json, 'CONTENT_TYPE' => 'application/json'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('ids is missing, tags is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'ids is missing, tags is missing')
       end
 
       it 'reports one left out of an element missing, without coercing it' do
         post '/', { ids: '1', tags: ['a'], items: [{ n: ' 3' }, {}] }.to_json, 'CONTENT_TYPE' => 'application/json'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('items[1][n] is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'items[1][n] is missing')
       end
 
       it 'coerces one sent as null' do
         post '/', { ids: '1', tags: nil }.to_json, 'CONTENT_TYPE' => 'application/json'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('tags is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'tags is invalid')
       end
     end
 
@@ -781,12 +726,10 @@ describe Grape::Validations::Validators::CoerceValidator do
         end
 
         get '/ints', values: '1 2 3 4'
-        expect(last_response).to be_successful
-        expect(JSON.parse(last_response.body)).to eq([1, 2, 3, 4])
+        expect(last_response).to have_attributes(status: 200, parse_json_body: [1, 2, 3, 4])
 
         get '/ints', values: 'a b c d'
-        expect(last_response).to be_successful
-        expect(JSON.parse(last_response.body)).to eq([0, 0, 0, 0])
+        expect(last_response).to have_attributes(status: 200, parse_json_body: [0, 0, 0, 0])
       end
 
       it 'parses parameters with Array[String] type' do
@@ -798,12 +741,10 @@ describe Grape::Validations::Validators::CoerceValidator do
         end
 
         get '/strings', values: '1 2 3 4'
-        expect(last_response).to be_successful
-        expect(JSON.parse(last_response.body)).to eq(%w[1 2 3 4])
+        expect(last_response).to have_attributes(status: 200, parse_json_body: %w[1 2 3 4])
 
         get '/strings', values: 'a b c d'
-        expect(last_response).to be_successful
-        expect(JSON.parse(last_response.body)).to eq(%w[a b c d])
+        expect(last_response).to have_attributes(status: 200, parse_json_body: %w[a b c d])
       end
 
       it 'parses parameters with Array[Array[String]] type and coerce_with' do
@@ -814,19 +755,16 @@ describe Grape::Validations::Validators::CoerceValidator do
           params[:values]
         end
 
-        post '/coerce_nested_strings', Grape::Json.dump(values: 'a,b,c,d'), 'CONTENT_TYPE' => 'application/json'
-        expect(last_response).to be_created
-        expect(JSON.parse(last_response.body)).to eq([%w[a b c d]])
+        post '/coerce_nested_strings', { values: 'a,b,c,d' }.to_json, 'CONTENT_TYPE' => 'application/json'
+        expect(last_response).to have_attributes(status: 201, parse_json_body: [%w[a b c d]])
 
-        post '/coerce_nested_strings', Grape::Json.dump(values: [%w[a c], %w[b]]), 'CONTENT_TYPE' => 'application/json'
-        expect(last_response).to be_created
-        expect(JSON.parse(last_response.body)).to eq([%w[a c], %w[b]])
+        post '/coerce_nested_strings', { values: [%w[a c], %w[b]] }.to_json, 'CONTENT_TYPE' => 'application/json'
+        expect(last_response).to have_attributes(status: 201, parse_json_body: [%w[a c], %w[b]])
 
-        post '/coerce_nested_strings', Grape::Json.dump(values: [[]]), 'CONTENT_TYPE' => 'application/json'
-        expect(last_response).to be_created
-        expect(JSON.parse(last_response.body)).to eq([[]])
+        post '/coerce_nested_strings', { values: [[]] }.to_json, 'CONTENT_TYPE' => 'application/json'
+        expect(last_response).to have_attributes(status: 201, parse_json_body: [[]])
 
-        post '/coerce_nested_strings', Grape::Json.dump(values: [['a', { bar: 0 }], ['b']]), 'CONTENT_TYPE' => 'application/json'
+        post '/coerce_nested_strings', { values: [['a', { bar: 0 }], ['b']] }.to_json, 'CONTENT_TYPE' => 'application/json'
         expect(last_response).to be_bad_request
       end
 
@@ -839,12 +777,10 @@ describe Grape::Validations::Validators::CoerceValidator do
         end
 
         get '/ints', values: '1 2 3 4'
-        expect(last_response).to be_successful
-        expect(JSON.parse(last_response.body)).to eq([1, 2, 3, 4])
+        expect(last_response).to have_attributes(status: 200, parse_json_body: [1, 2, 3, 4])
 
         get '/ints', values: 'a b c d'
-        expect(last_response).to be_successful
-        expect(JSON.parse(last_response.body)).to eq([0, 0, 0, 0])
+        expect(last_response).to have_attributes(status: 200, parse_json_body: [0, 0, 0, 0])
       end
 
       it 'parses parameters even if type is valid' do
@@ -856,12 +792,10 @@ describe Grape::Validations::Validators::CoerceValidator do
         end
 
         get '/ints', values: [1, 2, 3, 4]
-        expect(last_response).to be_successful
-        expect(JSON.parse(last_response.body)).to eq([2, 3, 4, 5])
+        expect(last_response).to have_attributes(status: 200, parse_json_body: [2, 3, 4, 5])
 
         get '/ints', values: %w[a b c d]
-        expect(last_response).to be_successful
-        expect(JSON.parse(last_response.body)).to eq([1, 1, 1, 1])
+        expect(last_response).to have_attributes(status: 200, parse_json_body: [1, 1, 1, 1])
       end
 
       context 'Array type and coerce_with should' do
@@ -883,22 +817,19 @@ describe Grape::Validations::Validators::CoerceValidator do
         it 'coerce nil value to array' do
           get '/', arr: nil
 
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('Array')
+          expect(last_response).to have_attributes(status: 200, body: 'Array')
         end
 
         it 'not coerce missing field' do
           get '/'
 
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('NilClass')
+          expect(last_response).to have_attributes(status: 200, body: 'NilClass')
         end
 
         it 'coerce array as array' do
           get '/', arr: []
 
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('Array')
+          expect(last_response).to have_attributes(status: 200, body: 'Array')
         end
       end
 
@@ -915,16 +846,13 @@ describe Grape::Validations::Validators::CoerceValidator do
         end
 
         get '/ints', ints: [{ i: 1, j: '2' }]
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('ints is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'ints is invalid')
 
         get '/ints', ints: '{"i":1,"j":"2"}'
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('ints is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'ints is invalid')
 
         get '/ints', ints: '[{"i":"1","j":"2"}]'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('coercion works')
+        expect(last_response).to have_attributes(status: 200, body: 'coercion works')
       end
 
       it 'accepts any callable' do
@@ -938,16 +866,13 @@ describe Grape::Validations::Validators::CoerceValidator do
         end
 
         get '/ints', ints: '{"int":"3"}'
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('ints[int] is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'ints[int] is invalid')
 
         get '/ints', ints: '{"int":"three"}'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('3')
+        expect(last_response).to have_attributes(status: 200, body: '3')
 
         get '/ints', ints: '{"int":3}'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('3')
+        expect(last_response).to have_attributes(status: 200, body: '3')
       end
 
       context 'Integer type and coerce_with should' do
@@ -969,22 +894,19 @@ describe Grape::Validations::Validators::CoerceValidator do
         it 'coerce nil value to integer' do
           get '/', int: nil
 
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('Integer')
+          expect(last_response).to have_attributes(status: 200, body: 'Integer')
         end
 
         it 'not coerce missing field' do
           get '/'
 
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('NilClass')
+          expect(last_response).to have_attributes(status: 200, body: 'NilClass')
         end
 
         it 'coerce integer as integer' do
           get '/', int: 1
 
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('Integer')
+          expect(last_response).to have_attributes(status: 200, body: 'Integer')
         end
       end
 
@@ -1010,22 +932,19 @@ describe Grape::Validations::Validators::CoerceValidator do
         it 'accepts value that coerces to nil' do
           get '/', int: '0'
 
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('NilClass')
+          expect(last_response).to have_attributes(status: 200, body: 'NilClass')
         end
 
         it 'coerces to Integer' do
           get '/', int: '1'
 
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('Integer')
+          expect(last_response).to have_attributes(status: 200, body: 'Integer')
         end
 
         it 'returns invalid value if coercion returns a wrong type' do
           get '/', int: 'lol'
 
-          expect(last_response).to be_bad_request
-          expect(last_response.body).to eq('int is invalid')
+          expect(last_response).to have_attributes(status: 400, body: 'int is invalid')
         end
       end
 
@@ -1043,15 +962,13 @@ describe Grape::Validations::Validators::CoerceValidator do
         it 'accepts a value the callable accepts' do
           get '/', int: '4'
 
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('4')
+          expect(last_response).to have_attributes(status: 200, body: '4')
         end
 
         it 'rejects a value the callable rejects' do
           get '/', int: '3'
 
-          expect(last_response).to be_bad_request
-          expect(last_response.body).to eq('int is invalid')
+          expect(last_response).to have_attributes(status: 400, body: 'int is invalid')
         end
       end
 
@@ -1084,36 +1001,28 @@ describe Grape::Validations::Validators::CoerceValidator do
         end
 
         get '/', splines: '{"x":1,"ints":[1,2,3],"obj":{"y":"woof"}}'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('woof')
+        expect(last_response).to have_attributes(status: 200, body: 'woof')
 
         get '/', splines: { x: 1, ints: [1, 2, 3], obj: { y: 'woof' } }
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('woof')
+        expect(last_response).to have_attributes(status: 200, body: 'woof')
 
         get '/', splines: '[{"x":2,"ints":[]},{"x":3,"ints":[4],"obj":{"y":"quack"}}]'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('arrays work')
+        expect(last_response).to have_attributes(status: 200, body: 'arrays work')
 
         get '/', splines: [{ x: 2, ints: [5] }, { x: 3, ints: [4], obj: { y: 'quack' } }]
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('arrays work')
+        expect(last_response).to have_attributes(status: 200, body: 'arrays work')
 
         get '/', splines: '{"x":4,"ints":[2]}'
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('splines[x] does not have a valid value')
+        expect(last_response).to have_attributes(status: 400, body: 'splines[x] does not have a valid value')
 
         get '/', splines: { x: 4, ints: [2] }
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('splines[x] does not have a valid value')
+        expect(last_response).to have_attributes(status: 400, body: 'splines[x] does not have a valid value')
 
         get '/', splines: '[{"x":1,"ints":[]},{"x":4,"ints":[]}]'
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('splines[x] does not have a valid value')
+        expect(last_response).to have_attributes(status: 400, body: 'splines[x] does not have a valid value')
 
         get '/', splines: [{ x: 1, ints: [5] }, { x: 4, ints: [6] }]
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('splines[x] does not have a valid value')
+        expect(last_response).to have_attributes(status: 400, body: 'splines[x] does not have a valid value')
       end
 
       it 'works when declared optional' do
@@ -1135,20 +1044,16 @@ describe Grape::Validations::Validators::CoerceValidator do
         end
 
         get '/', splines: '{"x":1,"ints":[1,2,3],"obj":{"y":"woof"}}'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('woof')
+        expect(last_response).to have_attributes(status: 200, body: 'woof')
 
         get '/', splines: '[{"x":2,"ints":[]},{"x":3,"ints":[4],"obj":{"y":"quack"}}]'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('arrays work')
+        expect(last_response).to have_attributes(status: 200, body: 'arrays work')
 
         get '/', splines: '{"x":4,"ints":[2]}'
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('splines[x] does not have a valid value')
+        expect(last_response).to have_attributes(status: 400, body: 'splines[x] does not have a valid value')
 
         get '/', splines: '[{"x":1,"ints":[]},{"x":4,"ints":[]}]'
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('splines[x] does not have a valid value')
+        expect(last_response).to have_attributes(status: 400, body: 'splines[x] does not have a valid value')
       end
 
       it 'parses a payload containing a blank line' do
@@ -1166,8 +1071,7 @@ describe Grape::Validations::Validators::CoerceValidator do
 
           "ints": [1, 2]}
         JSON
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('1')
+        expect(last_response).to have_attributes(status: 200, body: '1')
       end
 
       it 'accepts Array[JSON] shorthand' do
@@ -1184,22 +1088,18 @@ describe Grape::Validations::Validators::CoerceValidator do
         end
 
         get '/', splines: '{"x":"1","y":"woof"}'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq("#{integer_class_name}.String")
+        expect(last_response).to have_attributes(status: 200, body: "#{integer_class_name}.String")
 
         get '/', splines: '[{"x":1,"y":2},{"x":1,"y":"quack"}]'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq("#{integer_class_name}.#{integer_class_name}")
+        expect(last_response).to have_attributes(status: 200, body: "#{integer_class_name}.#{integer_class_name}")
 
         # A bare object is coerced into a one-element array, so it reports
         # against that element the same way an explicit array does.
         get '/', splines: '{"x":"4","y":"woof"}'
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('splines[0][x] does not have a valid value')
+        expect(last_response).to have_attributes(status: 400, body: 'splines[0][x] does not have a valid value')
 
         get '/', splines: '[{"x":"4","y":"woof"}]'
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('splines[0][x] does not have a valid value')
+        expect(last_response).to have_attributes(status: 400, body: 'splines[0][x] does not have a valid value')
       end
 
       it 'reports Array[JSON] errors against the element that failed' do
@@ -1211,8 +1111,7 @@ describe Grape::Validations::Validators::CoerceValidator do
         subject.get('/') { 'ok' }
 
         get '/', splines: '[{"x":1},{},{"x":3}]'
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('splines[1][x] is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'splines[1][x] is missing')
       end
 
       it 'reports every failing Array[JSON] element, not just one' do
@@ -1224,8 +1123,7 @@ describe Grape::Validations::Validators::CoerceValidator do
         subject.get('/') { 'ok' }
 
         get '/', splines: '[{},{}]'
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('splines[0][x] is missing, splines[1][x] is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'splines[0][x] is missing, splines[1][x] is missing')
       end
 
       it "doesn't make sense using coerce_with" do
@@ -1257,16 +1155,13 @@ describe Grape::Validations::Validators::CoerceValidator do
         end
 
         get '/', a: 'true'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('TrueClass')
+        expect(last_response).to have_attributes(status: 200, body: 'TrueClass')
 
         get '/', a: '5'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq(integer_class_name)
+        expect(last_response).to have_attributes(status: 200, body: eq(integer_class_name))
 
         get '/', a: 'anything else'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('String')
+        expect(last_response).to have_attributes(status: 200, body: 'String')
       end
 
       it 'falls back to a custom type for scalars and preserves an Enumerator from coerce_with' do
@@ -1289,16 +1184,13 @@ describe Grape::Validations::Validators::CoerceValidator do
         subject.get('/') { params[:a].to_json }
 
         get '/fallback', a: '1'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('"1haha"')
+        expect(last_response).to have_attributes(status: 200, body: '"1haha"')
 
         get '/fallback', a: %w[1 2]
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('["1haha","2haha"]')
+        expect(last_response).to have_attributes(status: 200, body: '["1haha","2haha"]')
 
         get '/?a=red,blue'
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('["red","blue"]')
+        expect(last_response).to have_attributes(status: 200, body: '["red","blue"]')
       end
 
       it 'fails when no coercion is possible' do
@@ -1310,12 +1202,10 @@ describe Grape::Validations::Validators::CoerceValidator do
         end
 
         get '/', a: true
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('TrueClass')
+        expect(last_response).to have_attributes(status: 200, body: 'TrueClass')
 
         get '/', a: 'not good'
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('a is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'a is invalid')
       end
 
       it 'tries the next type when a custom type raises' do
@@ -1329,8 +1219,7 @@ describe Grape::Validations::Validators::CoerceValidator do
         subject.get('/') { params[:a].map(&:host).join(',') }
 
         get '/', a: %w[https://a.example https://b.example]
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('a.example,b.example')
+        expect(last_response).to have_attributes(status: 200, body: 'a.example,b.example')
       end
 
       it 'keeps the message of a custom type that rejects the value' do
@@ -1350,12 +1239,10 @@ describe Grape::Validations::Validators::CoerceValidator do
         subject.get('/') { 'ok' }
 
         get '/', a: 'green'
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('a is not a color')
+        expect(last_response).to have_attributes(status: 400, body: 'a is not a color')
 
         get '/', b: 'green'
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('b is not a color')
+        expect(last_response).to have_attributes(status: 400, body: 'b is not a color')
       end
 
       it 'uses the message given with the types over the one a custom type rejects with' do
@@ -1374,8 +1261,7 @@ describe Grape::Validations::Validators::CoerceValidator do
         subject.get('/') { 'ok' }
 
         get '/', a: 'green'
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('a is not a color or a number')
+        expect(last_response).to have_attributes(status: 400, body: 'a is not a color or a number')
       end
 
       context 'for primitive collections' do
@@ -1398,68 +1284,54 @@ describe Grape::Validations::Validators::CoerceValidator do
 
         it 'allows singular form declaration' do
           get '/', a: 'one way'
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('"one way"')
+          expect(last_response).to have_attributes(status: 200, body: '"one way"')
 
           get '/', a: %w[the other]
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('["the", "other"]')
+          expect(last_response).to have_attributes(status: 200, body: '["the", "other"]')
 
           get '/', a: { a: 1, b: 2 }
-          expect(last_response).to be_bad_request
-          expect(last_response.body).to eq('a is invalid')
+          expect(last_response).to have_attributes(status: 400, body: 'a is invalid')
 
           get '/', a: [1, 2, 3]
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('["1", "2", "3"]')
+          expect(last_response).to have_attributes(status: 200, body: '["1", "2", "3"]')
         end
 
         it 'allows multiple collection types' do
           get '/', b: [1, 2, 3]
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('[1, 2, 3]')
+          expect(last_response).to have_attributes(status: 200, body: '[1, 2, 3]')
 
           get '/', b: %w[1 2 3]
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('[1, 2, 3]')
+          expect(last_response).to have_attributes(status: 200, body: '[1, 2, 3]')
 
           get '/', b: [1, true, 'three']
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('["1", "true", "three"]')
+          expect(last_response).to have_attributes(status: 200, body: '["1", "true", "three"]')
         end
 
         it 'allows collections with multiple types' do
           get '/', c: [1, '2', true, 'three']
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('[1, 2, "true", "three"]')
+          expect(last_response).to have_attributes(status: 200, body: '[1, 2, "true", "three"]')
 
           get '/', d: '1'
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('1')
+          expect(last_response).to have_attributes(status: 200, body: '1')
 
           get '/', d: 'one'
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('"one"')
+          expect(last_response).to have_attributes(status: 200, body: '"one"')
 
           get '/', d: %w[1 two]
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq([1, 'two'].to_set.to_s)
+          expect(last_response).to have_attributes(status: 200, body: [1, 'two'].to_set.to_s)
         end
 
         it 'rejects a collection with multiple types given something other than a collection' do
           get '/', c: 'three'
-          expect(last_response).to be_bad_request
-          expect(last_response.body).to eq('c is invalid')
+          expect(last_response).to have_attributes(status: 400, body: 'c is invalid')
         end
 
         it 'rejects a collection with multiple types holding a member of none of them' do
           get '/', c: [1, { two: 2 }]
-          expect(last_response).to be_bad_request
-          expect(last_response.body).to eq('c is invalid')
+          expect(last_response).to have_attributes(status: 400, body: 'c is invalid')
 
           get '/', d: [{ one: 1 }]
-          expect(last_response).to be_bad_request
-          expect(last_response.body).to eq('d is invalid')
+          expect(last_response).to have_attributes(status: 400, body: 'd is invalid')
         end
       end
 
@@ -1484,20 +1356,17 @@ describe Grape::Validations::Validators::CoerceValidator do
 
         it 'respects :coerce_with' do
           get '/', a: 'yup'
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('TrueClass')
+          expect(last_response).to have_attributes(status: 200, body: 'TrueClass')
         end
 
         it 'still validates type' do
           get '/', a: 'false'
-          expect(last_response).to be_bad_request
-          expect(last_response.body).to eq('a is invalid')
+          expect(last_response).to have_attributes(status: 400, body: 'a is invalid')
         end
 
         it 'performs no additional coercion' do
           get '/', a: 'true'
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('String')
+          expect(last_response).to have_attributes(status: 200, body: 'String')
         end
       end
 
@@ -1522,14 +1391,12 @@ describe Grape::Validations::Validators::CoerceValidator do
 
         it 'coerces with its parse method' do
           get '/', a: 'yup'
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('true')
+          expect(last_response).to have_attributes(status: 200, body: 'true')
         end
 
         it 'still validates type' do
           get '/', a: 'nope'
-          expect(last_response).to be_bad_request
-          expect(last_response.body).to eq('a is invalid')
+          expect(last_response).to have_attributes(status: 400, body: 'a is invalid')
         end
       end
 
@@ -1554,8 +1421,7 @@ describe Grape::Validations::Validators::CoerceValidator do
 
         it 'coerces with its parse method' do
           get '/', a: '1,two,3'
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq('[1, "two", 3]')
+          expect(last_response).to have_attributes(status: 200, body: '[1, "two", 3]')
         end
       end
 
@@ -1586,8 +1452,7 @@ describe Grape::Validations::Validators::CoerceValidator do
 
         it 'does not coerce the elements' do
           get '/', a: 'strings'
-          expect(last_response).to be_bad_request
-          expect(last_response.body).to eq('a is invalid')
+          expect(last_response).to have_attributes(status: 400, body: 'a is invalid')
         end
 
         it 'does not coerce a blank String into an Array' do

@@ -199,8 +199,7 @@ describe Grape::Validations::Validators::ExceptValuesValidator do
         end
 
         it "returns body #{t[:body]} with status #{t[:rc]}" do
-          expect(last_response.status).to eq t[:rc]
-          expect(last_response.body).to eq t[:body]
+          expect(last_response).to have_attributes(status: eq(t[:rc]), body: eq(t[:body]))
         end
       end
     end
@@ -239,8 +238,7 @@ describe Grape::Validations::Validators::ExceptValuesValidator do
       app # instantiate at definition time, before the new except is added
       ExceptsModel.add_except('invalid-type4')
       get('/except_lambda', type: 'invalid-type4')
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq({ error: 'type has a value not allowed' }.to_json)
+      expect(last_response).to have_attributes(status: 400, parse_json_body: { 'error' => 'type has a value not allowed' })
     end
   end
 

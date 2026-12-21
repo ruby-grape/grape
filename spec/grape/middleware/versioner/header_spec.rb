@@ -402,8 +402,7 @@ describe Grape::Middleware::Versioner::Header do
     it 'builds the registered class with its own options' do
       allow(Grape::Middleware::Versioner).to receive(:using).with(:header).and_return(Grape::Middleware::Versioner::Param)
       get '/'
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('served')
+      expect(last_response).to have_attributes(status: 200, body: 'served')
     end
   end
 
@@ -424,22 +423,18 @@ describe Grape::Middleware::Versioner::Header do
 
     it 'serves the declared format and sets the requested version' do
       get '/', {}, 'HTTP_ACCEPT' => 'application/vnd.foo-v1+hal+json'
-      expect(last_response.status).to eq(200)
-      expect(last_response.media_type).to eq('application/hal+json')
-      expect(JSON.parse(last_response.body)).to eq('version' => 'v1')
+      expect(last_response).to have_attributes(status: 200, media_type: 'application/hal+json', parse_json_body: { 'version' => 'v1' })
     end
 
     it 'uses the declared error formatter if format negotiation fails' do
       get '/', { format: 'xml' }, 'HTTP_ACCEPT' => 'application/vnd.foo-v1+hal+json'
-      expect(last_response.status).to eq(406)
-      expect(last_response.media_type).to eq('application/hal+json')
-      expect(JSON.parse(last_response.body).fetch('error')).to include("The requested format 'xml' is not supported")
+      expect(last_response).to have_attributes(status: 406, media_type: 'application/hal+json')
+      expect(last_response.parse_json_body.fetch('error')).to include("The requested format 'xml' is not supported")
     end
 
     it 'rejects a request for an unknown version' do
       get '/', {}, 'HTTP_ACCEPT' => 'application/vnd.foo-v2+hal+json'
-      expect(last_response.status).to eq(406)
-      expect(last_response.body).to include('API version not found')
+      expect(last_response).to have_attributes(status: 406, body: include('API version not found'))
     end
 
     context 'when non-strict' do
@@ -447,21 +442,36 @@ describe Grape::Middleware::Versioner::Header do
 
       it 'serves the requested version on a cache hit' do
         get '/', {}, 'HTTP_ACCEPT' => 'application/vnd.foo-v1+hal+json'
-        expect(last_response.status).to eq(200)
-        expect(JSON.parse(last_response.body)).to eq('version' => 'v1')
+        expect(last_response).to have_attributes(status: 200, parse_json_body: { 'version' => 'v1' })
       end
 
       it 'passes through an unknown version with an undeclared compound format' do
         get '/', {}, 'HTTP_ACCEPT' => 'application/vnd.foo-v2+other+json'
-        expect(last_response.status).to eq(200)
-        expect(JSON.parse(last_response.body)).to eq('version' => nil)
+        expect(last_response).to have_attributes(status: 200, parse_json_body: { 'version' => nil })
       end
 
       it 'rejects an unknown version with a declared compound format' do
         get '/', {}, 'HTTP_ACCEPT' => 'application/vnd.foo-v2+hal+json'
-        expect(last_response.status).to eq(406)
-        expect(last_response.body).to include('API version not found')
+        expect(last_response).to have_attributes(status: 406, body: include('API version not found'))
       end
+    end
+  end
+
+  context 'when the API declares a format that is not a default' do
+    let(:app) do
+      Class.new(Grape::API) do
+        version 'v1', using: :header, vendor: 'foo'
+        content_type :json, 'application/json'
+        content_type :csv, 'text/csv'
+        formatter :csv, ->(object, _env) { object.map { |pair| pair.join(',') }.join("\n") }
+
+        get { { version: } }
+      end
+    end
+
+    it 'serves it and sets the requested version' do
+      get '/', {}, 'HTTP_ACCEPT' => 'application/vnd.foo-v1+csv'
+      expect(last_response).to have_attributes(status: 200, media_type: 'text/csv', body: 'version,v1')
     end
   end
 

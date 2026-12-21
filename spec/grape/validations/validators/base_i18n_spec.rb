@@ -47,8 +47,7 @@ describe Grape::Validations::Validators::Base do
         post '/', token: 'reject'
       end
 
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('token custom validation failed (en)')
+      expect(last_response).to have_attributes(status: 400, body: 'token custom validation failed (en)')
     end
 
     it 'uses zh-CN message when request is made with zh-CN locale' do
@@ -63,8 +62,7 @@ describe Grape::Validations::Validators::Base do
         post '/', token: 'reject'
       end
 
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('token 自定义校验失败 (zh-CN)')
+      expect(last_response).to have_attributes(status: 400, body: 'token 自定义校验失败 (zh-CN)')
     end
   end
 end

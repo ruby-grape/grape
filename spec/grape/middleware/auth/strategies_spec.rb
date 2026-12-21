@@ -18,8 +18,7 @@ describe Grape::Middleware::Auth::Strategies do
 
     it 'authenticates if given valid creds' do
       get '/whatever', {}, 'HTTP_AUTHORIZATION' => encode_basic_auth('admin', 'admin')
-      expect(last_response).to be_successful
-      expect(last_response.body).to eq('Hello there.')
+      expect(last_response).to have_attributes(status: 200, body: 'Hello there.')
     end
 
     it 'throws a 401 is wrong auth is given' do
@@ -68,8 +67,7 @@ describe Grape::Middleware::Auth::Strategies do
 
     it 'allows access with valid token' do
       get '/whatever', {}, 'HTTP_AUTHORIZATION' => 'valid-token'
-      expect(last_response).to be_successful
-      expect(last_response.body).to eq('Hello there.')
+      expect(last_response).to have_attributes(status: 200, body: 'Hello there.')
     end
 
     it 'denies access without valid token' do

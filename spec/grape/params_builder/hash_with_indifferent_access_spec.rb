@@ -21,8 +21,7 @@ describe Grape::ParamsBuilder::HashWithIndifferentAccess do
 
       it 'is of type Hash' do
         get '/'
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('ActiveSupport::HashWithIndifferentAccess')
+        expect(last_response).to have_attributes(status: 200, body: 'ActiveSupport::HashWithIndifferentAccess')
       end
     end
   end
@@ -41,8 +40,7 @@ describe Grape::ParamsBuilder::HashWithIndifferentAccess do
 
       it 'is a Hash' do
         get '/'
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('ActiveSupport::HashWithIndifferentAccess')
+        expect(last_response).to have_attributes(status: 200, body: 'ActiveSupport::HashWithIndifferentAccess')
       end
 
       it 'parses sub hash params' do
@@ -62,8 +60,7 @@ describe Grape::ParamsBuilder::HashWithIndifferentAccess do
         end
 
         get '/foo', a: { b: { c: 'bar' }, d: ['foo'] }
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('["bar", ["foo"]]')
+        expect(last_response).to have_attributes(status: 200, body: '["bar", ["foo"]]')
       end
 
       it 'params are indifferent to symbol or string keys' do
@@ -82,8 +79,7 @@ describe Grape::ParamsBuilder::HashWithIndifferentAccess do
         end
 
         get '/foo', 'a' => { b: { c: 'bar' }, 'd' => ['foo'] }
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('["bar", ["foo"]]')
+        expect(last_response).to have_attributes(status: 200, body: '["bar", ["foo"]]')
       end
 
       it 'responds to string keys' do
@@ -97,8 +93,7 @@ describe Grape::ParamsBuilder::HashWithIndifferentAccess do
         end
 
         get '/foo', a: 'bar'
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('["bar", "bar"]')
+        expect(last_response).to have_attributes(status: 200, body: '["bar", "bar"]')
       end
     end
 
@@ -110,8 +105,7 @@ describe Grape::ParamsBuilder::HashWithIndifferentAccess do
       end
 
       get '/route_param/bar', foo: 'baz'
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('{"foo":"bar"}')
+      expect(last_response).to have_attributes(status: 200, body: '{"foo":"bar"}')
     end
 
     it 'does not overwrite route_param with a defined regular param if they have same name' do
@@ -127,8 +121,7 @@ describe Grape::ParamsBuilder::HashWithIndifferentAccess do
       end
 
       get '/route_param/bar', foo: 'baz'
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('["bar", "bar"]')
+      expect(last_response).to have_attributes(status: 200, body: '["bar", "bar"]')
     end
   end
 end

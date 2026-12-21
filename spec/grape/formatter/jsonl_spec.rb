@@ -17,8 +17,7 @@ describe Grape::Formatter::Jsonl do
 
   it 'renders an object as one line' do
     get '/hash'
-    expect(last_response.content_type).to eq('application/jsonl')
-    expect(last_response.body).to eq(%({"id":1}\n))
+    expect(last_response).to have_attributes(content_type: 'application/jsonl', body: %({"id":1}\n))
   end
 
   it 'renders each element of an Array as a line of its own' do
@@ -28,8 +27,7 @@ describe Grape::Formatter::Jsonl do
 
   it 'renders an empty Array as an empty body' do
     get '/empty'
-    expect(last_response.status).to eq(200)
-    expect(last_response.body).to eq('')
+    expect(last_response).to have_attributes(status: 200, body: '')
   end
 
   it 'serves a String as it is' do
@@ -44,8 +42,7 @@ describe Grape::Formatter::Jsonl do
 
   it 'renders each element of an Enumerator as a line of its own' do
     get '/enumerator'
-    expect(last_response.content_type).to eq('application/jsonl')
-    expect(last_response.body).to eq(%({"id":1}\n{"id":2}\n))
+    expect(last_response).to have_attributes(content_type: 'application/jsonl', body: %({"id":1}\n{"id":2}\n))
   end
 
   it 'streams an Enumerator, rendering each element only as Rack reads it' do
@@ -84,8 +81,7 @@ describe Grape::Formatter::Jsonl do
 
     it 'renders under that content type' do
       get '/'
-      expect(last_response.content_type).to eq('application/x-ndjson')
-      expect(last_response.body).to eq(%({"id":1}\n{"id":2}\n))
+      expect(last_response).to have_attributes(content_type: 'application/x-ndjson', body: %({"id":1}\n{"id":2}\n))
     end
   end
 

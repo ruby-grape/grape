@@ -41,8 +41,7 @@ describe Grape::API do
 
     it 'keeps the helpers its superclass declares' do
       get '/v2/user', {}, 'HTTP_X_TOKEN' => 'secret'
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq({ user: 'alice' }.to_json)
+      expect(last_response).to have_attributes(status: 200, parse_json_body: { 'user' => 'alice' })
     end
 
     it 'runs the before filters its superclass declares' do
@@ -52,13 +51,12 @@ describe Grape::API do
 
     it 'goes through the middleware its superclass declares' do
       get '/v2/trail', {}, 'HTTP_X_TOKEN' => 'secret'
-      expect(last_response.body).to eq(%w[middleware base].to_json)
+      expect(last_response.parse_json_body).to eq(%w[middleware base])
     end
 
     it 'rescues with the handlers its superclass declares' do
       get '/v2/raise', {}, 'HTTP_X_TOKEN' => 'secret'
-      expect(last_response.status).to eq(418)
-      expect(last_response.body).to eq({ error: 'rescued by the superclass' }.to_json)
+      expect(last_response).to have_attributes(status: 418, parse_json_body: { 'error' => 'rescued by the superclass' })
     end
 
     it 'takes the prefix its superclass declares, as it would its own' do
@@ -102,7 +100,7 @@ describe Grape::API do
 
       it 'applies what the superclass declares once' do
         get '/v2/trail', {}, 'HTTP_X_TOKEN' => 'secret'
-        expect(last_response.body).to eq(%w[middleware base root].to_json)
+        expect(last_response.parse_json_body).to eq(%w[middleware base root])
       end
     end
 
@@ -115,7 +113,7 @@ describe Grape::API do
 
       it 'applies what the superclass declares once and what the subclass declares too' do
         get '/v2/trail', {}, 'HTTP_X_TOKEN' => 'secret'
-        expect(last_response.body).to eq(%w[middleware base authed].to_json)
+        expect(last_response.parse_json_body).to eq(%w[middleware base authed])
       end
     end
 
@@ -128,7 +126,7 @@ describe Grape::API do
 
       it 'applies what the superclass declares once' do
         get '/v2/trail', {}, 'HTTP_X_TOKEN' => 'secret'
-        expect(last_response.body).to eq(%w[middleware base].to_json)
+        expect(last_response.parse_json_body).to eq(%w[middleware base])
       end
     end
 
@@ -294,8 +292,7 @@ describe Grape::API do
 
       it 'mounts the API with what its superclass declares' do
         get '/ping'
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq({ ping: 'pong' }.to_json)
+        expect(last_response).to have_attributes(status: 200, parse_json_body: { 'ping' => 'pong' })
       end
     end
 
@@ -309,8 +306,7 @@ describe Grape::API do
 
       it 'mounts the API' do
         get '/ping'
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq({ ping: 'pong' }.to_json)
+        expect(last_response).to have_attributes(status: 200, parse_json_body: { 'ping' => 'pong' })
       end
     end
   end

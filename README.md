@@ -574,6 +574,8 @@ format :hal
 
 Basically all tokens between the final `-` and the first `+` will be interpreted as the version.
 
+The `format` is one of Grape's default formats or one the API declares, such as `csv` once it declares `content_type :csv, 'text/csv'`. The version is read either way, even when the API doesn't serve that format. No version is read from any other suffix.
+
 Using this versioning strategy, clients should pass the desired version in the HTTP `Accept` header.
 
     curl -H Accept:application/vnd.twitter-v1+json http://localhost:9292/statuses/public_timeline
@@ -690,7 +692,7 @@ end
 Use `Grape.configure` to set up global settings at load time.
 Currently the configurable settings are:
 
-* `param_builder`: Sets the [Parameter Builder](#parameters), defaults to `:hash_with_indifferent_access`.
+* `param_builder`: Sets the [Parameter Builder](#params-class), defaults to `:hash_with_indifferent_access`. `:hash` is faster, see [Faster Params with `:hash`](#faster-params-with-hash).
 * `lint`: Checks every response against Rack's specification, defaults to `false`. See [Linting](#linting).
 * `warn_on_helper_overrides`: Warns when a helper method masks a `Grape::Endpoint` instance method, defaults to `false`.
 * `raise_rendering_errors`: Lets an error response that cannot be rendered propagate out of the middleware stack instead of being answered with a failsafe `500`, defaults to `false`. See [When the error response itself cannot be rendered](#when-the-error-response-itself-cannot-be-rendered).
@@ -783,7 +785,7 @@ Route string parameters will have precedence.
 
 ### Params Class
 
-By default parameters are available as `ActiveSupport::HashWithIndifferentAccess`. This can be changed to, for example, Ruby `Hash` or `Hashie::Mash` for the entire API.
+By default parameters are available as `ActiveSupport::HashWithIndifferentAccess`, which answers `params[:color]` and `params['color']` alike. This can be changed to, for example, Ruby `Hash` or `Hashie::Mash` for the entire API.
 
 ```ruby
 class API < Grape::API
@@ -807,10 +809,34 @@ params do
 end
 ```
 
-In the example above, `params["color"]` will return `nil` since `params` is a plain `Hash`.
-
 Available parameter builders are `:hash`, `:hash_with_indifferent_access`, and `:hashie_mash`.
 See [params_builder](lib/grape/params_builder).
+
+#### Faster Params with `:hash`
+
+`:hash` builds a plain `Hash` with Symbol keys, which Grape reads faster than a `HashWithIndifferentAccess`. Validations, coercion and `declared` all read params by key, so the gain grows with the number of params a request carries. On Ruby 4.0 with YJIT, a request with four query params was answered about 7% faster and a JSON body of 20 or 200 objects about 25% faster. Without YJIT, the gains were 11% and 30%. That is a few microseconds per request, more on large bodies, so it matters most to an API whose requests do little else. To use it for every API, set `param_builder` in the [Configuration](#configuration).
+
+Keys are then Symbols only, and a String key finds nothing, without raising:
+
+* `params['color']`, `params.dig(:address, 'city')` and `declared(params)['color']` return `nil`, `params.key?('color')` returns `false`, and `params.slice('color')` returns `{}`. Only `params.fetch('color')` raises, a `KeyError`.
+* `params['color'] = 'red'` adds a String key next to `:color` instead of replacing it.
+* `params.keys` yields Symbols, and `params`, its nested Hashes and `declared(params)` are plain `Hash`es.
+
+To find such reads in an existing API, set `Grape.config.param_builder = :hash` in your test setup and run your suite. An API that calls `build_with` keeps its own builder.
+
+Symbol keys also go straight into keyword arguments:
+
+```ruby
+params do
+  build_with :hash
+  requires :name, type: String
+  optional :page, type: Integer, default: 1
+end
+get do
+  # With HashWithIndifferentAccess, the keys are Strings and this raises ArgumentError.
+  UserSearch.call(**declared(params))
+end
+```
 
 ### Declared
 
@@ -923,7 +949,7 @@ curl -X POST -H "Content-Type: application/json" localhost:9292/users/signup -d 
 }
 ````
 
-The returned hash is an `ActiveSupport::HashWithIndifferentAccess`.
+The returned hash is of the [params class](#params-class), an `ActiveSupport::HashWithIndifferentAccess` by default.
 
 The `#declared` method is not available to `before` filters, as those are evaluated prior to parameter coercion: it raises `Grape::DSL::Declared::MethodNotYetAvailable`. A `before_validation` filter runs prior to coercion too, and `declared` there still answers, with the params as the request sent them: not coerced, and without their defaults. That is deprecated, and raises as in a `before` filter from Grape 5.0. Call `declared` in an `after_validation` filter or in the endpoint.
 
@@ -2558,7 +2584,7 @@ route_param :name, requirements: /.+/ do
 end
 ```
 
-Such a regexp claims the extension as well, so `GET /a.b.json` hands the endpoint `"a.b.json"`. The response format is still read off the end of the path, though, whatever the route captured: with no `format` of its own, the API above answers `GET /a.b.json` in JSON, and `GET /a.b.xml` with a `500`, since the XML formatter cannot render a String. Declaring `format` settles the response format whatever the extension. A narrower constraint leaves the suffix alone: `get ':n', requirements: { n: Float }` matches `/4.2` and still reads `.json` as the format.
+Such a regexp claims the extension as well, so `GET /a.b.json` hands the endpoint `"a.b.json"`. The response format is still read off the end of the path, though, whatever the route captured: with no `format` of its own, the API above answers `GET /a.b.json` in JSON, and `GET /a.b.xml` in the default format, since the XML formatter cannot render a String. Declaring `format` settles the response format whatever the extension. A narrower constraint leaves the suffix alone: `get ':n', requirements: { n: Float }` matches `/4.2` and still reads `.json` as the format.
 
 ### The QUERY Method
 
@@ -3497,7 +3523,7 @@ For similar to Rails request logging try the [grape_logging](https://github.com/
 
 ## API Formats
 
-Your API can declare which content-types to support by using `content_type`. If you do not specify any, Grape will support _XML_, _JSON_, _BINARY_, and _TXT_ content-types. The default format is `:txt`; you can change this with `default_format`. Essentially, the two APIs below are equivalent.
+Your API can declare which content-types to support by using `content_type`. If you do not specify any, Grape will support _XML_, _JSON_, _BINARY_, and _TXT_ content-types, XML only when the `builder` gem is installed (see [JSON and XML Processors](#json-and-xml-processors)). The default format is `:txt`; you can change this with `default_format`. Essentially, the two APIs below are equivalent.
 
 ```ruby
 class Twitter::API < Grape::API
@@ -3650,7 +3676,7 @@ end
 Built-in formatters are the following.
 
 * `:json`: use object's `to_json` when available, otherwise call `MultiJson.dump`
-* `:xml`: use object's `to_xml` when available, usually via `MultiXml`
+* `:xml`: use object's `to_xml` when available, which ActiveSupport gives a Hash and an Array and renders with the `builder` gem, see [JSON and XML Processors](#json-and-xml-processors)
 * `:txt`: use object's `to_txt` when available, otherwise `to_s`
 * `:serializable_hash`: use object's `serializable_hash` when available, otherwise fallback to `:json`
 * `:binary`: data will be returned "as is"
@@ -3848,6 +3874,18 @@ You can disable parsing for a content-type with `nil`. For example, `parser :jso
 ## JSON and XML Processors
 
 Grape uses `JSON` and `ActiveSupport::XmlMini` for JSON and XML parsing by default. It also detects and supports [multi_json](https://github.com/intridea/multi_json) and [multi_xml](https://github.com/sferik/multi_xml). Adding those gems to your Gemfile and requiring them will enable them and allow you to swap the JSON and XML back-ends.
+
+XML needs gems that neither Grape nor ActiveSupport depends on, so an application that serves XML adds them to its Gemfile:
+
+* [builder](https://github.com/rails/builder) renders XML. The `:xml` formatter calls `to_xml`, which ActiveSupport builds with it. A Rails application already has it.
+* [rexml](https://github.com/ruby/rexml) parses an XML request body through `ActiveSupport::XmlMini`. Ruby installs it as a bundled gem, which Bundler only loads when the Gemfile names it. With `multi_xml`, install one of the parsers it supports instead.
+
+```ruby
+gem 'builder'
+gem 'rexml'
+```
+
+Without `builder`, an API that declares no content types does not offer XML: a request that asks for XML, as a browser's `Accept` header does, is answered in another format, and an XML body is answered with a `415`. An API that declares XML with `format :xml`, `content_type :xml` or `default_format :xml` raises `Grape::Exceptions::MissingXmlBuilder` when it compiles, unless it renders XML with a formatter of its own. Without an XML parser, an XML body is answered with a `415`.
 
 ## RESTful Model Representations
 

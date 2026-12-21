@@ -24,6 +24,7 @@ Grape.config.warn_on_helper_overrides = true
 # +:instrumentation+, which turns them on for its examples.
 Grape.config.instrumentation = false
 Grape::Util::Registry.include(Deregister)
+Rack::MockResponse.include(ParseJsonBody)
 
 # The default value for this setting is true in a standard Rails app,
 # so it should be set to true here as well to reflect that.

@@ -35,10 +35,7 @@ describe Grape::Validations::Validators::AllOrNoneOfValidator do
 
         it 'returns a validation error' do
           validate
-          expect(last_response.status).to eq 400
-          expect(JSON.parse(last_response.body)).to eq(
-            'beer,wine' => ['provide all or none of parameters']
-          )
+          expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,wine' => ['provide all or none of parameters'] })
         end
       end
 
@@ -97,10 +94,7 @@ describe Grape::Validations::Validators::AllOrNoneOfValidator do
 
       it 'returns a validation error' do
         validate
-        expect(last_response.status).to eq 400
-        expect(JSON.parse(last_response.body)).to eq(
-          'beer,wine' => ['choose all or none']
-        )
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,wine' => ['choose all or none'] })
       end
     end
 
@@ -126,10 +120,7 @@ describe Grape::Validations::Validators::AllOrNoneOfValidator do
 
       it 'returns a validation error with full names of the params' do
         validate
-        expect(last_response.status).to eq 400
-        expect(JSON.parse(last_response.body)).to eq(
-          'item[beer],item[wine]' => ['provide all or none of parameters']
-        )
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'item[beer],item[wine]' => ['provide all or none of parameters'] })
       end
     end
 
@@ -155,10 +146,7 @@ describe Grape::Validations::Validators::AllOrNoneOfValidator do
 
       it 'returns a validation error with full names of the params' do
         validate
-        expect(last_response.status).to eq 400
-        expect(JSON.parse(last_response.body)).to eq(
-          'items[1][beer],items[1][wine]' => ['provide all or none of parameters']
-        )
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'items[1][beer],items[1][wine]' => ['provide all or none of parameters'] })
       end
     end
 
@@ -186,11 +174,11 @@ describe Grape::Validations::Validators::AllOrNoneOfValidator do
 
       it 'returns a validation error with full names of the params' do
         validate
-        expect(last_response.status).to eq 400
-        expect(JSON.parse(last_response.body)).to eq(
-          'items[0][nested_items][0][beer],items[0][nested_items][0][wine]' => [
+        expect(last_response).to have_attributes(
+          status: 400,
+          parse_json_body: { 'items[0][nested_items][0][beer],items[0][nested_items][0][wine]' => [
             'provide all or none of parameters'
-          ]
+          ] }
         )
       end
     end
@@ -227,10 +215,7 @@ describe Grape::Validations::Validators::AllOrNoneOfValidator do
 
         it 'returns a validation error with deduplicated names' do
           validate
-          expect(last_response.status).to eq 400
-          expect(JSON.parse(last_response.body)).to eq(
-            'beer,wine' => ['provide all or none of parameters']
-          )
+          expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,wine' => ['provide all or none of parameters'] })
         end
       end
     end

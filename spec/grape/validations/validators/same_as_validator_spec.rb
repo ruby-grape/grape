@@ -15,24 +15,21 @@ describe Grape::Validations::Validators::SameAsValidator do
     context 'is the same' do
       it do
         post '/', password: '987654', password_confirmation: '987654'
-        expect(last_response.status).to eq(201)
-        expect(last_response.body).to eq('')
+        expect(last_response).to have_attributes(status: 201, body: '')
       end
     end
 
     context 'is not the same' do
       it do
         post '/', password: '123456', password_confirmation: 'whatever'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('password_confirmation is not the same as password')
+        expect(last_response).to have_attributes(status: 400, body: 'password_confirmation is not the same as password')
       end
     end
 
     context 'is left out' do
       it 'reports it missing only' do
         post '/', password: '987654'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('password_confirmation is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'password_confirmation is missing')
       end
     end
   end
@@ -51,16 +48,14 @@ describe Grape::Validations::Validators::SameAsValidator do
     context 'is the same' do
       it do
         post '/value-hash', password: '987654', password_confirmation: '987654'
-        expect(last_response.status).to eq(201)
-        expect(last_response.body).to eq('')
+        expect(last_response).to have_attributes(status: 201, body: '')
       end
     end
 
     context 'is not the same' do
       it do
         post '/value-hash', password: '123456', password_confirmation: 'whatever'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('password_confirmation is not the same as password')
+        expect(last_response).to have_attributes(status: 400, body: 'password_confirmation is not the same as password')
       end
     end
   end
@@ -79,16 +74,14 @@ describe Grape::Validations::Validators::SameAsValidator do
     context 'is the same' do
       it do
         post '/custom-message', password: '987654', password_confirmation: '987654'
-        expect(last_response.status).to eq(201)
-        expect(last_response.body).to eq('')
+        expect(last_response).to have_attributes(status: 201, body: '')
       end
     end
 
     context 'is not the same' do
       it do
         post '/custom-message', password: '123456', password_confirmation: 'whatever'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('password_confirmation not match')
+        expect(last_response).to have_attributes(status: 400, body: 'password_confirmation not match')
       end
     end
   end
@@ -107,8 +100,7 @@ describe Grape::Validations::Validators::SameAsValidator do
 
     it 'responds with a validation error instead of raising a TypeError' do
       post '/nested', pair: ['str']
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('pair[0] is invalid, pair[0][a] is missing')
+      expect(last_response).to have_attributes(status: 400, body: 'pair[0] is invalid, pair[0][a] is missing')
     end
   end
 end

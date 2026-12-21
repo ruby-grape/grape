@@ -12,8 +12,11 @@
 * [#3202](https://github.com/ruby-grape/grape/pull/3202): Fix a nested Hash or Array default raising `FrozenError` when written to under `build_with :hash` - [@ericproulx](https://github.com/ericproulx).
 * [#3203](https://github.com/ruby-grape/grape/pull/3203): Speed up `build_with :hash` by symbolizing params keys without `deep_symbolize_keys` - [@ericproulx](https://github.com/ericproulx).
 * [#3204](https://github.com/ruby-grape/grape/pull/3204): Keep the message of an `InvalidValue` returned by a `coerce_with` on a Hash, Array or Set param - [@ericproulx](https://github.com/ericproulx).
-* [#3210](https://github.com/ruby-grape/grape/pull/3210): Merge a repeated param's declared children across `given` blocks instead of overwriting the earlier value - [@cemaliplt](https://github.com/cemaliplt).
 * [#3205](https://github.com/ruby-grape/grape/pull/3205): Add `Grape::Util::DeepSymbolizeKeys` and `Grape::Util::DeepCopyContainers` - [@ericproulx](https://github.com/ericproulx).
+* [#3206](https://github.com/ruby-grape/grape/pull/3206): Fail cleanly when the gems XML needs are missing - [@ericproulx](https://github.com/ericproulx).
+* [#3210](https://github.com/ruby-grape/grape/pull/3210): Merge a repeated param's declared children across `given` blocks instead of overwriting the earlier value - [@cemaliplt](https://github.com/cemaliplt).
+* [#3212](https://github.com/ruby-grape/grape/pull/3212): Read the version from a vendor media type naming a format the API declares - [@ericproulx](https://github.com/ericproulx).
+* [#3214](https://github.com/ruby-grape/grape/pull/3214): Build nested query and form params into Mashes under `build_with :hashie_mash` with Hashie 6 - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.
 
 ### 4.2.2 (2026-12-18)

@@ -26,17 +26,35 @@ module Grape
       # wherever it is declared in it.
       def build(setting, scope:)
         # Read once for the stack: each read merges the stacked content
-        # types into a new Hash.
-        content_types = setting.content_types
+        # types, or formatters, into a new Hash.
+        declared_content_types = setting.content_types
+        formatters = setting.formatters
+        content_types = served_content_types(setting, declared_content_types, formatters)
         stack = Grape::Middleware::Stack.new
         use_error(stack, setting, scope, content_types)
         stack.concat scope.middleware
-        use_versioner(stack, setting, content_types)
-        use_formatter(stack, setting, content_types)
+        use_versioner(stack, setting, declared_content_types)
+        use_formatter(stack, setting, content_types, formatters)
 
         builder = stack.build
         builder.run RunEndpoint
         builder.to_app
+      end
+
+      # XML is the one default format that needs a gem Grape does not depend
+      # on: its formatter calls ActiveSupport's +to_xml+, which loads builder.
+      # Without the gem, an XML response raises a LoadError, which no
+      # +rescue_from+ catches, and a browser's Accept header asks for XML. So
+      # an API that has XML only because it declared no content types stops
+      # offering it, and one that declared XML fails to compile rather than
+      # on its first XML response.
+      def served_content_types(setting, declared, formatters)
+        return declared if declared && !declared.key?(:xml)
+        return declared unless Grape::Formatter.formatter_for(:xml, formatters).equal?(Grape::Formatter::Xml)
+        return declared if Grape::Formatter::Xml.renders?
+        raise Grape::Exceptions::MissingXmlBuilder if declared || setting.default_format == :xml
+
+        Grape::ContentTypes::DEFAULTS_WITHOUT_XML
       end
 
       def use_error(stack, setting, scope, content_types)
@@ -56,12 +74,12 @@ module Grape
                   internal_grape_exceptions_rescue_handler: scope.internal_grape_exceptions_rescue_handler
       end
 
-      def use_formatter(stack, setting, content_types)
+      def use_formatter(stack, setting, content_types, formatters)
         stack.use Grape::Middleware::Formatter,
                   format: setting.format,
                   default_format: setting.default_format || :txt,
                   content_types:,
-                  formatters: setting.formatters,
+                  formatters:,
                   parsers: setting.parsers
       end
 

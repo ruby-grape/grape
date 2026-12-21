@@ -40,13 +40,11 @@ describe Grape::API do
     it 'is rescued by the rescue_from ZeroDivisionError handler defined inside each of the classes' do
       get '/an-api'
 
-      expect(last_response.status).to eq(404)
-      expect(last_response.body).to eq({ type: 'an-api-zero' }.to_json)
+      expect(last_response).to have_attributes(status: 404, parse_json_body: { 'type' => 'an-api-zero' })
 
       get '/another-api'
 
-      expect(last_response.status).to eq(322)
-      expect(last_response.body).to eq({ type: 'another-api-zero' }.to_json)
+      expect(last_response).to have_attributes(status: 322, parse_json_body: { 'type' => 'another-api-zero' })
     end
 
     context 'when some class does not define a rescue_from but it was defined in a previous mounted endpoint' do
@@ -74,13 +72,11 @@ describe Grape::API do
       it 'is not rescued by any of the previous defined rescue_from ZeroDivisionError handlers' do
         get '/an-api'
 
-        expect(last_response.status).to eq(404)
-        expect(last_response.body).to eq({ type: 'an-api-zero' }.to_json)
+        expect(last_response).to have_attributes(status: 404, parse_json_body: { 'type' => 'an-api-zero' })
 
         get '/another-api'
 
-        expect(last_response.status).to eq(322)
-        expect(last_response.body).to eq({ type: 'another-api-zero' }.to_json)
+        expect(last_response).to have_attributes(status: 322, parse_json_body: { 'type' => 'another-api-zero' })
 
         expect do
           get '/another-api-without-defined-rescue-from'

@@ -55,7 +55,7 @@ describe Grape::Endpoint do
         end
 
         get '/declared?first=present'
-        expect(JSON.parse(last_response.body)['declared_class']).to eq('ActiveSupport::HashWithIndifferentAccess')
+        expect(last_response.parse_json_body['declared_class']).to eq('ActiveSupport::HashWithIndifferentAccess')
       end
 
       it 'returns an object that corresponds with the params class - hash' do
@@ -68,7 +68,7 @@ describe Grape::Endpoint do
         end
 
         get '/declared?first=present'
-        expect(JSON.parse(last_response.body)['declared_class']).to eq('Hash')
+        expect(last_response.parse_json_body['declared_class']).to eq('Hash')
       end
     end
 
@@ -79,7 +79,7 @@ describe Grape::Endpoint do
 
       get '/declared?first=present'
       expect(last_response).to be_successful
-      expect(JSON.parse(last_response.body)['nested']['fourth']).to be_nil
+      expect(last_response.parse_json_body['nested']['fourth']).to be_nil
     end
 
     it 'shows nil for multiple allowed types if include_missing is true' do
@@ -89,7 +89,7 @@ describe Grape::Endpoint do
 
       get '/declared?first=present'
       expect(last_response).to be_successful
-      expect(JSON.parse(last_response.body)['multiple_types']).to be_nil
+      expect(last_response.parse_json_body['multiple_types']).to be_nil
     end
 
     it 'does not work in a before filter' do
@@ -142,7 +142,7 @@ describe Grape::Endpoint do
       end
       get '/declared?first=present'
       expect(last_response).to be_successful
-      expect(JSON.parse(last_response.body).keys.size).to eq(13)
+      expect(last_response.parse_json_body.keys.size).to eq(13)
     end
 
     it 'has a optional param with default value all the time' do
@@ -150,8 +150,7 @@ describe Grape::Endpoint do
         declared(params)
       end
       get '/declared?first=one'
-      expect(last_response).to be_successful
-      expect(JSON.parse(last_response.body)['third']).to eql('third-default')
+      expect(last_response).to have_attributes(status: 200, parse_json_body: include('third' => 'third-default'))
     end
 
     it 'builds nested params' do
@@ -161,7 +160,7 @@ describe Grape::Endpoint do
 
       get '/declared?first=present&nested[fourth]=1'
       expect(last_response).to be_successful
-      expect(JSON.parse(last_response.body)['nested'].keys.size).to eq 9
+      expect(last_response.parse_json_body['nested'].keys.size).to eq 9
     end
 
     it 'builds arrays correctly' do
@@ -174,7 +173,7 @@ describe Grape::Endpoint do
       post '/declared', first: 'present', second: ['present']
       expect(last_response).to be_created
 
-      body = JSON.parse(last_response.body)
+      body = last_response.parse_json_body
       expect(body['second']).to eq(['present'])
     end
 
@@ -194,7 +193,7 @@ describe Grape::Endpoint do
 
       get '/declared?first=present&nested[][fourth]=1&nested[][fourth]=2'
       expect(last_response).to be_successful
-      expect(JSON.parse(last_response.body)['nested'].size).to eq 2
+      expect(last_response.parse_json_body['nested'].size).to eq 2
     end
 
     context 'when the param is missing and include_missing=false' do
@@ -205,7 +204,7 @@ describe Grape::Endpoint do
       it 'sets nested objects to be nil' do
         get '/declared?first=present'
         expect(last_response).to be_successful
-        expect(JSON.parse(last_response.body)['nested']).to be_nil
+        expect(last_response.parse_json_body['nested']).to be_nil
       end
     end
 
@@ -218,7 +217,7 @@ describe Grape::Endpoint do
         get '/declared?first=present'
         expect(last_response).to be_successful
 
-        body = JSON.parse(last_response.body)
+        body = last_response.parse_json_body
         expect(body['empty_hash']).to eq({})
         expect(body['empty_hash_two']).to eq({})
         expect(body['nested']).to be_a(Hash)
@@ -231,7 +230,7 @@ describe Grape::Endpoint do
         expect(last_response).to be_successful
         json_empty_set = JSON.parse(Set.new.to_json)
 
-        body = JSON.parse(last_response.body)
+        body = last_response.parse_json_body
         expect(body['empty_set']).to eq(json_empty_set)
         expect(body['empty_typed_set']).to eq(json_empty_set)
         expect(body['nested']['empty_set']).to eq(json_empty_set)
@@ -242,7 +241,7 @@ describe Grape::Endpoint do
         get '/declared?first=present'
         expect(last_response).to be_successful
 
-        body = JSON.parse(last_response.body)
+        body = last_response.parse_json_body
         expect(body['empty_variant_set']).to eq(JSON.parse(Set.new.to_json))
       end
 
@@ -250,7 +249,7 @@ describe Grape::Endpoint do
         get '/declared?first=present'
         expect(last_response).to be_successful
 
-        body = JSON.parse(last_response.body)
+        body = last_response.parse_json_body
         expect(body['empty_arr']).to eq([])
         expect(body['empty_typed_arr']).to eq([])
         expect(body['arr']).to eq([])
@@ -263,7 +262,7 @@ describe Grape::Endpoint do
         get '/declared?first=present'
         expect(last_response).to be_successful
 
-        body = JSON.parse(last_response.body)
+        body = last_response.parse_json_body
         expect(body['nested'].keys).to eq(%w[fourth fifth nested_two nested_arr empty_arr empty_typed_arr empty_hash empty_set empty_typed_set])
         expect(body['nested']['nested_two'].keys).to eq(%w[sixth nested_three])
         expect(body['nested']['nested_two']['nested_three'].keys).to eq(%w[seventh])
@@ -276,7 +275,7 @@ describe Grape::Endpoint do
       end
       get '/declared?first=one&other=two'
       expect(last_response).to be_successful
-      expect(JSON.parse(last_response.body).key?(:other)).to be false
+      expect(last_response.parse_json_body.key?(:other)).to be false
     end
 
     it 'stringifies if that option is passed' do
@@ -285,8 +284,7 @@ describe Grape::Endpoint do
       end
 
       get '/declared?first=one&other=two'
-      expect(last_response).to be_successful
-      expect(JSON.parse(last_response.body)['first']).to eq 'one'
+      expect(last_response).to have_attributes(status: 200, parse_json_body: include('first' => 'one'))
     end
 
     it 'does not include missing attributes if that option is passed' do
@@ -323,7 +321,7 @@ describe Grape::Endpoint do
         ''
       end
 
-      post '/declared', Grape::Json.dump(first: 'one', boolean: false), 'CONTENT_TYPE' => 'application/json'
+      post '/declared', { first: 'one', boolean: false }.to_json, 'CONTENT_TYPE' => 'application/json'
       expect(last_response).to be_created
     end
 
@@ -338,7 +336,7 @@ describe Grape::Endpoint do
         ''
       end
 
-      post '/declared', Grape::Json.dump(first: 'one', second: nil), 'CONTENT_TYPE' => 'application/json'
+      post '/declared', { first: 'one', second: nil }.to_json, 'CONTENT_TYPE' => 'application/json'
       expect(last_response).to be_created
     end
 
@@ -364,7 +362,7 @@ describe Grape::Endpoint do
       end
 
       get '/declared?first=present&nested[fourth]=&nested[nested_nested][sixth]=sixth'
-      json = JSON.parse(last_response.body)
+      json = last_response.parse_json_body
       expect(last_response).to be_successful
       expect(json['first']).to eq 'present'
       expect(json['nested'].keys).to eq %w[fourth fifth nested_nested]
@@ -391,7 +389,7 @@ describe Grape::Endpoint do
       end
 
       get '/declared?first=present&nested[fourth]=4'
-      json = JSON.parse(last_response.body)
+      json = last_response.parse_json_body
       expect(last_response).to be_successful
       expect(json['first']).to eq 'present'
       expect(json['nested'].keys).to eq %w[fourth]
@@ -432,7 +430,7 @@ describe Grape::Endpoint do
       get '/parent/foo/bar/baz', child_age: 5, extra: 'hello'
     end
 
-    let(:parsed_response) { JSON.parse(last_response.body, symbolize_names: true) }
+    let(:parsed_response) { last_response.parse_json_body(symbolize_names: true) }
 
     it { expect(last_response).to be_successful }
 
@@ -509,7 +507,7 @@ describe Grape::Endpoint do
     it 'can access parent attributes' do
       get '/something/123/another/456/more/789'
       expect(last_response).to be_successful
-      json = JSON.parse(last_response.body, symbolize_names: true)
+      json = last_response.parse_json_body(symbolize_names: true)
 
       # test all three levels of params
       expect(json[:declared_params][:y]).to eq 789
@@ -543,7 +541,7 @@ describe Grape::Endpoint do
     it 'can access parent route_param' do
       get '/users/123/foo', bar: 'bar'
       expect(last_response).to be_successful
-      json = JSON.parse(last_response.body, symbolize_names: true)
+      json = last_response.parse_json_body(symbolize_names: true)
 
       expect(json[:declared_params][:id]).to eq 123
       expect(json[:declared_params_no_parent][:id]).to be_nil
@@ -590,7 +588,7 @@ describe Grape::Endpoint do
 
     it 'return only :id without :artist_id' do
       get '/artists/1'
-      json = JSON.parse(last_response.body, symbolize_names: true)
+      json = last_response.parse_json_body(symbolize_names: true)
 
       expect(json).to be_key(:id)
       expect(json).not_to be_key(:artist_id)
@@ -598,7 +596,7 @@ describe Grape::Endpoint do
 
     it 'return only :artist_id without :id' do
       get '/artists/1/compositions'
-      json = JSON.parse(last_response.body, symbolize_names: true)
+      json = last_response.parse_json_body(symbolize_names: true)
 
       expect(json).to be_key(:artist_id)
       expect(json).not_to be_key(:id)
@@ -606,7 +604,7 @@ describe Grape::Endpoint do
 
     it 'return :filter and :id parameters in declared for second enpoint inside route_param' do
       get '/artists/1/some_route', filter: 'some_filter'
-      json = JSON.parse(last_response.body, symbolize_names: true)
+      json = last_response.parse_json_body(symbolize_names: true)
 
       expect(json).to be_key(:filter)
       expect(json).to be_key(:id)
@@ -615,7 +613,7 @@ describe Grape::Endpoint do
 
     it 'return :compositor_id for mounter in route_param' do
       get '/artists/1/albums'
-      json = JSON.parse(last_response.body, symbolize_names: true)
+      json = last_response.parse_json_body(symbolize_names: true)
 
       expect(json).to be_key(:compositor_id)
       expect(json).not_to be_key(:id)
@@ -734,18 +732,18 @@ describe Grape::Endpoint do
 
       it 'maps the renamed parameter correctly' do
         post '/test', **params
-        expect(JSON.parse(last_response.body, symbolize_names: true)).to \
+        expect(last_response.parse_json_body(symbolize_names: true)).to \
           match(declared)
       end
 
       it 'maps no parameters when none are given' do
         post '/test'
-        expect(JSON.parse(last_response.body)).to match({})
+        expect(last_response.parse_json_body).to match({})
       end
 
       it 'does not modify the request params' do
         post '/test/no-mod', **params
-        result = JSON.parse(last_response.body, symbolize_names: true)
+        result = last_response.parse_json_body(symbolize_names: true)
         expect(result[:before]).to match(result[:after])
       end
     end
@@ -767,19 +765,19 @@ describe Grape::Endpoint do
 
       it 'maps the renamed parameter correctly (original name)' do
         post '/test', email_address: 'test@example.com'
-        expect(JSON.parse(last_response.body)).to \
+        expect(last_response.parse_json_body).to \
           match('email' => 'test@example.com')
       end
 
       it 'validates the renamed parameter correctly (original name)' do
         post '/test', email_address: 'bad[at]example.com'
-        expect(JSON.parse(last_response.body)).to \
+        expect(last_response.parse_json_body).to \
           match('error' => 'email_address is invalid')
       end
 
       it 'ignores the renamed parameter (as name)' do
         post '/test', email: 'test@example.com'
-        expect(JSON.parse(last_response.body)).to match({})
+        expect(last_response.parse_json_body).to match({})
       end
     end
 
@@ -805,20 +803,20 @@ describe Grape::Endpoint do
 
       it 'maps the renamed parameter correctly (original name)' do
         post '/test', address: { city: 'Berlin', street: 'Street 2', t: 't' }
-        expect(JSON.parse(last_response.body)).to \
+        expect(last_response.parse_json_body).to \
           match('address_attributes' => { 'city' => 'Berlin',
                                           'street' => 'Street 2' })
       end
 
       it 'validates the renamed parameter correctly (original name)' do
         post '/test', address: { street: 'unknown' }
-        expect(JSON.parse(last_response.body)).to \
+        expect(last_response.parse_json_body).to \
           match('error' => 'address[street] does not have a valid value')
       end
 
       it 'ignores the renamed parameter (as name)' do
         post '/test', address_attributes: { city: 'Berlin', unknown: '1' }
-        expect(JSON.parse(last_response.body)).to match({})
+        expect(last_response.parse_json_body).to match({})
       end
     end
 
@@ -842,30 +840,30 @@ describe Grape::Endpoint do
 
       it 'maps the renamed parameter correctly (original name)' do
         post '/test', user: { email_address: 'test@example.com' }
-        expect(JSON.parse(last_response.body)).to \
+        expect(last_response.parse_json_body).to \
           match('user_attributes' => { 'email' => 'test@example.com' })
       end
 
       it 'validates the renamed parameter correctly (original name)' do
         post '/test', user: { email_address: 'bad[at]example.com' }
-        expect(JSON.parse(last_response.body)).to \
+        expect(last_response.parse_json_body).to \
           match('error' => 'user[email_address] is invalid')
       end
 
       it 'ignores the renamed parameter (as name, 1)' do
         post '/test', user: { email: 'test@example.com' }
-        expect(JSON.parse(last_response.body)).to \
+        expect(last_response.parse_json_body).to \
           match({ 'user_attributes' => {} })
       end
 
       it 'ignores the renamed parameter (as name, 2)' do
         post '/test', user_attributes: { email_address: 'test@example.com' }
-        expect(JSON.parse(last_response.body)).to match({})
+        expect(last_response.parse_json_body).to match({})
       end
 
       it 'ignores the renamed parameter (as name, 3)' do
         post '/test', user_attributes: { email: 'test@example.com' }
-        expect(JSON.parse(last_response.body)).to match({})
+        expect(last_response.parse_json_body).to match({})
       end
     end
 
@@ -890,7 +888,7 @@ describe Grape::Endpoint do
       it 'renames parameter input_field to output_field' do
         post '/test', { a: { b: { input_field: 'value' }, c: 'value2' } }
 
-        expect(JSON.parse(last_response.body)).to \
+        expect(last_response.parse_json_body).to \
           match('a' => { 'b' => { 'output_field' => 'value' }, 'c' => 'value2' })
       end
     end
@@ -942,14 +940,12 @@ describe Grape::Endpoint do
 
     it 'returns the elements of an optional Array that are all blank as they came in' do
       post_with_json '/items', items: [nil, '']
-      expect(last_response.status).to eq(201)
-      expect(JSON.parse(last_response.body)).to eq('items' => [nil, ''])
+      expect(last_response).to have_attributes(status: 201, parse_json_body: { 'items' => [nil, ''] })
     end
 
     it 'returns the elements of an Array of optional params that are all blank as they came in' do
       post_with_json '/tags', tags: [' ', false]
-      expect(last_response.status).to eq(201)
-      expect(JSON.parse(last_response.body)).to eq('tags' => [' ', false])
+      expect(last_response).to have_attributes(status: 201, parse_json_body: { 'tags' => [' ', false] })
     end
 
     it 'never sees a blank element sent with others' do
@@ -978,8 +974,7 @@ describe Grape::Endpoint do
     # The given's dependency is not met, so nothing validates address.
     it 'returns it as it came in' do
       post_with_json '/', address: 'somewhere'
-      expect(last_response.status).to eq(201)
-      expect(JSON.parse(last_response.body)).to eq('shipping' => nil, 'address' => 'somewhere')
+      expect(last_response).to have_attributes(status: 201, parse_json_body: { 'shipping' => nil, 'address' => 'somewhere' })
     end
   end
 
@@ -1002,8 +997,7 @@ describe Grape::Endpoint do
     # for, and only a type spelled as a String names one.
     it 'has the empty value of the type the desc names, and none when it names no type as a String' do
       get '/'
-      expect(last_response.status).to eq(200)
-      expect(JSON.parse(last_response.body)).to eq('limit' => nil, 'note' => nil, 'ids' => [])
+      expect(last_response).to have_attributes(status: 200, parse_json_body: { 'limit' => nil, 'note' => nil, 'ids' => [] })
     end
   end
 
@@ -1030,8 +1024,7 @@ describe Grape::Endpoint do
 
     it 'is filed under the name the API is mounted with' do
       get '/', title: 'grape', junk: 1
-      expect(last_response.status).to eq(200)
-      expect(JSON.parse(last_response.body)).to eq('title' => 'grape', 'tags' => [])
+      expect(last_response).to have_attributes(status: 200, parse_json_body: { 'title' => 'grape', 'tags' => [] })
     end
   end
 
@@ -1058,7 +1051,7 @@ describe Grape::Endpoint do
     it 'is a new one for every call' do
       2.times do
         get '/'
-        expect(JSON.parse(last_response.body)).to eq('tags' => 0, 'meta' => 0, 'ids' => 0)
+        expect(last_response.parse_json_body).to eq('tags' => 0, 'meta' => 0, 'ids' => 0)
       end
     end
   end
