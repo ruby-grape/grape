@@ -2,18 +2,41 @@
 
 describe Grape::Formatter::Xml do
   describe '.renders?' do
+    # Loaded for real, so that the constant a context hides comes back after
+    # it. A miss is remembered for the life of the process, so it is
+    # forgotten after each example, or it would answer the next one.
+    before { require 'builder' }
+
+    after do
+      described_class.remove_instance_variable(:@builder_missing) if described_class.instance_variable_defined?(:@builder_missing)
+    end
+
     it 'is true when the builder gem is loaded' do
       expect(described_class.renders?).to be(true)
     end
 
-    it 'is false when the builder gem cannot be loaded' do
-      # Loaded for real first: a miss is remembered, and it must not outlive
-      # the example, which it does not once the hidden constant is back.
-      require 'builder'
-      hide_const('Builder::XmlMarkup')
-      allow(described_class).to receive(:require).with('builder').and_raise(LoadError)
+    context 'when the builder gem is not loaded yet' do
+      before { hide_const('Builder::XmlMarkup') }
 
-      expect(described_class.renders?).to be(false)
+      it 'loads it and is true' do
+        expect(described_class).to receive(:require).with('builder')
+
+        expect(described_class.renders?).to be(true)
+      end
+
+      context 'when it cannot be loaded' do
+        before { allow(described_class).to receive(:require).with('builder').and_raise(LoadError) }
+
+        it 'is false' do
+          expect(described_class.renders?).to be(false)
+        end
+
+        it 'stays false on the next call, which answers from the remembered miss' do
+          described_class.renders?
+
+          expect(described_class.renders?).to be(false)
+        end
+      end
     end
   end
 

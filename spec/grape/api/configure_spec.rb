@@ -201,6 +201,16 @@ describe Grape::API do
     expect(status_of(root)).to eq 401
   end
 
+  it 'applies a write to an API mounting it when a Grape::API::Instance mounts it too' do
+    Class.new(Grape::API::Instance).mount(secured)
+    root = mounting(secured)
+    expect(status_of(root)).to eq 200
+
+    secured.configure { |config| config[:secure] = true }
+
+    expect(status_of(root)).to eq 401
+  end
+
   it 'reads the values of a subclass over those of its superclass' do
     secured.configure { |config| config[:secure] = true }
     open = Class.new(secured) { get(:secret) { 'open' } }
