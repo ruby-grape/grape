@@ -1,14 +1,9 @@
-### 4.2.3 (Next)
-
-#### Features
-
-* Your contribution here.
+### 4.2.3 (2026-12-21)
 
 #### Fixes
 
 * [#3225](https://github.com/ruby-grape/grape/pull/3225): Release 4.2 patches from this branch - [@ericproulx](https://github.com/ericproulx).
 * [#3226](https://github.com/ruby-grape/grape/pull/3226): Fix `Grape::Railtie` reading `Rails.application` from `Grape::Rails` when another gem defines it - [@schinery](https://github.com/schinery).
-* Your contribution here.
 
 ### 4.2.2 (2026-12-18)
 
