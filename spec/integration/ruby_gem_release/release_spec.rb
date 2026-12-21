@@ -41,6 +41,63 @@ describe GrapeRelease do
     end
   end
 
+  # The spec above releases Grape's own CHANGELOG, which leaves nothing to drop
+  # once both sections have notes. This one has none in Fixes.
+  it 'drops a section left without notes from the release' do
+    with_release_project do |project|
+      project.copy_files(path: File.expand_path('../../..', __dir__), files: %w[tasks/release.rb grape.gemspec lib/grape/version.rb README.md])
+      project.write('CHANGELOG.md', <<~MARKDOWN)
+        ### #{current} (Next)
+
+        #### Features
+
+        * [#2](https://github.com/ruby-grape/grape/pull/2): Add a feature - [@contributor](https://github.com/contributor).
+        * Your contribution here.
+
+        #### Fixes
+
+        * Your contribution here.
+
+        ### 1.0.0 (2010-01-01)
+
+        #### Fixes
+
+        * [#1](https://github.com/ruby-grape/grape/pull/1): Fix a bug - [@contributor](https://github.com/contributor).
+      MARKDOWN
+      project.configure_workflow(require: 'tasks/release', builder: 'GrapeRelease.workflow')
+      project.commit!
+
+      project.release!(version: release)
+
+      expect(project.remote_file("v#{release}", 'CHANGELOG.md')).to eq(<<~MARKDOWN.strip)
+        ### #{release} (#{project.environment.fetch('RELEASE_DATE')})
+
+        #### Features
+
+        * [#2](https://github.com/ruby-grape/grape/pull/2): Add a feature - [@contributor](https://github.com/contributor).
+
+        ### 1.0.0 (2010-01-01)
+
+        #### Fixes
+
+        * [#1](https://github.com/ruby-grape/grape/pull/1): Fix a bug - [@contributor](https://github.com/contributor).
+      MARKDOWN
+    end
+  end
+
+  # As when rake loads the Rakefile under gemfiles/release.gemfile outside the
+  # Release workflow, which sets the ref the workflow reads.
+  it 'installs its tasks where no release runs' do
+    rake = Rake.application
+    Rake.application = Rake::Application.new
+
+    described_class.workflow(provider: RubyGemRelease::ExecutionProvider.new(environment: {})).install_tasks
+
+    expect(Rake::Task.tasks.map(&:name)).to include('release:prepare', 'release:publish')
+  ensure
+    Rake.application = rake
+  end
+
   def release_project(branch)
     with_release_project do |project|
       project.copy_files(path: File.expand_path('../../..', __dir__), files: %w[tasks/release.rb grape.gemspec lib/grape/version.rb README.md CHANGELOG.md])
