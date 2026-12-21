@@ -13,8 +13,7 @@ describe GrapeRelease do
 
   it 'updates the README and CHANGELOG in the release and next development commits' do
     with_release_project do |project|
-      project.copy_files(path: File.expand_path('../../..', __dir__), files: %w[tasks/release.rb grape.gemspec lib/grape/version.rb README.md CHANGELOG.md])
-      project.configure_workflow(require: 'tasks/release', builder: 'GrapeRelease.workflow')
+      configure_grape(project)
       project.commit!
 
       project.release!(version: release)
@@ -45,7 +44,7 @@ describe GrapeRelease do
   # once both sections have notes. This one has none in Fixes.
   it 'drops a section left without notes from the release' do
     with_release_project do |project|
-      project.copy_files(path: File.expand_path('../../..', __dir__), files: %w[tasks/release.rb grape.gemspec lib/grape/version.rb README.md])
+      configure_grape(project, files: %w[README.md])
       project.write('CHANGELOG.md', <<~MARKDOWN)
         ### #{current} (Next)
 
@@ -64,7 +63,6 @@ describe GrapeRelease do
 
         * [#1](https://github.com/ruby-grape/grape/pull/1): Fix a bug - [@contributor](https://github.com/contributor).
       MARKDOWN
-      project.configure_workflow(require: 'tasks/release', builder: 'GrapeRelease.workflow')
       project.commit!
 
       project.release!(version: release)
@@ -98,10 +96,19 @@ describe GrapeRelease do
     Rake.application = rake
   end
 
+  # Copies Grape's files a release reads and changes into the project. Its
+  # tasks/release.rb loads Grape's through release_coverage.rb, so what the
+  # release's rake processes run of it counts towards coverage.
+  def configure_grape(project, files: %w[README.md CHANGELOG.md])
+    project.copy_files(path: File.expand_path('../../..', __dir__), files: ['grape.gemspec', 'lib/grape/version.rb', *files])
+    project.write('tasks/release.rb', "require #{File.expand_path('release_coverage', __dir__).dump}\n")
+    project.configure_workflow(require: 'tasks/release', builder: 'GrapeRelease.workflow')
+    project.environment.merge!('RELEASE_SPEC_COMMAND_NAME' => SimpleCov.command_name, 'SIMPLECOV_RUN_ID' => SimpleCov.run_id)
+  end
+
   def release_project(branch)
     with_release_project do |project|
-      project.copy_files(path: File.expand_path('../../..', __dir__), files: %w[tasks/release.rb grape.gemspec lib/grape/version.rb README.md CHANGELOG.md])
-      project.configure_workflow(require: 'tasks/release', builder: 'GrapeRelease.workflow')
+      configure_grape(project)
       project.commit!
       project.git('switch', '--quiet', '-c', branch)
       project.git('push', '--quiet', '-u', 'origin', branch)
