@@ -100,6 +100,22 @@ if defined?(Rails)
         end
       end
 
+      # grape-rails-cache, for one, defines Grape::Rails::Cache.
+      context 'when another gem defines Grape::Rails' do
+        before { stub_const('Grape::Rails', Module.new) }
+
+        it 'compiles them at boot' do
+          expect(api).to receive(:compile!).and_call_original
+          test_app.initialize!
+        end
+
+        it 'compiles them again when the code reloads' do
+          test_app.initialize!
+          expect(api).to receive(:compile!).and_call_original
+          test_app.reloader.reload!
+        end
+      end
+
       context 'when an engine mounts the API' do
         let(:engine) { Class.new(Rails::Engine) }
         let(:mounted) { engine }
