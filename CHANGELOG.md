@@ -16,6 +16,7 @@
 * [#3206](https://github.com/ruby-grape/grape/pull/3206): Fail cleanly when the gems XML needs are missing - [@ericproulx](https://github.com/ericproulx).
 * [#3212](https://github.com/ruby-grape/grape/pull/3212): Read the version from a vendor media type naming a format the API declares - [@ericproulx](https://github.com/ericproulx).
 * [#3214](https://github.com/ruby-grape/grape/pull/3214): Build nested query and form params into Mashes under `build_with :hashie_mash` with Hashie 6 - [@ericproulx](https://github.com/ericproulx).
+* [#3221](https://github.com/ruby-grape/grape/pull/3221): Read the API's configuration inside a `oneof:` variant - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.
 
 ### 4.2.2 (2026-12-18)
