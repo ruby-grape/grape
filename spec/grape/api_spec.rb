@@ -2223,6 +2223,16 @@ describe Grape::API do
       end
     end
 
+    let(:message_middleware) do
+      Class.new(Grape::Middleware::Base) do
+        def call(env)
+          env['phony.args'] ||= []
+          env['phony.args'] << @options[:message]
+          @app.call(env)
+        end
+      end
+    end
+
     describe '.middleware' do
       it 'includes middleware arguments from settings' do
         subject.use phony_middleware, 'abc', 123
@@ -2435,18 +2445,16 @@ describe Grape::API do
       end
     end
 
+    # Until 5.0, a route warns about the middleware declared below it (#1331).
+    def warning_below_route(declared)
+      "Grape: since 4.2.0, GET / also goes through what is declared below it in the same scope: `#{declared}` " \
+        "(see UPGRADING.md). Declare those above the route, or in a namespace holding only the routes they should cover.\n"
+    end
+
     describe '.insert_before' do
       it 'runs before a given middleware' do
-        m = Class.new(Grape::Middleware::Base) do
-          def call(env)
-            env['phony.args'] ||= []
-            env['phony.args'] << @options[:message]
-            @app.call(env)
-          end
-        end
-
         subject.use phony_middleware, 'hello'
-        subject.insert_before phony_middleware, m, message: 'bye'
+        subject.insert_before phony_middleware, message_middleware, message: 'bye'
         subject.get '/' do
           env['phony.args'].join(' ')
         end
@@ -2454,20 +2462,21 @@ describe Grape::API do
         get '/'
         expect(last_response.body).to eql 'bye hello'
       end
+
+      it 'runs before a given middleware for a route declared above it' do
+        subject.use phony_middleware, 'hello'
+        subject.get('/') { env['phony.args'].join(' ') }
+        subject.insert_before phony_middleware, message_middleware, message: 'bye'
+
+        expect { get '/' }.to output(warning_below_route('insert_before')).to_stderr
+        expect(last_response.body).to eql 'bye hello'
+      end
     end
 
     describe '.insert_after' do
       it 'runs after a given middleware' do
-        m = Class.new(Grape::Middleware::Base) do
-          def call(env)
-            env['phony.args'] ||= []
-            env['phony.args'] << @options[:message]
-            @app.call(env)
-          end
-        end
-
         subject.use phony_middleware, 'hello'
-        subject.insert_after phony_middleware, m, message: 'bye'
+        subject.insert_after phony_middleware, message_middleware, message: 'bye'
         subject.get '/' do
           env['phony.args'].join(' ')
         end
@@ -2475,27 +2484,37 @@ describe Grape::API do
         get '/'
         expect(last_response.body).to eql 'hello bye'
       end
+
+      it 'runs after a given middleware for a route declared above it' do
+        subject.use phony_middleware, 'hello'
+        subject.get('/') { env['phony.args'].join(' ') }
+        subject.insert_after phony_middleware, message_middleware, message: 'bye'
+
+        expect { get '/' }.to output(warning_below_route('insert_after')).to_stderr
+        expect(last_response.body).to eql 'hello bye'
+      end
     end
 
     describe '.insert' do
       it 'inserts middleware in a specific location in the stack' do
-        m = Class.new(Grape::Middleware::Base) do
-          def call(env)
-            env['phony.args'] ||= []
-            env['phony.args'] << @options[:message]
-            @app.call(env)
-          end
-        end
-
         subject.use phony_middleware, 'bye'
-        subject.insert 0, m, message: 'good'
-        subject.insert 0, m, message: 'hello'
+        subject.insert 0, message_middleware, message: 'good'
+        subject.insert 0, message_middleware, message: 'hello'
         subject.get '/' do
           env['phony.args'].join(' ')
         end
 
         get '/'
         expect(last_response.body).to eql 'hello good bye'
+      end
+
+      it 'inserts middleware for a route declared above it' do
+        subject.use phony_middleware, 'bye'
+        subject.get('/') { env['phony.args'].join(' ') }
+        subject.insert 0, message_middleware, message: 'hello'
+
+        expect { get '/' }.to output(warning_below_route('insert')).to_stderr
+        expect(last_response.body).to eql 'hello bye'
       end
     end
   end
