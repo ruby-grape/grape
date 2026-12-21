@@ -12,7 +12,7 @@ module Grape
     # Rails hands this hook the application when it first loads the routes and
     # its reloader on a code reload, so read the application itself.
     config.after_routes_loaded do
-      app = Rails.application
+      app = ::Rails.application
       compile_mounted_apis(app.routes) if app.config.eager_load
     end
 
