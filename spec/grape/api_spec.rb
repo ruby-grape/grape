@@ -450,6 +450,18 @@ describe Grape::API do
         expect { get '/' }.not_to raise_error
         expect(last_response.status).to eq(200)
       end
+
+      # A #klass answering an instance is an association (belongs_to :klass),
+      # not a relation's model Class: it names no entity to look up.
+      it 'ignores a #klass that answers an instance, not a Class' do
+        object = { name: 'x' }
+        object.define_singleton_method(:klass) { Object.new }
+        subject.format :json
+        subject.get('/') { present object }
+
+        get '/'
+        expect(last_response).to have_attributes(status: 200, parse_json_body: { 'name' => 'x' })
+      end
     end
   end
 
