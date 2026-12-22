@@ -166,11 +166,16 @@ module Grape
           end
         end
 
+        # The base instance of each API this one is mounted in. An API that is
+        # mounted or configured runs on an instance of its own, a sibling of
+        # the base instance its subclasses inherit from, so comparing that one
+        # would miss that an API mounts its own subclass. A bare
+        # Grape::API::Instance has no API behind it, and stands for itself.
         def mounting_apis
           apis = []
           api = mounted_in
           while api
-            apis << api
+            apis << (api.base&.base_instance || api)
             api = api.mounted_in
           end
           apis
