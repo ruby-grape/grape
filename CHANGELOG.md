@@ -1,3 +1,14 @@
+### 4.3.2 (Next)
+
+#### Features
+
+* Your contribution here.
+
+#### Fixes
+
+* [#3247](https://github.com/ruby-grape/grape/pull/3247): Start 4.3.2 on this branch - [@ericproulx](https://github.com/ericproulx).
+* Your contribution here.
+
 ### 4.3.1 (2026-12-22)
 
 #### Fixes
