@@ -169,13 +169,12 @@ module Grape
         @base_instance = build_instance
       end
 
-      # Redefines all methods so that are forwarded to add_setup and be recorded
-      # (see {.record_call}).
+      # Gives this API the recorded DSL methods as its own, so that they answer
+      # before one of a module it extends or of its superclass. Remove in 5.0,
+      # when an API extends RecordedMethods instead (see HiddenMethodsWarning).
       def override_all_methods!
-        (base_instance.methods - Class.methods - NON_OVERRIDABLE).each do |method_override|
-          define_singleton_method(method_override) do |*args, **kwargs, &block|
-            record_call(method_override, args, kwargs, block)
-          end
+        (base_instance.methods - Class.methods - NON_OVERRIDABLE).each do |name|
+          define_singleton_method(name, RecordedMethods[name])
         end
       end
 
@@ -500,6 +499,7 @@ module Grape
         step = { method:, args:, kwargs:, block: }
         return replay_step_on(@instances.last, **step) if setting_read?(method, args, kwargs, block)
 
+        HiddenMethodsWarning.call(self, method)
         add_setup(**step)
       end
 
