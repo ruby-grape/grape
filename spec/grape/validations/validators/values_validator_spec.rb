@@ -808,6 +808,50 @@ describe Grape::Validations::Validators::ValuesValidator do
         subject.params { requires :type, values: [false, 1], type: [Grape::API::Boolean] }
       end.to raise_error Grape::Exceptions::IncompatibleOptionValues
     end
+
+    context 'with a custom type whose values are not instances of it' do
+      let(:color) do
+        Class.new do
+          def self.parse(value) = value.downcase
+          def self.parsed?(value) = %w[red green blue].include?(value)
+        end
+      end
+
+      let(:app) do
+        type = color
+        Class.new(Grape::API) do
+          default_format :json
+          params do
+            optional :one, type:, values: %w[red green]
+            optional :other, type:, except_values: %w[red]
+            optional :many, type: Array[type], values: %w[red green]
+          end
+          get { params.values.first }
+        end
+      end
+
+      it 'takes the values its own check accepts' do
+        get '/', one: 'RED'
+        expect(last_response).to have_attributes(status: 200, parse_json_body: 'red')
+
+        get '/', one: 'blue'
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'error' => 'one does not have a valid value' })
+
+        get '/', other: 'red'
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'error' => 'other has a value not allowed' })
+
+        get '/', many: %w[red green]
+        expect(last_response).to have_attributes(status: 200, parse_json_body: %w[red green])
+      end
+
+      it 'raises on a value its own check refuses' do
+        type = color
+        %i[values except_values].each do |option|
+          expect { Class.new(Grape::API).params { optional :one, type:, option => %w[red pink] } }
+            .to raise_error Grape::Exceptions::IncompatibleOptionValues
+        end
+      end
+    end
   end
 
   describe '/values/optional_boolean' do

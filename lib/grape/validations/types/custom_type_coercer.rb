@@ -35,7 +35,6 @@ module Grape
       class CustomTypeCoercer
         extend Grape::Util::FreezeOnNew
 
-        TYPE_CHECK_METHODS = %i[coerced? parsed?].freeze
         COLLECTION_TYPES = [Array, Set].freeze
 
         # What a coercer calls to coerce and to check. Frozen objects rather
@@ -76,18 +75,10 @@ module Grape
           def call(value) = value.is_a?(type)
         end
 
-        EnumerableCheck = Data.define(:type) do
-          def call(value) = value.is_a?(Enumerable) && value.all? { |val| matches?(type.first, val) }
-
-          private
-
-          def matches?(type, value)
-            return value.all? { |val| matches?(type.first, val) } if type.is_a?(Enumerable) && value.is_a?(Enumerable)
-
-            !type.is_a?(Enumerable) && value.is_a?(type)
-          end
+        EnumerableCheck = Data.define(:item_check) do
+          def call(value) = value.is_a?(Enumerable) && value.all? { |item| item_check.call(item) }
         end
-        private_constant :TYPE_CHECK_METHODS, :COLLECTION_TYPES, :HashSymbolizer, :CollectionSymbolizer, :InstanceCheck, :EnumerableCheck
+        private_constant :COLLECTION_TYPES, :HashSymbolizer, :CollectionSymbolizer, :InstanceCheck, :EnumerableCheck
 
         # A new coercer for the given type specification
         # and coercion method.
@@ -136,12 +127,17 @@ module Grape
         end
 
         def infer_type_check(type)
-          method_name = TYPE_CHECK_METHODS.detect { |m| type.respond_to?(m) }
-          return type.method(method_name) if method_name
-          return type if type.respond_to?(:call)
-          return EnumerableCheck.new(type) if type.is_a?(Enumerable)
+          return type if type.respond_to?(:call) && !Types.declared_check(type)
 
-          InstanceCheck.new(type)
+          value_check(type)
+        end
+
+        # A collection type is an instance, such as +Array[Integer]+, whose one
+        # member is the type of its items.
+        def value_check(type)
+          return EnumerableCheck.new(value_check(type.first)) if type.is_a?(Enumerable)
+
+          Types.declared_check(type) || InstanceCheck.new(type)
         end
       end
     end

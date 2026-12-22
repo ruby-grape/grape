@@ -91,6 +91,33 @@ describe Grape::Validations::Types do
     end
   end
 
+  describe '::declared_check' do
+    let(:parsed_type) do
+      Class.new do
+        def self.parsed?(value) = value == :parsed
+      end
+    end
+    let(:coerced_type) do
+      Class.new(parsed_type) do
+        def self.coerced?(value) = value == :coerced
+      end
+    end
+
+    it "is the type's parsed?" do
+      check = described_class.declared_check(parsed_type)
+      expect([check.call(:parsed), check.call(:other)]).to eq([true, false])
+    end
+
+    it "is the type's coerced? ahead of its parsed?" do
+      check = described_class.declared_check(coerced_type)
+      expect([check.call(:coerced), check.call(:parsed)]).to eq([true, false])
+    end
+
+    it 'is nil for a type that declares none' do
+      expect(described_class.declared_check(foo_type)).to be_nil
+    end
+  end
+
   describe '::build_coercer' do
     it 'caches the result of the build_coercer method' do
       a_coercer = described_class.build_coercer(Array[String])

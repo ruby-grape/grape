@@ -7,6 +7,7 @@
 #### Fixes
 
 * [#3239](https://github.com/ruby-grape/grape/pull/3239): Upgrade danger-changelog to 1.0, and lead security fixes with their advisory link - [@dblock](https://github.com/dblock).
+* [#3240](https://github.com/ruby-grape/grape/pull/3240): Check collection items and `values` with a type's own `parsed?`, and accept `coerce_with` on a Boolean - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.
 
 ### 4.3.0 (2026-12-22)

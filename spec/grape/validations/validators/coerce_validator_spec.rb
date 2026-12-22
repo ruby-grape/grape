@@ -783,6 +783,63 @@ describe Grape::Validations::Validators::CoerceValidator do
         expect(last_response).to have_attributes(status: 200, parse_json_body: [0, 0, 0, 0])
       end
 
+      # What a type parses to need not be an instance of it: its own check
+      # tells, for each item as for a single value.
+      it "checks each item of a collection with a custom type's own check" do
+        uri_type = secure_uri_only
+        to_uris = ->(val) { val.split(',').map { |uri| URI.parse(uri) } }
+        subject.params do
+          optional :uris, type: Array[uri_type], coerce_with: to_uris
+          optional :unique, type: Set[uri_type], coerce_with: ->(val) { to_uris.call(val).to_set }
+          optional :nested, type: Array[Array[uri_type]], coerce_with: ->(val) { [to_uris.call(val)] }
+        end
+        subject.get('/uris') { params.values.first.to_a.flatten.map(&:host) }
+
+        %w[uris unique nested].each do |name|
+          get '/uris', name => 'https://a.example,https://b.example'
+          expect(last_response).to have_attributes(status: 200, parse_json_body: %w[a.example b.example])
+
+          get '/uris', name => 'https://a.example,http://b.example'
+          expect(last_response).to have_attributes(status: 400, body: "#{name} is invalid")
+        end
+      end
+
+      it 'checks an item by its class when its type declares no check, even one that can be called' do
+        color = Class.new do
+          def self.call(_value) = true
+        end
+        subject.params do
+          requires :colors, type: Array[color], coerce_with: ->(val) { val == 'new' ? [color.new] : [val] }
+        end
+        subject.get('/colors') { params[:colors].size }
+
+        get '/colors', colors: 'new'
+        expect(last_response).to have_attributes(status: 200, body: '1')
+
+        get '/colors', colors: 'red'
+        expect(last_response).to have_attributes(status: 400, body: 'colors is invalid')
+      end
+
+      it 'accepts true and false for a Boolean' do
+        subject.params do
+          optional :on, type: Grape::API::Boolean, coerce_with: ->(val) { { 'yes' => true, 'no' => false }.fetch(val, val) }
+          optional :flags, type: Array[Grape::API::Boolean], coerce_with: ->(val) { val.split(',').map { |flag| flag == 'yes' } }
+        end
+        subject.get('/flags') { params.values.first }
+
+        get '/flags', on: 'yes'
+        expect(last_response).to have_attributes(status: 200, parse_json_body: true)
+
+        get '/flags', on: 'no'
+        expect(last_response).to have_attributes(status: 200, parse_json_body: false)
+
+        get '/flags', on: 'maybe'
+        expect(last_response).to have_attributes(status: 400, body: 'on is invalid')
+
+        get '/flags', flags: 'yes,no'
+        expect(last_response).to have_attributes(status: 200, parse_json_body: [true, false])
+      end
+
       it 'parses parameters even if type is valid' do
         subject.params do
           requires :values, type: Array, coerce_with: ->(array) { array.map { |val| val.to_i + 1 } }

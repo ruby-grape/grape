@@ -1404,7 +1404,7 @@ params do
 end
 ```
 
-Grape will assert that coerced values match the given `type`, and will reject the request if they do not. To override this behaviour, custom types may implement a `parsed?` method that should accept a single argument and return `true` if the value passes type validation.
+Grape will assert that coerced values match the given `type`, and will reject the request if they do not. To override this behaviour, custom types may implement a `parsed?` method that should accept a single argument and return `true` if the value passes type validation. It also checks each item that `coerce_with` returns for an array or set of the type, and what `values` and `except_values` list.
 
 ```ruby
 class SecureUri
