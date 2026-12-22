@@ -104,6 +104,44 @@ describe Grape::API do
       end
     end
 
+    context 'when its superclass mounts it' do
+      let(:mounting) do
+        api = base_api
+        Class.new(described_class) { mount api }
+      end
+
+      before { base_api.mount sub_api }
+
+      def app
+        mounting
+      end
+
+      it 'applies what the superclass declares once' do
+        get '/v2/trail', {}, 'HTTP_X_TOKEN' => 'secret'
+        expect(last_response).to have_attributes(status: 200, parse_json_body: %w[middleware base])
+      end
+
+      it 'still runs the before filters its superclass declares' do
+        get '/v2/trail'
+        expect(last_response.status).to eq(401)
+      end
+
+      it 'applies what the superclass declares after the mounts once' do
+        mounting
+        base_api.before { env['spec.trail'] << 'late' }
+
+        get '/v2/trail', {}, 'HTTP_X_TOKEN' => 'secret'
+        expect(last_response).to have_attributes(status: 200, parse_json_body: %w[middleware base late])
+      end
+
+      it 'applies what the superclass declares once when the superclass is configured and served directly' do
+        base_api.configure { |config| config[:realm] = 'Base' }
+
+        response = Rack::MockRequest.new(base_api).get('/v2/trail', 'HTTP_X_TOKEN' => 'secret')
+        expect(response.body).to eq(%w[middleware base].to_json)
+      end
+    end
+
     context 'when it inherits from a subclass of the superclass the mounting API inherits from' do
       def app
         authed = Class.new(base_api) { before { env['spec.trail'] << 'authed' } }
