@@ -6,6 +6,7 @@
 
 #### Fixes
 
+* [#3235](https://github.com/ruby-grape/grape/pull/3235): Apply superclass settings once when an API mounts its own subclass - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.
 
 ### 4.2.3 (2026-12-21)
