@@ -398,6 +398,23 @@ describe Grape::API do
         api.get('/') { present object }
       end
 
+      def enumerable_object(element, klass)
+        model = Class.new do
+          include Enumerable
+
+          def initialize(element, klass)
+            @element = element
+            @klass = klass
+          end
+
+          attr_reader :klass
+
+          def each(&) = [@element].each(&)
+          def to_json(*) = { name: 'x' }.to_json
+        end
+        model.new(element, klass)
+      end
+
       it 'uses the entity registered for a Struct' do
         model = Struct.new(:name)
         present_with(subject, model, model.new('x'), entity)
@@ -449,6 +466,37 @@ describe Grape::API do
 
         expect { get '/' }.not_to raise_error
         expect(last_response.status).to eq(200)
+      end
+
+      # A #klass answering an instance is an association (belongs_to :klass),
+      # not a relation's model Class: it names no entity to look up.
+      it 'ignores a #klass that answers an instance, not a Class' do
+        object = { name: 'x' }
+        object.define_singleton_method(:klass) { Object.new }
+        subject.format :json
+        subject.get('/') { present object }
+
+        get '/'
+        expect(last_response).to have_attributes(status: 200, parse_json_body: { 'name' => 'x' })
+      end
+
+      # An Enumerable object whose #klass is unset (nil or an instance) must
+      # not fall back to #first, or it would be presented with its elements'
+      # entity instead of as itself.
+      it 'does not fall back to #first when #klass is unset on an Enumerable object' do
+        element_model = Class.new
+        present_with(subject, element_model, enumerable_object(element_model.new, nil), entity)
+
+        get '/'
+        expect(last_response).to have_attributes(status: 200, parse_json_body: { 'name' => 'x' })
+      end
+
+      it 'does not fall back to #first when #klass answers an instance on an Enumerable object' do
+        element_model = Class.new
+        present_with(subject, element_model, enumerable_object(element_model.new, Object.new), entity)
+
+        get '/'
+        expect(last_response).to have_attributes(status: 200, parse_json_body: { 'name' => 'x' })
       end
     end
   end
