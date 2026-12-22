@@ -3,6 +3,13 @@ Upgrading Grape
 
 ### Upgrading to >= 4.4.0
 
+#### A header version may follow the vendor after a dot
+
+An API versioned with `using: :header, vendor: 'acme'` now reads `application/vnd.acme.v1+json` as version `v1`, as it does `application/vnd.acme-v1+json` ([#3242](https://github.com/ruby-grape/grape/pull/3242)). What followed `vnd.acme.` used to be read as part of the vendor, so two things change:
+
+* A version the API does not have, as in `application/vnd.acme.v5+json`, raises `Grape::Exceptions::InvalidVersionHeader` instead of `Grape::Exceptions::InvalidAcceptHeader`. Both are a `406`, but a `rescue_from` that names only the latter no longer catches it.
+* With vendor `acme` mounted before vendor `acme.billing`, `application/vnd.acme.billing+json` is served by the first if it has a version named `billing`. Mount `acme.billing` first to keep it.
+
 #### A header that names an unknown version and another vendor is refused
 
 For an API with `version 'v1', using: :header, vendor: 'acme'`, `Accept: application/vnd.acme-v2+json` is a `406`, or goes on to the next version when it cascades. With another vendor's media type beside it, as in `application/vnd.acme-v2+json, application/vnd.other-v1+json`, the request was served without a version instead, by the first version declared. Such a header is now refused too ([#3269](https://github.com/ruby-grape/grape/pull/3269)). A client that relied on it should ask for a version the API has, or add a media type it serves, such as `application/json`.
