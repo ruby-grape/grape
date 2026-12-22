@@ -1425,9 +1425,9 @@ describe Grape::API do
 
   # .override_all_methods! redefines every method of the base instance on the
   # class itself, so that calling one records a setup step to replay on each
-  # mounted instance. What it leaves out reaches the base instance through
-  # +delegate_missing_to+: the NON_OVERRIDABLE names, and anything defined
-  # after the class was created, since the list is taken when it is.
+  # mounted instance. The NON_OVERRIDABLE names it leaves out are forwarded to
+  # the base instance. Anything defined after the class was created, since the
+  # list is taken when it is, is recorded through .method_missing.
   describe 'class methods answered by the base instance' do
     it 'answers a name kept off the class' do
       expect(subject.base_instance?).to be(true)
