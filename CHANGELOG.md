@@ -1,3 +1,14 @@
+### 4.3.1 (Next)
+
+#### Features
+
+* Your contribution here.
+
+#### Fixes
+
+* [#3243](https://github.com/ruby-grape/grape/pull/3243): Release 4.3 patches from this branch - [@ericproulx](https://github.com/ericproulx).
+* Your contribution here.
+
 ### 4.3.0 (2026-12-22)
 
 #### Features
