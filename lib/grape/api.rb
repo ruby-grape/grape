@@ -71,13 +71,11 @@ module Grape
       # <tt>get(mounted { ... })</tt> leaves one mount's +with:+ values there.
       attr_reader :configuration
 
-      delegate_missing_to :base_instance
-
       # Every NON_OVERRIDABLE name the base instance answers is forwarded here
-      # rather than left to +delegate_missing_to+, which stays for the names
-      # this list cannot know: anything defined on Grape::API::Instance after
-      # an API class was created, since {.override_all_methods!} copies the
-      # methods it finds at that moment.
+      # rather than left to {.method_missing}, which stays for the names this
+      # list cannot know: anything defined on Grape::API::Instance after an API
+      # class was created, since {.override_all_methods!} copies the methods it
+      # finds at that moment.
       #
       # +inherit_settings+ is left out: it is protected on the base instance, so
       # a delegator would raise NoMethodError just as the missing one does.
@@ -171,17 +169,12 @@ module Grape
         @base_instance = build_instance
       end
 
-      # Redefines all methods so that are forwarded to add_setup and be recorded.
-      # A read (see SETTING_READERS and KEYED_SETTING_READERS) is answered by
-      # the last instance, which is where add_setup takes its answer from,
-      # without being recorded.
+      # Redefines all methods so that are forwarded to add_setup and be recorded
+      # (see {.record_call}).
       def override_all_methods!
         (base_instance.methods - Class.methods - NON_OVERRIDABLE).each do |method_override|
           define_singleton_method(method_override) do |*args, **kwargs, &block|
-            step = { method: method_override, args:, kwargs:, block: }
-            return replay_step_on(@instances.last, **step) if setting_read?(method_override, args, kwargs, block)
-
-            add_setup(**step)
+            record_call(method_override, args, kwargs, block)
           end
         end
       end
@@ -483,6 +476,32 @@ module Grape
         @setup.each do |setup_step|
           replay_step_on(instance, **setup_step)
         end
+      end
+
+      # Answers what the base instance does and this API has no copy of (see
+      # {.override_all_methods!}): a method this API overrides, when the
+      # override calls +super+, and one Grape::API::Instance gained since this
+      # API was defined. The call is recorded as a copy records it. Without
+      # that, no mount has what it declares.
+      def method_missing(name, *args, **kwargs, &block)
+        return super unless respond_to_missing?(name, false)
+        return base_instance.public_send(name, *args, **kwargs, &block) if NON_OVERRIDABLE.include?(name)
+
+        record_call(name, args, kwargs, block)
+      end
+
+      def respond_to_missing?(name, *)
+        (!base_instance.nil? && base_instance.respond_to?(name)) || super
+      end
+
+      # Records a call as a step of the set up. A read (see SETTING_READERS and
+      # KEYED_SETTING_READERS) is answered by the last instance, which is where
+      # add_setup takes its answer from, without being recorded.
+      def record_call(method, args, kwargs, block)
+        step = { method:, args:, kwargs:, block: }
+        return replay_step_on(@instances.last, **step) if setting_read?(method, args, kwargs, block)
+
+        add_setup(**step)
       end
 
       # Adds a new stage to the set up require to get a Grape::API up and running
