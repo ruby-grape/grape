@@ -2,6 +2,13 @@
 
 module Grape
   class Request < Rack::Request
+    # What Rack puts before the name of a request header in the env.
+    HTTP_PREFIX = 'HTTP_'
+    # The part of an env key after that prefix. A constant because Ruby builds
+    # a Range on every call unless its bounds are literals.
+    AFTER_HTTP_PREFIX = (HTTP_PREFIX.length..)
+    private_constant :HTTP_PREFIX, :AFTER_HTTP_PREFIX
+
     # Rack::Headers::KNOWN_HEADERS covers response headers only. Without the
     # request headers every client sends, #build_headers would build each of
     # their names from the env key, and Rack::Headers#[]= would downcase it again.
@@ -65,7 +72,7 @@ module Grape
     # Env key => header name. Rack's names are the frozen Strings
     # Rack::Headers#[]= looks up, so a known header is stored without copying.
     KNOWN_HEADERS = (Rack::Headers::KNOWN_HEADERS.values.uniq + REQUEST_HEADERS).to_h do |header|
-      ["HTTP_#{header.upcase.tr('-', '_')}", header]
+      ["#{HTTP_PREFIX}#{header.upcase.tr('-', '_')}", header]
     end.freeze
 
     # Routing-args keys that are Grape's own, not request params.
@@ -205,9 +212,9 @@ module Grape
     def build_headers
       headers = Rack::Headers.new
       each_header do |k, v|
-        next unless k.start_with? 'HTTP_'
+        next unless k.start_with?(HTTP_PREFIX)
 
-        transformed_header = KNOWN_HEADERS.fetch(k) { -k[5..].tr('_', '-').downcase }
+        transformed_header = KNOWN_HEADERS.fetch(k) { -k[AFTER_HTTP_PREFIX].tr('_', '-').downcase }
         headers[transformed_header] = v
       end
       headers
