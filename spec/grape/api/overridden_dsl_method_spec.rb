@@ -80,8 +80,11 @@ describe Grape::API do
       end
     end
 
+    # Until 5.0 (see Grape::API::HiddenMethodsWarning).
     context 'when subclassed' do
       let(:subclass) { Class.new(api) { get(:third) { 'third' } } }
+
+      around { |example| Grape.deprecator.silence { example.run } }
 
       it 'leaves the subclass the DSL method' do
         [subclass, mounting(subclass)].each do |served|
@@ -91,8 +94,11 @@ describe Grape::API do
     end
   end
 
-  # An access control would be lost if either of them won over the DSL method.
+  # An access control would be lost if either of them won over the DSL method,
+  # which they do from 5.0 (see Grape::API::HiddenMethodsWarning).
   context 'when what an API builds on has a method named like a DSL method' do
+    around { |example| Grape.deprecator.silence { example.run } }
+
     shared_examples 'an API that runs its filter' do
       it 'answers what the filter does, served directly and mounted' do
         api.before { error!('no', 401) }

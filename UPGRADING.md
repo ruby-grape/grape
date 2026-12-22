@@ -3,6 +3,36 @@ Upgrading Grape
 
 ### Upgrading to >= 4.4.0
 
+#### Grape 5.0 will call a DSL method of an API's superclass or of a module it extends
+
+```ruby
+module Authenticated
+  def get(...)
+    before { error!('Unauthorized', 401) unless headers['Authorization'] }
+    super
+  end
+end
+
+class Users < Grape::API
+  extend Authenticated
+
+  get(:users) { ... } # Grape's own `get`: answers without the header
+end
+```
+
+Every API has Grape's DSL methods as its own. They hide a method of the same name on its superclass, or in a module it extends: since Grape 1.2.0 that method has been ignored, and nothing said so. It still is in 4.4, but Grape now warns when an API calls a DSL method that hides another, once for each method ignored:
+
+```
+DEPRECATION WARNING: Grape ignores `Authenticated#get` when Users calls `get`. Grape 5.0 will call it, and unless it calls `super`, what Users declares with `get` will be lost. Rename it if it is not meant to replace Grape's `get` (see UPGRADING.md). (called from <class:Users> at app/api/users.rb:4)
+```
+
+In Grape 5.0, Ruby's usual lookup applies and the ignored method runs. An API can gain or lose an access control that way, so look at each method you are warned of before you upgrade to 5.0:
+
+* If it is not meant to replace Grape's, rename it. A `before` that does something else, without calling `super`, would swallow the API's `before { error!(...) }` and leave the API open.
+* If it is, your APIs go without it today. To have one call it already, prepend its module, with `singleton_class.prepend(Authenticated)` in place of `extend Authenticated`, or define the method on the API itself.
+
+Reading a setting, as in `Users.logger`, does not warn.
+
 #### What an overridden DSL method declares reaches the API's mounts
 
 ```ruby
