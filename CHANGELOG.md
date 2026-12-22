@@ -7,6 +7,7 @@
 #### Fixes
 
 * [#3243](https://github.com/ruby-grape/grape/pull/3243): Release 4.3 patches from this branch - [@ericproulx](https://github.com/ericproulx).
+* Keep on its mounts what an API declares by calling `super` from an overridden DSL method ([GHSA-386x-qm73-rcw9](https://github.com/ruby-grape/grape/security/advisories/GHSA-386x-qm73-rcw9)) - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.
 
 ### 4.3.0 (2026-12-22)
