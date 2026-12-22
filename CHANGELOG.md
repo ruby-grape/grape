@@ -22,6 +22,7 @@
 * [#3223](https://github.com/ruby-grape/grape/pull/3223): Fix `Grape::Railtie` reading `Rails.application` from `Grape::Rails` when another gem defines it - [@schinery](https://github.com/schinery).
 * [#3228](https://github.com/ruby-grape/grape/pull/3228): Add the 4.2.3 release notes to the changelog - [@ericproulx](https://github.com/ericproulx).
 * [#3232](https://github.com/ruby-grape/grape/pull/3232): Apply superclass settings once when an API mounts its own subclass - [@ericproulx](https://github.com/ericproulx).
+* [#3237](https://github.com/ruby-grape/grape/pull/3237): Pass middleware keywords without the deprecated `Hash.ruby2_keywords_hash` - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.
 
 ### 4.2.3 (2026-12-21)
