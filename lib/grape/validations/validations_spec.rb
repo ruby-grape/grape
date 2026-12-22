@@ -32,9 +32,6 @@ module Grape
         desc description documentation
       ].freeze
 
-      BOOLEAN_VALUES = [true, false].freeze
-      private_constant :BOOLEAN_VALUES
-
       attr_reader :raw, :coerce_type, :coerce_method, :coerce_message, :presence_options, :values, :except_values, :default, :allow_blank, :fail_fast, :shared_opts, :validator_entries
 
       def self.from(validations)
@@ -133,9 +130,7 @@ module Grape
       end
 
       def all_of_type?(values, type)
-        return values.all? { |value| BOOLEAN_VALUES.include?(value) } if type == Grape::API::Boolean
-
-        values.all?(type)
+        values.all?(Types.declared_check(type) || type)
       end
 
       def build_validator_entries(raw)

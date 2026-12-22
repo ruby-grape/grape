@@ -38,7 +38,17 @@ module Grape
 
     Helpers = Grape::DSL::Helpers::BaseHelper
 
-    Boolean = Class.new
+    # The type of +true+ and +false+, neither of which is an instance of it.
+    class Boolean
+      VALUES = [true, false].freeze
+      private_constant :VALUES
+
+      # @param value [Object] the coerced value
+      # @return [Boolean] whether it is +true+ or +false+
+      def self.parsed?(value)
+        VALUES.include?(value)
+      end
+    end
 
     # Serves the API as it stands, not as this object was compiled. Extended
     # onto what {Grape::API.new} returns, and onto a compiled object when
