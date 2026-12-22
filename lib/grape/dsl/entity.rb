@@ -64,7 +64,10 @@ module Grape
       # The class standing in for a collection or wrapper: ActiveRecord::Relation
       # and the like expose #klass, anything else falls back to the class of its
       # first element. A single object with a +klass+ association answers an
-      # instance there, not a Class, so only a Module is trusted.
+      # instance there, not a Class, so only a Module is trusted. When #klass
+      # answers nil or an instance, stop there rather than falling back to
+      # #first: on a relation #first is a query, and a single Enumerable object
+      # would otherwise be presented with its elements' entity.
       #
       # Consulted only once the object's own class has come up empty, because
       # both tests are duck-typed and plenty of single objects answer them —
@@ -77,8 +80,12 @@ module Grape
       # @param object [Object] the object to represent.
       # @return [Class, nil]
       def element_class(object)
-        klass = object.klass if object.respond_to?(:klass)
-        return klass if klass.is_a?(Module)
+        if object.respond_to?(:klass)
+          klass = object.klass
+          return klass if klass.is_a?(Module)
+
+          return
+        end
 
         object.first.class if object.respond_to?(:first)
       end
