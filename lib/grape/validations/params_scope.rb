@@ -594,7 +594,7 @@ module Grape
         raise ArgumentError, 'oneof: must be a non-empty Array of blocks' if !variants.is_a?(Array) || variants.empty?
         raise ArgumentError, 'oneof: each variant must be a Proc' unless variants.all?(Proc)
 
-        variants.map { |block| OneofCollector.collect(block) }
+        variants.map { |block| OneofCollector.collect(block, @api.configuration) }
       end
 
       def validate(type, options, attrs, required, opts)

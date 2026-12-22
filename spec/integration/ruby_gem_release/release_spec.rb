@@ -13,8 +13,7 @@ describe GrapeRelease do
 
   it 'updates the README and CHANGELOG in the release and next development commits' do
     with_release_project do |project|
-      project.copy_files(path: File.expand_path('../../..', __dir__), files: %w[tasks/release.rb grape.gemspec lib/grape/version.rb README.md CHANGELOG.md])
-      project.configure_workflow(require: 'tasks/release', builder: 'GrapeRelease.workflow')
+      configure_grape(project)
       project.commit!
 
       project.release!(version: release)
@@ -41,10 +40,75 @@ describe GrapeRelease do
     end
   end
 
+  # The spec above releases Grape's own CHANGELOG, which leaves nothing to drop
+  # once both sections have notes. This one has none in Fixes.
+  it 'drops a section left without notes from the release' do
+    with_release_project do |project|
+      configure_grape(project, files: %w[README.md])
+      project.write('CHANGELOG.md', <<~MARKDOWN)
+        ### #{current} (Next)
+
+        #### Features
+
+        * [#2](https://github.com/ruby-grape/grape/pull/2): Add a feature - [@contributor](https://github.com/contributor).
+        * Your contribution here.
+
+        #### Fixes
+
+        * Your contribution here.
+
+        ### 1.0.0 (2010-01-01)
+
+        #### Fixes
+
+        * [#1](https://github.com/ruby-grape/grape/pull/1): Fix a bug - [@contributor](https://github.com/contributor).
+      MARKDOWN
+      project.commit!
+
+      project.release!(version: release)
+
+      expect(project.remote_file("v#{release}", 'CHANGELOG.md')).to eq(<<~MARKDOWN.strip)
+        ### #{release} (#{project.environment.fetch('RELEASE_DATE')})
+
+        #### Features
+
+        * [#2](https://github.com/ruby-grape/grape/pull/2): Add a feature - [@contributor](https://github.com/contributor).
+
+        ### 1.0.0 (2010-01-01)
+
+        #### Fixes
+
+        * [#1](https://github.com/ruby-grape/grape/pull/1): Fix a bug - [@contributor](https://github.com/contributor).
+      MARKDOWN
+    end
+  end
+
+  # As when rake loads the Rakefile under gemfiles/release.gemfile outside the
+  # Release workflow, which sets the ref the workflow reads.
+  it 'installs its tasks where no release runs' do
+    rake = Rake.application
+    Rake.application = Rake::Application.new
+
+    described_class.workflow(provider: RubyGemRelease::ExecutionProvider.new(environment: {})).install_tasks
+
+    expect(Rake::Task.tasks.map(&:name)).to include('release:prepare', 'release:publish')
+  ensure
+    Rake.application = rake
+  end
+
+  # Copies Grape's files a release reads and changes into the project. Its
+  # tasks/release.rb loads Grape's through release_coverage.rb, so what the
+  # release's rake processes run of it counts towards coverage.
+  def configure_grape(project, files: %w[README.md CHANGELOG.md])
+    project.copy_files(path: File.expand_path('../../..', __dir__), files: ['grape.gemspec', 'lib/grape/version.rb', *files])
+    project.write('tasks/release.rb', "require #{File.expand_path('release_coverage', __dir__).dump}\n")
+    project.configure_workflow(require: 'tasks/release', builder: 'GrapeRelease.workflow')
+    project.environment.merge!('RELEASE_SPEC_COMMAND_NAME' => SimpleCov.command_name, 'SIMPLECOV_RUN_ID' => SimpleCov.run_id)
+  end
+
   def release_project(branch)
     with_release_project do |project|
-      project.copy_files(path: File.expand_path('../../..', __dir__), files: %w[tasks/release.rb grape.gemspec lib/grape/version.rb README.md CHANGELOG.md])
-      project.configure_workflow(require: 'tasks/release', builder: 'GrapeRelease.workflow')
+      configure_grape(project)
       project.commit!
       project.git('switch', '--quiet', '-c', branch)
       project.git('push', '--quiet', '-u', 'origin', branch)
@@ -53,7 +117,7 @@ describe GrapeRelease do
     end
   end
 
-  { '3-3-stable' => %w[3.3.8 3.3.9], '4-0-stable' => %w[4.0.4 4.0.5], '4-1-stable' => %w[4.1.3 4.1.4] }.each do |branch, (version, next_version)|
+  { '3-3-stable' => %w[3.3.8 3.3.9], '4-0-stable' => %w[4.0.4 4.0.5], '4-1-stable' => %w[4.1.3 4.1.4], '4-2-stable' => %w[4.2.4 4.2.5] }.each do |branch, (version, next_version)|
     it "releases #{version} from #{branch} and starts #{next_version} there, leaving master alone" do
       release_project(branch) do |project|
         master = project.git('--git-dir', project.remote, 'rev-parse', 'master')

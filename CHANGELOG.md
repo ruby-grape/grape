@@ -2,6 +2,7 @@
 
 #### Features
 
+* [#3227](https://github.com/ruby-grape/grape/pull/3227): Release 4.2 patches from `4-2-stable` with ruby-gem-release - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.
 
 #### Fixes
@@ -17,7 +18,17 @@
 * [#3212](https://github.com/ruby-grape/grape/pull/3212): Read the version from a vendor media type naming a format the API declares - [@ericproulx](https://github.com/ericproulx).
 * [#3214](https://github.com/ruby-grape/grape/pull/3214): Build nested query and form params into Mashes under `build_with :hashie_mash` with Hashie 6 - [@ericproulx](https://github.com/ericproulx).
 * [#3218](https://github.com/ruby-grape/grape/pull/3218): Ignore a `#klass` that answers an instance instead of a Class when presenting an object - [@cemaliplt](https://github.com/cemaliplt).
+* [#3221](https://github.com/ruby-grape/grape/pull/3221): Read the API's configuration inside a `oneof:` variant - [@ericproulx](https://github.com/ericproulx).
+* [#3223](https://github.com/ruby-grape/grape/pull/3223): Fix `Grape::Railtie` reading `Rails.application` from `Grape::Rails` when another gem defines it - [@schinery](https://github.com/schinery).
+* [#3228](https://github.com/ruby-grape/grape/pull/3228): Add the 4.2.3 release notes to the changelog - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.
+
+### 4.2.3 (2026-12-21)
+
+#### Fixes
+
+* [#3225](https://github.com/ruby-grape/grape/pull/3225): Release 4.2 patches from this branch - [@ericproulx](https://github.com/ericproulx).
+* [#3226](https://github.com/ruby-grape/grape/pull/3226): Fix `Grape::Railtie` reading `Rails.application` from `Grape::Rails` when another gem defines it - [@schinery](https://github.com/schinery).
 
 ### 4.2.2 (2026-12-18)
 
