@@ -79,8 +79,21 @@ module Grape
         end
 
         # Wipe the compiled API so we can recompile after changes were made.
+        # The application may hold what was compiled, so it is kept, weakly,
+        # for {.retire_compiled!} to reach.
         def change!
+          (@discarded ||= Grape::Util::WeakList.new) << @instance if @instance
           @instance = nil
+        end
+
+        # Has what this API compiled, which the application may hold, serve
+        # the API it was built for from now on (see Grape::API::ServedByApi).
+        # Called when another instance takes over serving that API. A frozen
+        # object cannot follow, and stays as it was compiled.
+        def retire_compiled!
+          change!
+          @discarded&.each { |compiled| compiled.extend(Grape::API::ServedByApi) unless compiled.frozen? }
+          @discarded = nil
         end
 
         # Copies again what the superclass declares, which this instance took

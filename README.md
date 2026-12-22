@@ -673,7 +673,7 @@ end
 
 `configuration` reads these values inside the API, like [mount configuration](#mount-configuration). The API served directly reads them, and so does each mount and each subclass. A subclass's own values replace its superclass's. A mount's `with:` values replace both.
 
-The next request reads a value written later. Such a write is not free once the API has served a request: the next request builds and compiles the API again, with every API that mounts it, and the first requests to other APIs wait for it. Configure at boot, before the API is mounted or served.
+The next request reads a value written later. Such a write is not free once the API has served a request: the next request builds and compiles the API again, with every API that mounts it, and the first requests to other APIs wait for it. Configure at boot, before the API is mounted or served. A class that inherits `Grape::API::Instance` keeps an API as it was when it mounted it, so a write to the API after that mount raises `Grape::Exceptions::ConfigureAfterInstanceMount`.
 
 A `with:` key read from the mounting API's configuration in its class body, as in `mount Admin, with: { secure: configuration[:secure] }`, is passed only when the mounting API holds it. When it does not, the value set with `Admin.configure` stays. Inside a `mounted`, `given` or `namespace` block, `configuration` is a Hash and an absent key is passed as `nil`: write `mounted { mount Admin, with: configuration.slice(:secure) }` there.
 
