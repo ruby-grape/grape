@@ -15,8 +15,11 @@ module Grape
         end
 
         def []=(key, value)
-          store(key, value)
-          @on_write&.call
+          if @on_write
+            @on_write.call { store(key, value) }
+          else
+            store(key, value)
+          end
         end
 
         # @return [Boolean] whether a value is held at +access_keys+, +nil+ included.
