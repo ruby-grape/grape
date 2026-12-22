@@ -1,13 +1,8 @@
-### 4.1.4 (Next)
-
-#### Features
-
-* Your contribution here.
+### 4.1.4 (2026-12-22)
 
 #### Fixes
 
 * Keep on its mounts what an API declares by calling `super` from an overridden DSL method ([GHSA-386x-qm73-rcw9](https://github.com/ruby-grape/grape/security/advisories/GHSA-386x-qm73-rcw9)) - [@ericproulx](https://github.com/ericproulx).
-* Your contribution here.
 
 ### 4.1.3 (2026-12-22)
 
