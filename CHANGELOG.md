@@ -1,3 +1,13 @@
+### 4.2.5 (Next)
+
+#### Features
+
+* Your contribution here.
+
+#### Fixes
+
+* Your contribution here.
+
 ### 4.2.4 (2026-12-22)
 
 #### Fixes
