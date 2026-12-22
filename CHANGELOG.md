@@ -1,9 +1,8 @@
-### 4.3.0 (Next)
+### 4.3.0 (2026-12-22)
 
 #### Features
 
 * [#3227](https://github.com/ruby-grape/grape/pull/3227): Release 4.2 patches from `4-2-stable` with ruby-gem-release - [@ericproulx](https://github.com/ericproulx).
-* Your contribution here.
 
 #### Fixes
 
@@ -26,7 +25,6 @@
 * [#3238](https://github.com/ruby-grape/grape/pull/3238): Name the `HTTP_` prefix in `Grape::Request` - [@ericproulx](https://github.com/ericproulx).
 * Refuse `API.configure` on an API that a `Grape::API::Instance` mounted ([GHSA-65gq-6f99-pp43](https://github.com/ruby-grape/grape/security/advisories/GHSA-65gq-6f99-pp43)) - [@dblock](https://github.com/dblock).
 * Serve a write to an API's configuration from the object `API.new` or `API.compile!` returned ([GHSA-65gq-6f99-pp43](https://github.com/ruby-grape/grape/security/advisories/GHSA-65gq-6f99-pp43)) - [@dblock](https://github.com/dblock).
-* Your contribution here.
 
 ### 4.2.3 (2026-12-21)
 
