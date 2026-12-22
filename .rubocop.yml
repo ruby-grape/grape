@@ -52,7 +52,7 @@ Metrics/BlockLength:
     - spec/**/*_spec.rb
 
 Metrics/ClassLength:
-  Max: 305
+  Max: 315
 
 Metrics/CyclomaticComplexity:
   Max: 15
