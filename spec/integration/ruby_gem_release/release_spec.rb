@@ -118,11 +118,11 @@ describe GrapeRelease do
   end
 
   {
-    '3-3-stable' => %w[3.3.8 3.3.9],
-    '4-0-stable' => %w[4.0.4 4.0.5],
-    '4-1-stable' => %w[4.1.3 4.1.4],
-    '4-2-stable' => %w[4.2.4 4.2.5],
-    '4-3-stable' => %w[4.3.1 4.3.2]
+    '3-3-stable' => %w[3.3.10 3.3.11],
+    '4-0-stable' => %w[4.0.6 4.0.7],
+    '4-1-stable' => %w[4.1.5 4.1.6],
+    '4-2-stable' => %w[4.2.6 4.2.7],
+    '4-3-stable' => %w[4.3.2 4.3.3]
   }.each do |branch, (version, next_version)|
     it "releases #{version} from #{branch} and starts #{next_version} there, leaving master alone" do
       release_project(branch) do |project|

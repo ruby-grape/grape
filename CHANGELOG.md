@@ -10,7 +10,15 @@
 * [#3239](https://github.com/ruby-grape/grape/pull/3239): Upgrade danger-changelog to 1.0, and lead security fixes with their advisory link - [@dblock](https://github.com/dblock).
 * [#3240](https://github.com/ruby-grape/grape/pull/3240): Check collection items and `values` with a type's own `parsed?`, and accept `coerce_with` on a Boolean - [@ericproulx](https://github.com/ericproulx).
 * [#3245](https://github.com/ruby-grape/grape/pull/3245), [GHSA-386x-qm73-rcw9](https://github.com/ruby-grape/grape/security/advisories/GHSA-386x-qm73-rcw9): Keep on its mounts what an API declares by calling `super` from an overridden DSL method - [@ericproulx](https://github.com/ericproulx).
+* [#3246](https://github.com/ruby-grape/grape/pull/3246): Add the 2026-12-22 patch release notes to the changelog - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.
+
+### 4.3.1 (2026-12-22)
+
+#### Fixes
+
+* [#3243](https://github.com/ruby-grape/grape/pull/3243): Release 4.3 patches from this branch - [@ericproulx](https://github.com/ericproulx).
+* [GHSA-386x-qm73-rcw9](https://github.com/ruby-grape/grape/security/advisories/GHSA-386x-qm73-rcw9): Keep on its mounts what an API declares by calling `super` from an overridden DSL method - [@ericproulx](https://github.com/ericproulx).
 
 ### 4.3.0 (2026-12-22)
 
@@ -37,6 +45,20 @@
 * [#3232](https://github.com/ruby-grape/grape/pull/3232): Apply superclass settings once when an API mounts its own subclass - [@ericproulx](https://github.com/ericproulx).
 * [#3237](https://github.com/ruby-grape/grape/pull/3237): Pass middleware keywords without the deprecated `Hash.ruby2_keywords_hash` - [@ericproulx](https://github.com/ericproulx).
 * [#3238](https://github.com/ruby-grape/grape/pull/3238): Name the `HTTP_` prefix in `Grape::Request` - [@ericproulx](https://github.com/ericproulx).
+* [GHSA-65gq-6f99-pp43](https://github.com/ruby-grape/grape/security/advisories/GHSA-65gq-6f99-pp43): Refuse `API.configure` on an API that a `Grape::API::Instance` mounted - [@dblock](https://github.com/dblock).
+* [GHSA-65gq-6f99-pp43](https://github.com/ruby-grape/grape/security/advisories/GHSA-65gq-6f99-pp43): Serve a write to an API's configuration from the object `API.new` or `API.compile!` returned - [@dblock](https://github.com/dblock).
+
+### 4.2.5 (2026-12-22)
+
+#### Fixes
+
+* [GHSA-386x-qm73-rcw9](https://github.com/ruby-grape/grape/security/advisories/GHSA-386x-qm73-rcw9): Keep on its mounts what an API declares by calling `super` from an overridden DSL method - [@ericproulx](https://github.com/ericproulx).
+
+### 4.2.4 (2026-12-22)
+
+#### Fixes
+
+* [#3235](https://github.com/ruby-grape/grape/pull/3235): Apply superclass settings once when an API mounts its own subclass - [@ericproulx](https://github.com/ericproulx).
 * [GHSA-65gq-6f99-pp43](https://github.com/ruby-grape/grape/security/advisories/GHSA-65gq-6f99-pp43): Refuse `API.configure` on an API that a `Grape::API::Instance` mounted - [@dblock](https://github.com/dblock).
 * [GHSA-65gq-6f99-pp43](https://github.com/ruby-grape/grape/security/advisories/GHSA-65gq-6f99-pp43): Serve a write to an API's configuration from the object `API.new` or `API.compile!` returned - [@dblock](https://github.com/dblock).
 
@@ -170,6 +192,20 @@
 * [#3173](https://github.com/ruby-grape/grape/pull/3173), [GHSA-5xm8-8cc5-hhjg](https://github.com/ruby-grape/grape/security/advisories/GHSA-5xm8-8cc5-hhjg): Apply `API.configure` values to every mount and subclass of the API, whenever they are set - [@dblock](https://github.com/dblock).
 * [#3180](https://github.com/ruby-grape/grape/pull/3180): Ignore `vendor/bundle`, which the release workflow installs into, so that it finds a clean checkout - [@dblock](https://github.com/dblock).
 
+### 4.1.4 (2026-12-22)
+
+#### Fixes
+
+* [GHSA-386x-qm73-rcw9](https://github.com/ruby-grape/grape/security/advisories/GHSA-386x-qm73-rcw9): Keep on its mounts what an API declares by calling `super` from an overridden DSL method - [@ericproulx](https://github.com/ericproulx).
+
+### 4.1.3 (2026-12-22)
+
+#### Fixes
+
+* [#3236](https://github.com/ruby-grape/grape/pull/3236): Apply superclass settings once when an API mounts its own subclass - [@ericproulx](https://github.com/ericproulx).
+* [GHSA-65gq-6f99-pp43](https://github.com/ruby-grape/grape/security/advisories/GHSA-65gq-6f99-pp43): Refuse `API.configure` on an API that a `Grape::API::Instance` mounted - [@dblock](https://github.com/dblock).
+* [GHSA-65gq-6f99-pp43](https://github.com/ruby-grape/grape/security/advisories/GHSA-65gq-6f99-pp43): Serve a write to an API's configuration from the object `API.new` or `API.compile!` returned - [@dblock](https://github.com/dblock).
+
 ### 4.1.2 (2026-12-17)
 
 #### Fixes
@@ -289,6 +325,20 @@
 * [#3031](https://github.com/ruby-grape/grape/pull/3031): Define `InheritableSetting`'s scalar settings and scope flags by key - [@ericproulx](https://github.com/ericproulx).
 * [#3032](https://github.com/ruby-grape/grape/pull/3032): Keep each API's content type order when negotiating a browser's `*/*` - [@ericproulx](https://github.com/ericproulx).
 * [#3042](https://github.com/ruby-grape/grape/pull/3042): Answer `HEAD` without a body from a mounted Rack app by wrapping the router in `Rack::Head` - [@ericproulx](https://github.com/ericproulx).
+
+### 4.0.5 (2026-12-22)
+
+#### Fixes
+
+* [GHSA-386x-qm73-rcw9](https://github.com/ruby-grape/grape/security/advisories/GHSA-386x-qm73-rcw9): Keep on its mounts what an API declares by calling `super` from an overridden DSL method - [@ericproulx](https://github.com/ericproulx).
+
+### 4.0.4 (2026-12-22)
+
+#### Fixes
+
+* [#3233](https://github.com/ruby-grape/grape/pull/3233): Apply superclass settings once when an API mounts its own subclass - [@ericproulx](https://github.com/ericproulx).
+* [GHSA-65gq-6f99-pp43](https://github.com/ruby-grape/grape/security/advisories/GHSA-65gq-6f99-pp43): Refuse `API.configure` on an API that a `Grape::API::Instance` mounted - [@dblock](https://github.com/dblock).
+* [GHSA-65gq-6f99-pp43](https://github.com/ruby-grape/grape/security/advisories/GHSA-65gq-6f99-pp43): Serve a write to an API's configuration from the object `API.new` or `API.compile!` returned - [@dblock](https://github.com/dblock).
 
 ### 4.0.3 (2026-12-18)
 
@@ -433,6 +483,20 @@
 * [#2911](https://github.com/ruby-grape/grape/pull/2911): Copy response headers with `merge!` instead of `merge` in `Grape::API::Instance#call` and `Grape::Middleware::Error`, which allocated a `Grape::Util::Header` only to discard it - [@ericproulx](https://github.com/ericproulx).
 * [#2907](https://github.com/ruby-grape/grape/pull/2907): Stop `Grape::Endpoint::Options` from appending the default `'/'` into the path Array it was given, so declaring a route with an empty Array of paths inside a `namespace`, `resource`, `group` or `route_param` block no longer mutates the caller's Array — and raises `FrozenError` at boot when it is frozen - [@ericproulx](https://github.com/ericproulx).
 * [#2912](https://github.com/ruby-grape/grape/pull/2912): Correct the 4.0.0 release notes and file the `http_digest` removal note under `Upgrading to >= 4.0.0` - [@ericproulx](https://github.com/ericproulx).
+
+### 3.3.9 (2026-12-22)
+
+#### Fixes
+
+* [GHSA-386x-qm73-rcw9](https://github.com/ruby-grape/grape/security/advisories/GHSA-386x-qm73-rcw9): Keep on its mounts what an API declares by calling `super` from an overridden DSL method - [@ericproulx](https://github.com/ericproulx).
+
+### 3.3.8 (2026-12-22)
+
+#### Fixes
+
+* [#3234](https://github.com/ruby-grape/grape/pull/3234): Apply superclass settings once when an API mounts its own subclass - [@ericproulx](https://github.com/ericproulx).
+* [GHSA-65gq-6f99-pp43](https://github.com/ruby-grape/grape/security/advisories/GHSA-65gq-6f99-pp43): Refuse `API.configure` on an API that a `Grape::API::Instance` mounted - [@dblock](https://github.com/dblock).
+* [GHSA-65gq-6f99-pp43](https://github.com/ruby-grape/grape/security/advisories/GHSA-65gq-6f99-pp43): Serve a write to an API's configuration from the object `API.new` or `API.compile!` returned - [@dblock](https://github.com/dblock).
 
 ### 3.3.7 (2026-12-18)
 
