@@ -53,7 +53,7 @@ describe GrapeRelease do
     end
   end
 
-  { '3-3-stable' => %w[3.3.7 3.3.8], '4-0-stable' => %w[4.0.3 4.0.4], '4-1-stable' => %w[4.1.2 4.1.3] }.each do |branch, (version, next_version)|
+  { '3-3-stable' => %w[3.3.7 3.3.8], '4-0-stable' => %w[4.0.3 4.0.4], '4-1-stable' => %w[4.1.3 4.1.4] }.each do |branch, (version, next_version)|
     it "releases #{version} from #{branch} and starts #{next_version} there, leaving master alone" do
       release_project(branch) do |project|
         master = project.git('--git-dir', project.remote, 'rev-parse', 'master')
