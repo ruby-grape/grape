@@ -20,8 +20,10 @@ module Grape
       # The pattern above cannot tell where a vendor ends and a version begins
       # when either holds a hyphen, so it keeps hyphens out of the version: a
       # dated version such as +2024-06-20+ read as vendor +acme-2024-06+ and
-      # version +20+. Given the vendor it is parsed for, the vendor is spelled
-      # out and everything after it up to the format is the version.
+      # version +20+. Nor can it read a version after a dot, as in
+      # +vnd.github.v3+json+, since a vendor may hold dots of its own. Given
+      # the vendor it is parsed for, the vendor is spelled out, and everything
+      # after it and a hyphen or a dot, up to the format, is the version.
       #
       # Keyed by the vendors APIs declare, never by what a client sends, and
       # read through {.vendor_pattern} where a vendor is declared, so that a
@@ -30,7 +32,7 @@ module Grape
         def initialize
           super
           @cache = Hash.new do |h, vendor|
-            h[vendor] = /\Avnd\.(?<vendor>#{Regexp.escape(vendor)})(?:-(?<version>[a-z0-9*.-]+))?(?:\+(?<format>#{FORMAT_PATTERN}))?\z/
+            h[vendor] = /\Avnd\.(?<vendor>#{Regexp.escape(vendor)})(?:[-.](?<version>[a-z0-9*.-]+))?(?:\+(?<format>#{FORMAT_PATTERN}))?\z/
           end
         end
       end

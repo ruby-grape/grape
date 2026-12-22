@@ -51,7 +51,8 @@ module Grape
       # @param strict [Boolean] reject requests that don't supply a usable
       #   version (header strategies). Defaults to +false+.
       # @param vendor [String, nil] vendor segment for the +:header+
-      #   strategy (+application/vnd.<vendor>-<version>+); required when
+      #   strategy (+application/vnd.<vendor>-<version>+ or
+      #   +application/vnd.<vendor>.<version>+); required when
       #   +using: :header+.
       # @yield optional block to scope routes under this version.
       # @return [String, nil] the most recently declared version.
