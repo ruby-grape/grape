@@ -6,8 +6,9 @@ module Grape
       class Value < Base
         attr_reader :access_keys
 
-        # @param on_write [#call, nil] called after each write to a
-        #   ValueEnumerable, at any depth.
+        # @param on_write [#call, nil] called with each write to a
+        #   ValueEnumerable, at any depth, as a block for it to run: it sees
+        #   the configuration before and after the write.
         def initialize(value, access_keys = [], on_write = nil)
           super()
           @value = value

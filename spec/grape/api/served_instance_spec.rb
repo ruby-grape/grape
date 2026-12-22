@@ -138,7 +138,7 @@ describe Grape::API do
       expect(listed).to all(eq ['/static(.:format)'])
       expect { status_of(api, '/static') }.to raise_error(NoMethodError)
       %i[compile! new recognize_path].each { |method| expect { uses[method].call(api) }.to raise_error(NoMethodError) }
-      expect(api.instances).to eq [api.base_instance]
+      expect(api.instances.to_a).to eq [api.base_instance]
     end
 
     it 'lists and serves every route once the API is configured' do

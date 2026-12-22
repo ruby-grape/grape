@@ -12,6 +12,12 @@ module Grape
           end
         end
 
+        # Holds +hash+ again, and nothing else.
+        def replace(hash)
+          @value_hash.clear
+          hash.each { |key, value| store(key, value) }
+        end
+
         def evaluate
           @value_hash.transform_values(&:evaluate)
         end

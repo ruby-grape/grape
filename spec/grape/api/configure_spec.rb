@@ -194,6 +194,219 @@ describe Grape::API do
     expect(status_of(root)).to eq 401
   end
 
+  context 'with a Grape::API::Instance that mounts the API' do
+    let(:instance_root) { Class.new(Grape::API::Instance) }
+
+    before do
+      stub_const('Secured', secured)
+      stub_const('InstanceRoot', instance_root)
+    end
+
+    def write_secure
+      secured.configure { |config| config[:secure] = true }
+    end
+
+    it 'refuses a write after the Instance mounted the API, and changes nothing' do
+      instance_root.mount(secured)
+      expect(status_of(instance_root)).to eq 200
+
+      expect { write_secure }.to raise_error(
+        Grape::Exceptions::ConfigureAfterInstanceMount,
+        /InstanceRoot inherits Grape::API::Instance, which mounted Secured before the configuration of Secured was written/
+      )
+
+      expect([status_of(secured), status_of(instance_root)]).to eq [200, 200]
+      expect(secured.configure.evaluate).to be_empty
+    end
+
+    it 'refuses a write through configuration[]=' do
+      instance_root.mount(secured)
+
+      expect { secured.configure[:secure] = true }.to raise_error(Grape::Exceptions::ConfigureAfterInstanceMount)
+      expect(status_of(secured)).to eq 200
+    end
+
+    it 'refuses a nested write' do
+      secured.configure { |config| config[:db] = { host: 'a' } }
+      instance_root.mount(secured)
+
+      expect { secured.configure { |config| config[:db][:host] = 'b' } }
+        .to raise_error(Grape::Exceptions::ConfigureAfterInstanceMount)
+    end
+
+    it 'names the Grape::API in between that the Instance mounted' do
+      stub_const('Middle', mounting(secured))
+      instance_root.mount(Middle)
+
+      expect { write_secure }.to raise_error(
+        Grape::Exceptions::ConfigureAfterInstanceMount,
+        /which mounted Middle before the configuration of Secured was written.*Write the configuration of Secured before InstanceRoot mounts Middle/
+      )
+    end
+
+    it 'names the subclass of the API that the Instance mounted' do
+      stub_const('Sub', Class.new(secured))
+      instance_root.mount(Sub)
+
+      expect { write_secure }.to raise_error(Grape::Exceptions::ConfigureAfterInstanceMount, /which mounted Sub before/)
+    end
+
+    it 'refuses a write to an API mounted with a with: in a namespace' do
+      secured = self.secured
+      instance_root.namespace(:n) { mount secured, with: { secure: false } }
+
+      expect { write_secure }.to raise_error(Grape::Exceptions::ConfigureAfterInstanceMount)
+    end
+
+    it 'refuses a write to an API that a mounted block mounts' do
+      secured = self.secured
+      instance_root.mounted { mount secured }
+
+      expect { write_secure }.to raise_error(Grape::Exceptions::ConfigureAfterInstanceMount)
+    end
+
+    it 'applies a write made before the Instance mounts the API' do
+      write_secure
+      instance_root.mount(secured)
+
+      expect(status_of(instance_root)).to eq 401
+    end
+
+    it 'applies a write to an API that only a Grape::API mounts' do
+      root = mounting(secured)
+      write_secure
+
+      expect(status_of(root)).to eq 401
+    end
+
+    it 'applies a write to an API that the Instance does not mount' do
+      instance_root.mount(Class.new(described_class) { get(:other) { 'other' } })
+      write_secure
+
+      expect(status_of(secured)).to eq 401
+    end
+
+    it 'leaves the configuration as it is when a configure block writes to what evaluate returns' do
+      instance_root.mount(secured)
+      secured.configure { |config| config.evaluate[:secure] = true }
+
+      expect([status_of(secured), status_of(instance_root)]).to eq [200, 200]
+    end
+
+    it 'runs a configure block that writes nothing' do
+      instance_root.mount(secured)
+
+      expect { secured.configure { |config| config[:secure] } }.not_to raise_error
+    end
+
+    it 'takes back a write during which the Instance mounts the API' do
+      root = instance_root
+      api = secured
+      # Stands for another thread: the Hash asks the key for its hash as it stores it.
+      key = Object.new
+      key.define_singleton_method(:hash) do
+        root.mount(api) if root.endpoints.empty?
+        super()
+      end
+
+      expect { secured.configure[key] = true }.to raise_error(Grape::Exceptions::ConfigureAfterInstanceMount)
+      expect(secured.configure.evaluate).to be_empty
+    end
+
+    it 'refuses a write made while the Instance is still mounting the API' do
+      writes = [-> { Thread.new { secured.configure { |config| config[:secure] = true } }.join }]
+      # Runs as the mount is built, once it holds its copy of the configuration.
+      secured.mounted { writes.pop&.call }
+
+      expect { instance_root.mount(secured) }.to raise_error(Grape::Exceptions::ConfigureAfterInstanceMount)
+    end
+
+    it 'applies a write once the Instance is reset and its mount collected', if: RUBY_ENGINE == 'ruby' do
+      root = instance_root
+      api = secured
+      Thread.new do
+        root.mount(api)
+        root.reset!
+      end.join
+      GC.start
+      write_secure
+
+      expect(status_of(secured)).to eq 401
+    end
+
+    it 'refuses a write after a reset of the Instance that goes on serving the API' do
+      instance_root.mount(secured)
+      expect(status_of(instance_root)).to eq 200
+      instance_root.reset!
+
+      expect { write_secure }.to raise_error(Grape::Exceptions::ConfigureAfterInstanceMount)
+      expect(status_of(instance_root)).to eq 200
+    end
+
+    it 'applies a write once the Instance is garbage-collected', if: RUBY_ENGINE == 'ruby' do
+      api = secured
+      Thread.new { Class.new(Grape::API::Instance).mount(api) }.join
+      GC.start
+      write_secure
+
+      expect(status_of(secured)).to eq 401
+    end
+
+    it 'raises out of a request that writes, without a word to the client' do
+      api = secured
+      instance_root.mount(secured)
+      writer = Class.new(described_class) { get(:secret) { api.configure[:secure] = true } }
+
+      expect { status_of(writer) }.to raise_error(Grape::Exceptions::ConfigureAfterInstanceMount)
+    end
+  end
+
+  context 'with a compiled API the application holds' do
+    def write_secure
+      secured.configure { |config| config[:secure] = true }
+    end
+
+    it 'serves each write from the objects new and compile! returned' do
+      held = [secured.new, secured.compile!]
+      statuses = [held.map { |app| status_of(app) }]
+      write_secure
+      statuses << held.map { |app| status_of(app) }
+      secured.configure { |config| config[:secure] = false }
+      statuses << held.map { |app| status_of(app) }
+
+      expect(statuses).to eq [[200, 200], [401, 401], [200, 200]]
+    end
+
+    it 'serves a write from the object compile! returned before the API declared more' do
+      root = mounting(secured)
+      held = root.compile!
+      root.get(:other) { 'other' }
+      write_secure
+
+      expect(status_of(held)).to eq 401
+    end
+
+    it 'serves an API whose own call runs the object new returned' do
+      api = Class.new(described_class) do
+        get(:secret) { 'secret' }
+
+        def self.call(env)
+          (@app ||= new).call(env)
+        end
+      end
+
+      expect(status_of(api)).to eq 200
+    end
+
+    it 'serves a write from the objects of an API mounting the one written' do
+      root = mounting(secured)
+      held = [root.new, root.compile!]
+      write_secure
+
+      expect(held.map { |app| status_of(app) }).to eq [401, 401]
+    end
+  end
+
   it 'reads the values of a subclass over those of its superclass' do
     secured.configure { |config| config[:secure] = true }
     open = Class.new(secured) { get(:secret) { 'open' } }
