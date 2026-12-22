@@ -27,7 +27,8 @@ module Grape
       class Value < Base
         attr_reader :path
 
-        # @param on_write [#call, nil] called after each {#[]=} on this Value and on the Values {#[]} returns.
+        # @param on_write [#call, nil] called with each {#[]=} on this Value and on the Values {#[]} returns,
+        #   as a block for it to run: it sees the configuration before and after the write.
         def initialize(config, path = [], on_write = nil)
           super()
           @config = config
@@ -43,8 +44,11 @@ module Grape
         # Writes back to the configuration this was read from, backing
         # <tt>API.configure { |config| config[:key] = value }</tt>.
         def []=(key, value)
-          evaluate[key] = value
-          @on_write&.call
+          if @on_write
+            @on_write.call { evaluate[key] = value }
+          else
+            evaluate[key] = value
+          end
         end
 
         # A read has no value where an API is declared, so it cannot be
