@@ -7,6 +7,8 @@
 #### Fixes
 
 * [#3235](https://github.com/ruby-grape/grape/pull/3235): Apply superclass settings once when an API mounts its own subclass - [@ericproulx](https://github.com/ericproulx).
+* Refuse `API.configure` on an API that a `Grape::API::Instance` mounted ([GHSA-65gq-6f99-pp43](https://github.com/ruby-grape/grape/security/advisories/GHSA-65gq-6f99-pp43)) - [@dblock](https://github.com/dblock).
+* Serve a write to an API's configuration from the object `API.new` or `API.compile!` returned ([GHSA-65gq-6f99-pp43](https://github.com/ruby-grape/grape/security/advisories/GHSA-65gq-6f99-pp43)) - [@dblock](https://github.com/dblock).
 * Your contribution here.
 
 ### 4.2.3 (2026-12-21)
