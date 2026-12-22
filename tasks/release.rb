@@ -6,7 +6,7 @@ require 'ruby-gem-release/markdown/section'
 
 module GrapeRelease
   # The branches that release patches for an older minor version; see RELEASING.md.
-  STABLE_BRANCHES = %w[3-3-stable 4-0-stable 4-1-stable 4-2-stable].freeze
+  STABLE_BRANCHES = %w[3-3-stable 4-0-stable 4-1-stable 4-2-stable 4-3-stable].freeze
 
   # Grape starts the next minor version after every release from master, patch releases
   # included, and the next patch version after a release from a stable branch.
