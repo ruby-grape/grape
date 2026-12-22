@@ -37,47 +37,39 @@ module Grape
     private
 
     def declared_hash(passed_params, declared_params)
-      declared_params = applicable_declared_params(passed_params, declared_params)
       declared_params.each_with_object(passed_params.class.new) do |declared_param, memo|
+        next if @evaluate_given && !declared_param.scope.attr_meets_dependency?(passed_params)
+
         name = declared_param.name
         next unless @include_missing || passed_params.key?(name)
 
-        if declared_param.repeated_key
-          file_value(memo, declared_param, passed_params)
-          next
-        end
-
-        key = @stringify ? declared_param.string_key : declared_param.key
-        memo[key] = declared_value(passed_params[name], declared_param, passed_params)
+        file_value(memo, declared_param, passed_params)
       end
     end
 
-    # The declarations to file at this level: every one, or only those
-    # whose +given+ +evaluate_given+ finds met by these passed params.
-    def applicable_declared_params(passed_params, declared_params)
-      return declared_params unless @evaluate_given
-
-      declared_params.select { |declared_param| declared_param.scope.attr_meets_dependency?(passed_params) }
-    end
-
-    # A param an earlier declaration in the same list filed under the same
-    # key: filed merged with that value (see #merge_values), or filed plain
-    # when the earlier declaration was skipped for this request. Params
-    # that repeat no key skip this -- they cannot already be in the memo,
-    # whose only entries are this list's earlier filings, and asking costs
-    # a key conversion on the indifferent-access hash every param goes
-    # through.
+    # Files one param's value: merged with the value an earlier declaration
+    # filed under the same key (see #merge_values) when this param repeats
+    # that key and the earlier filing is here for this request, filed plain
+    # otherwise. A param that repeats no key cannot already be in the memo,
+    # whose only entries are this list's earlier filings, so the memo is
+    # asked only for a repeated one -- asking costs a key conversion on
+    # the indifferent-access hash every param goes through, and a repeated
+    # one's earlier declaration may have been skipped for this request.
     def file_value(memo, declared_param, passed_params)
       key = @stringify ? declared_param.string_key : declared_param.key
       value = declared_value(passed_params[declared_param.name], declared_param, passed_params)
-      memo[key] = memo.key?(key) ? merge_values(memo[key], value) : value
+      memo[key] = declared_param.repeated_key && memo.key?(key) ? merge_values(memo[key], value) : value
     end
 
     # The same param declared more than once -- under two different +given+
     # blocks, say -- is filed once, with what every declaration kept of it.
     # The later declaration's value replaces the earlier one, except where
-    # both are Hashes or Arrays of the same length, which merge.
+    # both are Hashes or Arrays of the same length, which merge. A value
+    # both declarations read as the same object is filed as it is, not
+    # rebuilt from itself.
     def merge_values(first, second)
+      return second if first.equal?(second)
+
       return first.merge(second) { |_key, old, new| merge_values(old, new) } if first.is_a?(Hash) && second.is_a?(Hash)
       return merge_arrays(first, second) if first.is_a?(Array) && second.is_a?(Array)
 

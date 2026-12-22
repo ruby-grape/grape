@@ -19,10 +19,11 @@ module Grape
     # it is filed under, the params declared under it (+children+, nil for a
     # param declared without a block), the +empty_value+ it stands for when
     # it was not passed (nil when its type has none), the +scope+ that
-    # declared it, whose +given+ +evaluate_given+ asks about, and whether an
-    # earlier declaration in the same list filed under its key
-    # (+repeated_key+), the only case where +declared+ merges two values
-    # instead of filing the later over the earlier.
+    # declared it, whose +given+ +evaluate_given+ asks about, and whether
+    # +declared+ merges it with an earlier declaration filed under its key
+    # (+repeated_key+): only when both came from a +given+ block and both
+    # declare children, the one case where merging replaces filing the
+    # later value over the earlier.
     Param = Data.define(:name, :key, :string_key, :children, :empty_value, :scope, :repeated_key)
 
     EMPTY_HASH = {}.freeze
@@ -98,29 +99,32 @@ module Grape
         )
       end
 
-      # Marks every param after the first that an earlier param in the same
-      # list files under the same key as +repeated_key+, so +declared+ can
-      # skip asking the result hash -- usually indifferent-access, which
-      # converts the key again -- whether the key is already there. Both
-      # spellings of the key are compared against both spellings of every
-      # earlier param's key: filing collapses a Symbol key and its String
-      # spelling onto one entry in such a hash, and which spelling a request
-      # files under is only known when it is made. A param marked here still
-      # asks the hash, since an earlier declaration may have been skipped for
-      # that request.
+      # Marks every param after the first that +declared+ merges with the
+      # value an earlier param in the same list filed under its key, so it
+      # can skip asking the result hash -- usually indifferent-access,
+      # which converts the key again -- whether the key is already there.
+      # The merge is the union of what two +given+ blocks kept of one
+      # param (#1641), so a param is marked only when it and the nearest
+      # earlier param filing under its key both come from a +given+ block
+      # (their scopes are not +independent?+) and both declare children.
+      # Every other repeat is filed over the earlier value, as it always
+      # was: declarations outside +given+ keep last-wins, and so does a
+      # declaration without children next to one with. A param marked
+      # here still asks the hash, since an earlier declaration may have
+      # been skipped for that request.
       #
-      # A list with no repeat is returned as it came in, frozen. A tracking
-      # hash and a mapped copy cost allocations on every list an endpoint
-      # compiles, repeat or not, and Duel counts them. Comparing each param
-      # against the ones before it allocates nothing, so only a list that
-      # does repeat pays for the marked copy built here.
+      # A list with no mergeable repeat is returned as it came in, frozen. A
+      # tracking hash and a mapped copy cost allocations on every list an
+      # endpoint compiles, repeat or not, and Duel counts them. Comparing
+      # each param against the ones before it allocates nothing, so only a
+      # list with a mergeable repeat pays for the marked copy built here.
       def mark_repeated_keys(params)
         return params.freeze if params.size < 2
 
         marked = nil
         index = 0
         while index < params.size
-          if repeated_from_earlier?(params, index)
+          if mergeable_with_earlier?(params, index)
             marked ||= params.dup
             marked[index] = params[index].with(repeated_key: true)
           end
@@ -129,23 +133,37 @@ module Grape
         (marked || params).freeze
       end
 
-      # Whether an earlier param in the same list files under either
-      # spelling of this param's key. +eql?+ spelling against spelling is
-      # the comparison a hash of the keys would make.
-      def repeated_from_earlier?(params, index)
+      # Whether this param merges with the nearest earlier param filing
+      # under its key (see #mark_repeated_keys): both from a +given+
+      # block and both with children. The nearest is the one whose value
+      # sits in the result hash -- a declaration of the same key behind
+      # it was already filed over, and merging with it would mix its
+      # value back in. Keys are compared by +string_key+, which covers
+      # both spellings of a key -- filing collapses a Symbol key and its
+      # String spelling onto one entry (see #same_key?).
+      def mergeable_with_earlier?(params, index)
         param = params[index]
-        key = param.key
-        string_key = param.string_key
-        earlier_index = 0
-        while earlier_index < index
-          earlier = params[earlier_index]
-          earlier_key = earlier.key
-          return true if earlier_key.eql?(key) || earlier_key.eql?(string_key) ||
-                         earlier.string_key.eql?(key) || earlier.string_key.eql?(string_key)
+        return false unless param.children && !param.scope.independent?
 
-          earlier_index += 1
+        string_key = param.string_key
+        earlier_index = index - 1
+        while earlier_index >= 0
+          earlier = params[earlier_index]
+          return earlier.children && !earlier.scope.independent? if same_key?(earlier, string_key)
+
+          earlier_index -= 1
         end
         false
+      end
+
+      # Whether +earlier+ files under the same key as +string_key+. The
+      # +equal?+ is the fast path: a name the DSL normalized to a Symbol
+      # interns its +string_key+ (+-key.to_s+ in #param), so one key's
+      # +string_key+s are one object. The +eql?+ keeps the answer exact
+      # where that interning does not hold, for spellings built from
+      # different String objects, frozen or in another encoding.
+      def same_key?(earlier, string_key)
+        earlier.string_key.equal?(string_key) || earlier.string_key.eql?(string_key)
       end
 
       # A Hash is only empty when no param is declared under it: one that
