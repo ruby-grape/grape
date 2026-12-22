@@ -1,6 +1,30 @@
 Upgrading Grape
 ===============
 
+### Upgrading to >= 4.0.5
+
+#### What an overridden DSL method declares reaches the API's mounts
+
+```ruby
+class Admin < Grape::API
+  def self.http_basic(&block)
+    super(realm: 'Admin', &block)
+  end
+
+  http_basic { |user, password| ... }
+
+  get(:secret) { ... }
+end
+
+class Root < Grape::API
+  mount Admin
+end
+```
+
+An API can define one of the DSL methods itself and call `super`. What that call declared was missing from every mount of the API, so `GET /secret` through `Root` answered `200` without credentials, while `Admin` served directly answered `401`. Both now answer `401`. The same goes for any other declaration, such as a route or a `before`, and for a method added to `Grape::API::Instance` once the API is defined. See [GHSA-386x-qm73-rcw9](https://github.com/ruby-grape/grape/security/advisories/GHSA-386x-qm73-rcw9).
+
+That includes a `prefix` or a `version`: the routes of such a mount move under it, so check their paths. If you declared the same thing in the mounting API to make up for it, remove it there, or it runs twice.
+
 ### Upgrading to >= 4.0.4
 
 #### `API.configure` raises once a `Grape::API::Instance` has mounted the API

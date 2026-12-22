@@ -50,8 +50,6 @@ module Grape
       # <tt>get(mounted { ... })</tt> leaves one mount's +with:+ values there.
       attr_reader :configuration
 
-      delegate_missing_to :base_instance
-
       # This is the interface point between Rack and Grape; it accepts a request
       # from Rack and ultimately returns an array of three values: the status,
       # the headers, and the body. See [the rack specification]
@@ -427,6 +425,22 @@ module Grape
         @setup.each do |setup_step|
           replay_step_on(instance, **setup_step)
         end
+      end
+
+      # Answers what the base instance does and this API has no copy of (see
+      # {.override_all_methods!}): a method this API overrides, when the
+      # override calls +super+, and one Grape::API::Instance gained since this
+      # API was defined. The call is recorded as a copy records it. Without
+      # that, no mount has what it declares.
+      def method_missing(name, *args, **kwargs, &block)
+        return super unless respond_to_missing?(name, false)
+        return base_instance.public_send(name, *args, **kwargs, &block) if NON_OVERRIDABLE.include?(name)
+
+        add_setup(method: name, args:, kwargs:, block:)
+      end
+
+      def respond_to_missing?(name, *)
+        (!base_instance.nil? && base_instance.respond_to?(name)) || super
       end
 
       # Adds a new stage to the set up require to get a Grape::API up and running
