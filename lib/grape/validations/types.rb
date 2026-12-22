@@ -47,6 +47,10 @@ module Grape
 
       GROUPS = [Array, Hash, JSON, [JSON].freeze].freeze
 
+      # The methods a type can check its values with, in order of precedence.
+      TYPE_CHECK_METHODS = %i[coerced? parsed?].freeze
+      private_constant :TYPE_CHECK_METHODS
+
       # Is the given class a primitive type as recognized by Grape?
       #
       # @param type [Class] type to check
@@ -110,6 +114,17 @@ module Grape
       def custom?(type)
         !(primitive?(type) || structure?(type) || multiple?(type)) &&
           type.respond_to?(:parse) && type.method(:parse).arity == 1
+      end
+
+      # The check a type declares for its own values. They need not be instances
+      # of it, as when its +parse+ returns a String, so ask this before +is_a?+.
+      #
+      # @param type [Class] type to look at
+      # @return [Method, nil] +nil+ for a type that declares none, whose values
+      #   are its instances
+      def declared_check(type)
+        name = TYPE_CHECK_METHODS.detect { |method_name| type.respond_to?(method_name) }
+        type.method(name) if name
       end
 
       # Is the declared type an +Array+ or +Set+ of a {#custom?} or {#special?} type?
