@@ -21,9 +21,10 @@ module Grape
     # it was not passed (nil when its type has none), the +scope+ that
     # declared it, whose +given+ +evaluate_given+ asks about, and whether
     # +declared+ merges it with an earlier declaration filed under its key
-    # (+repeated_key+): only when both came from a +given+ block and both
-    # declare children, the one case where merging replaces filing the
-    # later value over the earlier.
+    # (+repeated_key+): only when it and every earlier declaration filed
+    # under its key came from a +given+ block, declare children, and
+    # declare children in the same shape all the way down -- the one case
+    # where merging replaces filing the later value over the earlier.
     Param = Data.define(:name, :key, :string_key, :children, :empty_value, :scope, :repeated_key)
 
     EMPTY_HASH = {}.freeze
@@ -103,10 +104,16 @@ module Grape
       # value an earlier param in the same list filed under its key, so it
       # can skip asking the result hash -- usually indifferent-access,
       # which converts the key again -- whether the key is already there.
-      # The merge is the union of what two +given+ blocks kept of one
-      # param (#1641), so a param is marked only when it and the nearest
-      # earlier param filing under its key both come from a +given+ block
-      # (their scopes are not +independent?+) and both declare children.
+      # The merge is the union of what +given+ blocks kept of one param
+      # (#1641), so a param is marked only when it and every earlier param
+      # filing under its key come from a +given+ block (their scopes are
+      # not +independent?+), declare children, and declare children in the
+      # same shape (#same_shape?). Every earlier must qualify, not only
+      # the nearest: with +evaluate_given:+ a nearer +given+ may be
+      # skipped for a request, leaving an older declaration's value in the
+      # memo for this param to merge with, and +merge_values+ recurses
+      # into every shared key, so a child one declaration kept raw and
+      # another filtered would merge the raw Hash into the filtered one.
       # Every other repeat is filed over the earlier value, as it always
       # was: declarations outside +given+ keep last-wins, and so does a
       # declaration without children next to one with. A param marked
@@ -133,37 +140,69 @@ module Grape
         (marked || params).freeze
       end
 
-      # Whether this param merges with the nearest earlier param filing
-      # under its key (see #mark_repeated_keys): both from a +given+
-      # block and both with children. The nearest is the one whose value
-      # sits in the result hash -- a declaration of the same key behind
-      # it was already filed over, and merging with it would mix its
-      # value back in. Keys are compared by +string_key+, which covers
-      # both spellings of a key -- filing collapses a Symbol key and its
-      # String spelling onto one entry (see #same_key?).
+      # Whether this param merges with the values earlier params filed
+      # under its key (see #mark_repeated_keys). Keys are compared by
+      # +string_key+ with +eql?+ alone: it covers both spellings of a
+      # key -- a Symbol name and its String +as:+ rename file under one
+      # entry, and their +string_key+s are different objects in
+      # different encodings -- and it needs no +equal?+ beside it, since
+      # +String#eql?+ answers true for the same object.
       def mergeable_with_earlier?(params, index)
         param = params[index]
         return false unless param.children && !param.scope.independent?
 
         string_key = param.string_key
+        found = false
         earlier_index = index - 1
         while earlier_index >= 0
           earlier = params[earlier_index]
-          return earlier.children && !earlier.scope.independent? if same_key?(earlier, string_key)
+          if earlier.string_key.eql?(string_key)
+            return false unless earlier_shapes_agree?(earlier, param)
 
+            found = true
+          end
           earlier_index -= 1
         end
-        false
+        found
       end
 
-      # Whether +earlier+ files under the same key as +string_key+. The
-      # +equal?+ is the fast path: a name the DSL normalized to a Symbol
-      # interns its +string_key+ (+-key.to_s+ in #param), so one key's
-      # +string_key+s are one object. The +eql?+ keeps the answer exact
-      # where that interning does not hold, for spellings built from
-      # different String objects, frozen or in another encoding.
-      def same_key?(earlier, string_key)
-        earlier.string_key.equal?(string_key) || earlier.string_key.eql?(string_key)
+      # Whether one earlier declaration of the same key qualifies for
+      # the merge (see #mark_repeated_keys): from a +given+ block, with
+      # children in the same shape as this param's.
+      def earlier_shapes_agree?(earlier, param)
+        earlier.children && !earlier.scope.independent? && same_shape?(earlier.children, param.children)
+      end
+
+      # Whether the children two declarations share agree all the way
+      # down: a child key both declare has children in both or in
+      # neither, recursively. A child key only one declares does not
+      # disagree -- the merge keeps what that declaration kept of it
+      # (the #1641 union), and only a key both declare is merged into,
+      # where one side keeping it raw would leak its undeclared keys
+      # into the other side's filtered Hash.
+      def same_shape?(earlier_children, children)
+        child_index = 0
+        while child_index < children.size
+          return false unless child_agrees_with_earlier?(earlier_children, children[child_index])
+
+          child_index += 1
+        end
+        true
+      end
+
+      # Whether +child+ agrees with every earlier child declared under
+      # its key: children in both or in neither, recursively.
+      def child_agrees_with_earlier?(earlier_children, child)
+        earlier_index = 0
+        while earlier_index < earlier_children.size
+          earlier = earlier_children[earlier_index]
+          if earlier.string_key.eql?(child.string_key)
+            return false if child.children.nil? != earlier.children.nil?
+            return false if child.children && !same_shape?(earlier.children, child.children)
+          end
+          earlier_index += 1
+        end
+        true
       end
 
       # A Hash is only empty when no param is declared under it: one that
