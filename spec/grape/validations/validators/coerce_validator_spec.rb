@@ -34,9 +34,9 @@ describe Grape::Validations::Validators::CoerceValidator do
       subject.get('/') { params[:query] }
 
       get '/', { query: ' cats ' }, 'HTTP_X_SOURCE' => 'first'
-      expect(last_response.body).to eq('prefix-first-cats')
+      expect(last_response).to have_attributes(status: 200, body: 'prefix-first-cats')
       get '/', { query: ' dogs ' }, 'HTTP_X_SOURCE' => 'second'
-      expect(last_response.body).to eq('prefix-second-dogs')
+      expect(last_response).to have_attributes(status: 200, body: 'prefix-second-dogs')
     end
 
     it 'keeps the response from a helper that halts coercion' do
@@ -55,8 +55,7 @@ describe Grape::Validations::Validators::CoerceValidator do
       subject.get('/') { { id: params[:id] } }
 
       get '/', id: '2'
-      expect(last_response.status).to eq(404)
-      expect(JSON.parse(last_response.body)).to eq('error' => 'not found')
+      expect(last_response).to have_attributes(status: 404, parse_json_body: { 'error' => 'not found' })
       expect(statuses).to eq([404])
     end
 

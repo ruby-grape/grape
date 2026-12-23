@@ -19,12 +19,10 @@ describe Grape::Endpoint do
     subject.get('/') { declared(params, evaluate_given: true) }
 
     get '/', { a: 'x', b: 'y' }, 'HTTP_X_WANTED' => 'x'
-    expect(last_response).to be_successful
-    expect(JSON.parse(last_response.body)).to eq('a' => 'x', 'b' => 'y')
+    expect(last_response).to have_attributes(status: 200, parse_json_body: { 'a' => 'x', 'b' => 'y' })
 
     get '/', { a: 'x', b: 'y' }, 'HTTP_X_WANTED' => 'other'
-    expect(last_response).to be_successful
-    expect(JSON.parse(last_response.body)).to eq('a' => 'x')
+    expect(last_response).to have_attributes(status: 200, parse_json_body: { 'a' => 'x' })
   end
 
   describe '#declared' do

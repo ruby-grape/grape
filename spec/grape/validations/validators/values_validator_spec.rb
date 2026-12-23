@@ -68,8 +68,7 @@ describe Grape::Validations::Validators::ValuesValidator do
 
     it 'keeps the response without warning about the halt', :aggregate_failures do
       expect { get '/', value: 'denied' }.not_to output.to_stderr
-      expect(last_response.status).to eq(403)
-      expect(JSON.parse(last_response.body)).to eq('error' => 'forbidden')
+      expect(last_response).to have_attributes(status: 403, parse_json_body: { 'error' => 'forbidden' })
     end
   end
 
