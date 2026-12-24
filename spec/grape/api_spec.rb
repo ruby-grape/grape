@@ -398,6 +398,23 @@ describe Grape::API do
         api.get('/') { present object }
       end
 
+      def enumerable_object(element, klass)
+        model = Class.new do
+          include Enumerable
+
+          def initialize(element, klass)
+            @element = element
+            @klass = klass
+          end
+
+          attr_reader :klass
+
+          def each(&) = [@element].each(&)
+          def to_json(*) = { name: 'x' }.to_json
+        end
+        model.new(element, klass)
+      end
+
       it 'uses the entity registered for a Struct' do
         model = Struct.new(:name)
         present_with(subject, model, model.new('x'), entity)
@@ -449,6 +466,37 @@ describe Grape::API do
 
         expect { get '/' }.not_to raise_error
         expect(last_response.status).to eq(200)
+      end
+
+      # A #klass answering an instance is an association (belongs_to :klass),
+      # not a relation's model Class: it names no entity to look up.
+      it 'ignores a #klass that answers an instance, not a Class' do
+        object = { name: 'x' }
+        object.define_singleton_method(:klass) { Object.new }
+        subject.format :json
+        subject.get('/') { present object }
+
+        get '/'
+        expect(last_response).to have_attributes(status: 200, parse_json_body: { 'name' => 'x' })
+      end
+
+      # An Enumerable object whose #klass is unset (nil or an instance) must
+      # not fall back to #first, or it would be presented with its elements'
+      # entity instead of as itself.
+      it 'does not fall back to #first when #klass is unset on an Enumerable object' do
+        element_model = Class.new
+        present_with(subject, element_model, enumerable_object(element_model.new, nil), entity)
+
+        get '/'
+        expect(last_response).to have_attributes(status: 200, parse_json_body: { 'name' => 'x' })
+      end
+
+      it 'does not fall back to #first when #klass answers an instance on an Enumerable object' do
+        element_model = Class.new
+        present_with(subject, element_model, enumerable_object(element_model.new, Object.new), entity)
+
+        get '/'
+        expect(last_response).to have_attributes(status: 200, parse_json_body: { 'name' => 'x' })
       end
     end
   end
@@ -1711,9 +1759,9 @@ describe Grape::API do
 
   # .override_all_methods! redefines every method of the base instance on the
   # class itself, so that calling one records a setup step to replay on each
-  # mounted instance. What it leaves out reaches the base instance through
-  # +delegate_missing_to+: the NON_OVERRIDABLE names, and anything defined
-  # after the class was created, since the list is taken when it is.
+  # mounted instance. The NON_OVERRIDABLE names it leaves out are forwarded to
+  # the base instance. Anything defined after the class was created, since the
+  # list is taken when it is, is recorded through .method_missing.
   describe 'class methods answered by the base instance' do
     it 'answers a name kept off the class' do
       expect(subject.base_instance?).to be(true)
@@ -2223,6 +2271,16 @@ describe Grape::API do
       end
     end
 
+    let(:message_middleware) do
+      Class.new(Grape::Middleware::Base) do
+        def call(env)
+          env['phony.args'] ||= []
+          env['phony.args'] << @options[:message]
+          @app.call(env)
+        end
+      end
+    end
+
     describe '.middleware' do
       it 'includes middleware arguments from settings' do
         subject.use phony_middleware, 'abc', 123
@@ -2435,18 +2493,16 @@ describe Grape::API do
       end
     end
 
+    # Until 5.0, a route warns about the middleware declared below it (#1331).
+    def warning_below_route(declared)
+      "Grape: since 4.2.0, GET / also goes through what is declared below it in the same scope: `#{declared}` " \
+        "(see UPGRADING.md). Declare those above the route, or in a namespace holding only the routes they should cover.\n"
+    end
+
     describe '.insert_before' do
       it 'runs before a given middleware' do
-        m = Class.new(Grape::Middleware::Base) do
-          def call(env)
-            env['phony.args'] ||= []
-            env['phony.args'] << @options[:message]
-            @app.call(env)
-          end
-        end
-
         subject.use phony_middleware, 'hello'
-        subject.insert_before phony_middleware, m, message: 'bye'
+        subject.insert_before phony_middleware, message_middleware, message: 'bye'
         subject.get '/' do
           env['phony.args'].join(' ')
         end
@@ -2454,20 +2510,21 @@ describe Grape::API do
         get '/'
         expect(last_response.body).to eql 'bye hello'
       end
+
+      it 'runs before a given middleware for a route declared above it' do
+        subject.use phony_middleware, 'hello'
+        subject.get('/') { env['phony.args'].join(' ') }
+        subject.insert_before phony_middleware, message_middleware, message: 'bye'
+
+        expect { get '/' }.to output(warning_below_route('insert_before')).to_stderr
+        expect(last_response.body).to eql 'bye hello'
+      end
     end
 
     describe '.insert_after' do
       it 'runs after a given middleware' do
-        m = Class.new(Grape::Middleware::Base) do
-          def call(env)
-            env['phony.args'] ||= []
-            env['phony.args'] << @options[:message]
-            @app.call(env)
-          end
-        end
-
         subject.use phony_middleware, 'hello'
-        subject.insert_after phony_middleware, m, message: 'bye'
+        subject.insert_after phony_middleware, message_middleware, message: 'bye'
         subject.get '/' do
           env['phony.args'].join(' ')
         end
@@ -2475,27 +2532,37 @@ describe Grape::API do
         get '/'
         expect(last_response.body).to eql 'hello bye'
       end
+
+      it 'runs after a given middleware for a route declared above it' do
+        subject.use phony_middleware, 'hello'
+        subject.get('/') { env['phony.args'].join(' ') }
+        subject.insert_after phony_middleware, message_middleware, message: 'bye'
+
+        expect { get '/' }.to output(warning_below_route('insert_after')).to_stderr
+        expect(last_response.body).to eql 'hello bye'
+      end
     end
 
     describe '.insert' do
       it 'inserts middleware in a specific location in the stack' do
-        m = Class.new(Grape::Middleware::Base) do
-          def call(env)
-            env['phony.args'] ||= []
-            env['phony.args'] << @options[:message]
-            @app.call(env)
-          end
-        end
-
         subject.use phony_middleware, 'bye'
-        subject.insert 0, m, message: 'good'
-        subject.insert 0, m, message: 'hello'
+        subject.insert 0, message_middleware, message: 'good'
+        subject.insert 0, message_middleware, message: 'hello'
         subject.get '/' do
           env['phony.args'].join(' ')
         end
 
         get '/'
         expect(last_response.body).to eql 'hello good bye'
+      end
+
+      it 'inserts middleware for a route declared above it' do
+        subject.use phony_middleware, 'bye'
+        subject.get('/') { env['phony.args'].join(' ') }
+        subject.insert 0, message_middleware, message: 'hello'
+
+        expect { get '/' }.to output(warning_below_route('insert')).to_stderr
+        expect(last_response.body).to eql 'hello bye'
       end
     end
   end

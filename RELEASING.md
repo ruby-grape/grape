@@ -56,7 +56,7 @@ The workflow validates release preconditions, dates the changelog and removes bo
 
 ### Release a Patch for an Older Version
 
-Patches for an older minor version are released from a stable branch. [tasks/release.rb](tasks/release.rb) lists them in `STABLE_BRANCHES`: `3-3-stable` for 3.3.x, `4-0-stable` for 4.0.x and `4-1-stable` for 4.1.x. The workflow refuses any other branch.
+Patches for an older minor version are released from a stable branch. [tasks/release.rb](tasks/release.rb) lists them in `STABLE_BRANCHES`: `3-3-stable` for 3.3.x, `4-0-stable` for 4.0.x, `4-1-stable` for 4.1.x, `4-2-stable` for 4.2.x and `4-3-stable` for 4.3.x. The workflow refuses any other branch.
 
 A release from a stable branch works like one from `master`, with these differences:
 

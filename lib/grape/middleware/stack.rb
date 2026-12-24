@@ -44,11 +44,12 @@ module Grape
         end
 
         def build(builder)
-          # we need to force the ruby2_keywords_hash for middlewares that initialize contains keywords
-          # like ActionDispatch::RequestId since middleware arguments are serialized
-          # https://rubyapi.org/3.4/o/hash#method-c-ruby2_keywords_hash
-          args[-1] = Hash.ruby2_keywords_hash(args[-1]) if args.last.is_a?(Hash) && Hash.respond_to?(:ruby2_keywords_hash)
-          builder.use(klass, *args, &block)
+          return builder.use(klass, *args, &block) unless args.last.is_a?(Hash)
+
+          # The DSL records a middleware's keywords as a trailing Hash, so hand
+          # it back as keywords for an initialize that declares them.
+          *positional, keywords = args
+          builder.use(klass, *positional, **keywords, &block)
         end
       end
 

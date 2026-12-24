@@ -1,7 +1,71 @@
 Upgrading Grape
 ===============
 
+### Upgrading to >= 4.4.0
+
+#### What an overridden DSL method declares reaches the API's mounts
+
+```ruby
+class Admin < Grape::API
+  def self.http_basic(&block)
+    super(realm: 'Admin', &block)
+  end
+
+  http_basic { |user, password| ... }
+
+  get(:secret) { ... }
+end
+
+class Root < Grape::API
+  mount Admin
+end
+```
+
+An API can define one of the DSL methods itself and call `super`. What that call declared was missing from every mount of the API, so `GET /secret` through `Root` answered `200` without credentials, while `Admin` served directly answered `401`. Both now answer `401`. The same goes for any other declaration, such as a route or a `before`, and for a method added to `Grape::API::Instance` once the API is defined. See [GHSA-386x-qm73-rcw9](https://github.com/ruby-grape/grape/security/advisories/GHSA-386x-qm73-rcw9).
+
+That includes a `prefix` or a `version`: the routes of such a mount move under it, so check their paths. If you declared the same thing in the mounting API to make up for it, remove it there, or it runs twice.
+
 ### Upgrading to >= 4.3.0
+
+#### `API.configure` raises once a `Grape::API::Instance` has mounted the API
+
+```ruby
+class Admin < Grape::API
+  given(configuration[:secure]) { http_basic { |user, password| ... } }
+
+  get(:secret) { ... }
+end
+
+class Root < Grape::API::Instance
+  mount Admin
+end
+
+Admin.configure { |config| config[:secure] = true } # raises Grape::Exceptions::ConfigureAfterInstanceMount
+```
+
+A class that inherits `Grape::API::Instance` keeps an API as it was when it mounted it, and records no setup to rebuild it from. A write to the API's configuration after that mount did not reach it, so `GET /secret` through `Root` answered `200` without credentials, while `Admin` served directly answered `401`. The write now raises `Grape::Exceptions::ConfigureAfterInstanceMount`, and the configuration keeps the values it had. A subclass of the API, and an API in between that a `Grape::API` mounts, count too. See [GHSA-65gq-6f99-pp43](https://github.com/ruby-grape/grape/security/advisories/GHSA-65gq-6f99-pp43).
+
+Write the configuration before the `Grape::API::Instance` mounts the API, or have the mounting class inherit from `Grape::API`, which rebuilds its mounts after a write.
+
+`config[:key] = value` raises whatever it sets, and also when the mount passes `with:`. A `configure` block that changes nothing does not raise. The error is a `StandardError`, not a `Grape::Exceptions::Base`, so Grape does not render it to a client.
+
+An `Instance` counts for as long as its mount of the API is alive. After `reset!`, or once nothing refers to the `Instance` any more, as after a reload, the write goes through when Ruby has collected the mount, which can take a moment.
+
+#### A compiled API follows a write to its configuration
+
+```ruby
+app = Admin.new # or Admin.compile!
+
+Admin.configure { |config| config[:secure] = true }
+
+run app # GET /secret: was 200, now 401
+```
+
+The object `API.new` or `API.compile!` returned kept serving the API as it was compiled, without what a later write to its configuration turned on. It now hands its requests to the API, as does the object of an API that mounts the one written. Its own router and routes stay as they were compiled. See [GHSA-65gq-6f99-pp43](https://github.com/ruby-grape/grape/security/advisories/GHSA-65gq-6f99-pp43).
+
+#### `API.instances` is no longer an Array
+
+`Grape::API.instances` returns a `Grape::Util::WeakList`, which does not keep an instance alive once the API that mounted it is gone. It is `Enumerable`, in the order the instances were built, and answers `size` and `last`. Call `to_a` for an Array.
 
 #### An API that declares XML needs the builder gem to compile
 

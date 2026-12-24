@@ -170,6 +170,58 @@ describe Grape::Validations::Validators::OneofValidator do
     end
   end
 
+  describe 'configuration inside a variant' do
+    let(:api) do
+      Class.new(Grape::API) do
+        format :json
+        params do
+          requires :pet, type: Hash, oneof: [
+            proc { requires :bark, type: String, values: configuration[:barks] },
+            proc do
+              requires :tail, type: Hash, oneof: [
+                proc { requires :wag, type: String, values: configuration[:wags] }
+              ]
+            end
+          ]
+        end
+        post('/') { params[:pet] }
+      end
+    end
+
+    def post_pet(pet)
+      post '/', { pet: }.to_json, 'CONTENT_TYPE' => 'application/json'
+      last_response.status
+    end
+
+    context 'when the API is configured' do
+      let(:app) do
+        api.configure do |config|
+          config[:barks] = %w[woof]
+          config[:wags] = %w[left]
+        end
+      end
+
+      it 'reads it in a variant' do
+        expect([post_pet(bark: 'woof'), post_pet(bark: 'meow')]).to eq [201, 400]
+      end
+
+      it 'reads it in a variant nested in a variant' do
+        expect([post_pet(tail: { wag: 'left' }), post_pet(tail: { wag: 'right' })]).to eq [201, 400]
+      end
+    end
+
+    context 'when the API is mounted with: a configuration' do
+      let(:app) do
+        mounted = api
+        Class.new(Grape::API) { mount mounted, with: { barks: %w[yip], wags: %w[right] } }
+      end
+
+      it 'reads the configuration of the mount in a variant' do
+        expect([post_pet(bark: 'yip'), post_pet(bark: 'woof'), post_pet(tail: { wag: 'right' })]).to eq [201, 400, 201]
+      end
+    end
+  end
+
   describe 'nested hash inside a variant' do
     let(:app) do
       Class.new(Grape::API) do
