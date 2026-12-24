@@ -29,7 +29,7 @@ module Grape
       MAPPING = {
         Grape::API::Boolean => DryTypes::Params::Bool,
         BigDecimal => DryTypes::Params::Decimal,
-        Numeric => DryTypes::Params::Integer | DryTypes::Params::Float | DryTypes::Params::Decimal,
+        Numeric => DryTypes::Params::Float | DryTypes::Params::Integer | DryTypes::Params::Decimal,
         TrueClass => DryTypes::Params::Bool.constrained(eql: true),
         FalseClass => DryTypes::Params::Bool.constrained(eql: false),
         String => DryTypes::Coercible::String
