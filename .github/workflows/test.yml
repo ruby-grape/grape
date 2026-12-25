@@ -82,12 +82,61 @@ jobs:
     - name: Run Tests (${{ matrix.specs }})
       run: "RUBYOPT='--enable=frozen-string-literal' bundle exec rspec ${{ matrix.specs }}"
 
+    # For the coverage job. Ruby 3.3 records some branches at other positions
+    # than later versions do. Combined, those would count as branches of their
+    # own, and as never run where only an integration job, on 4.0, runs them.
+    - name: Upload Coverage
+      if: matrix.ruby != '3.3'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: coverage-${{ strategy.job-index }}
+        path: coverage/.resultset.json
+        include-hidden-files: true
+        if-no-files-found: error
+        retention-days: 1
+
     - name: Coveralls
       uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329 # v2.3.8
       with:
         github-token: ${{ secrets.GITHUB_TOKEN }}
         flag-name: run-${{ matrix.ruby }}-${{ matrix.gemfile }}
         parallel: true
+
+  # No job covers everything by itself, as the integration jobs test what the
+  # main suite can't load. Coveralls combines them too, but it tells a line's
+  # branches apart by their order, which Ruby 3.3 records differently, so it can
+  # show 100% when a branch never ran.
+  coverage:
+    needs: test
+    # Also when a test job failed: GitHub counts a skipped check as passing.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+    - name: Set up Ruby
+      uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      with:
+        ruby-version: '4.0'
+        bundler-cache: true
+
+    - name: Download Coverage
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        pattern: coverage-*
+        path: resultsets
+
+    - name: Require 100% of Lines and Branches
+      run: |
+        bundle exec ruby -rsimplecov -e '
+          SimpleCov.collate(Dir["resultsets/*/.resultset.json"]) { minimum_coverage line: 100, branch: 100 }
+        '
+
+    - name: Point at What Never Ran
+      if: failure()
+      run: |
+        bundle exec simplecov uncovered --annotate github --criterion line
+        bundle exec simplecov uncovered --annotate github --criterion branch
 
   finish:
     needs: test
