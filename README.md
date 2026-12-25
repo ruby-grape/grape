@@ -1722,6 +1722,8 @@ params do
 end
 ```
 
+An Array or a Set is blank when it is empty, and also when one of its elements is, through nested Arrays and Sets: `type: Array[String], allow_blank: false` rejects `[]`, `[""]` and `["a", " "]`.
+
 #### `values`
 
 Parameters can be restricted to a specific set of values with the `:values` option.
