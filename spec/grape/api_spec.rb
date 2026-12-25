@@ -301,8 +301,8 @@ describe Grape::API do
       end
 
       it 'still answers in the format the path extension names' do
-        get '/hello.xml', {}, 'HTTP_ACCEPT' => 'application/vnd.test-v1+json'
-        expect(last_response.media_type).to eq('application/xml')
+        get '/hello.txt', {}, 'HTTP_ACCEPT' => 'application/vnd.test-v1+json'
+        expect(last_response.media_type).to eq('text/plain')
       end
 
       context 'when the API declares JSON and XML' do
@@ -1952,7 +1952,8 @@ describe Grape::API do
       expect(last_response.headers[Rack::CACHE_CONTROL]).to be_nil
     end
 
-    it 'sets content type for xml' do
+    it 'sets content type for xml when the API declares it' do
+      subject.content_type :xml, 'application/xml'
       subject.get('/hash') { { foo: 'bar' } }
       get '/hash.xml'
       expect(last_response).to have_attributes(status: 200, content_type: 'application/xml')
@@ -4191,19 +4192,22 @@ describe Grape::API do
       end
     end
 
-    if Object.const_defined? :MultiXml
-      context 'multi_xml' do
-        it "doesn't parse yaml" do
+    context 'when the API declares XML' do
+      before do
+        subject.content_type :xml, 'application/xml'
+        subject.content_type :txt, 'text/plain'
+      end
+
+      if Object.const_defined? :MultiXml
+        it "doesn't parse yaml with multi_xml" do
           subject.put :yaml do
             params[:tag]
           end
           put '/yaml', '<tag type="symbol">a123</tag>', 'CONTENT_TYPE' => 'application/xml'
           expect(last_response).to have_attributes(status: 400, body: 'Disallowed type attribute: "symbol"')
         end
-      end
-    else
-      context 'default xml parser' do
-        it 'parses symbols' do
+      else
+        it 'parses symbols with the default xml parser' do
           subject.put :yaml do
             params[:tag]
           end
@@ -4213,6 +4217,7 @@ describe Grape::API do
         end
       end
     end
+
     context 'none parser class' do
       before do
         subject.parser :json, nil
@@ -5892,7 +5897,12 @@ describe Grape::API do
     end
 
     context 'a negotiated format that cannot render the body' do
+      # XML first, so that axios's Accept header, whose */* ties with the
+      # media types it names, negotiates it.
       before do
+        subject.content_type :xml, 'application/xml'
+        subject.content_type :json, 'application/json'
+        subject.content_type :txt, 'text/plain'
         subject.get('/string') { 'example' }
       end
 

@@ -43,6 +43,8 @@ describe Grape::Middleware::Formatter do
     end
 
     context 'xml' do
+      subject { described_class.new(app, content_types: { xml: 'application/xml' }) }
+
       let(:body) { +'string' }
       let(:env) do
         { Rack::PATH_INFO => '/somewhere.xml', 'HTTP_ACCEPT' => 'application/json' }
@@ -136,8 +138,16 @@ describe Grape::Middleware::Formatter do
       end
     end
 
-    it 'uses the xml extension if one is provided' do
-      expect(format_negotiated(Rack::PATH_INFO => '/info.xml')).to eq(:xml)
+    it 'does not use the xml extension unless XML is declared' do
+      expect(format_negotiated(Rack::PATH_INFO => '/info.xml')).to eq(:txt)
+    end
+
+    context 'when XML is declared' do
+      subject { described_class.new(app, content_types: { xml: 'application/xml', txt: 'text/plain' }) }
+
+      it 'uses the xml extension if one is provided' do
+        expect(format_negotiated(Rack::PATH_INFO => '/info.xml')).to eq(:xml)
+      end
     end
 
     it 'uses the json extension if one is provided' do
@@ -205,6 +215,8 @@ describe Grape::Middleware::Formatter do
   end
 
   context 'accept header detection' do
+    subject { described_class.new(app, content_types: { xml: 'application/xml', json: 'application/json', txt: 'text/plain' }) }
+
     context 'when header contains invalid byte sequence' do
       it 'does not raise an exception' do
         expect { subject.call(Rack::PATH_INFO => '/info', 'HTTP_ACCEPT' => "Hello \x80") }.not_to raise_error
@@ -307,8 +319,8 @@ describe Grape::Middleware::Formatter do
       expect(headers[Rack::CONTENT_TYPE]).to eq('application/json')
     end
 
-    it 'is set for xml' do
-      _, headers, = subject.call(Rack::PATH_INFO => '/info.xml')
+    it 'is set for xml when XML is declared' do
+      _, headers, = described_class.new(app, content_types: { xml: 'application/xml' }).call(Rack::PATH_INFO => '/info.xml')
       expect(headers[Rack::CONTENT_TYPE]).to eq('application/xml')
     end
 
@@ -507,7 +519,7 @@ describe Grape::Middleware::Formatter do
           Rack::RACK_INPUT => io,
           'CONTENT_LENGTH' => io.length.to_s
         }
-        subject.call(env)
+        described_class.new(app, content_types: { xml: 'application/xml' }).call(env)
         if Object.const_defined? :MultiXml
           expect(env[Rack::RACK_REQUEST_FORM_HASH]['thing']['name']).to eq('Test')
         else

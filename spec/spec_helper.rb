@@ -23,6 +23,10 @@ Grape.config.warn_on_helper_overrides = true
 # Off for the suite: a spec that subscribes to Grape's notifications is tagged
 # +:instrumentation+, which turns them on for its examples.
 Grape.config.instrumentation = false
+# Grape 5.0's default content types, without XML: an example that serves XML
+# declares it. One that needs XML among the defaults sets this back to true,
+# silencing the deprecation it warns with.
+Grape.config.allow_undeclared_xml = false
 Grape::Util::Registry.include(Deregister)
 Rack::MockResponse.include(ParseJsonBody)
 
@@ -44,6 +48,13 @@ RSpec.configure do |config|
     example.run
   ensure
     Grape.config.instrumentation = false
+  end
+
+  config.around(:example, :allow_undeclared_xml) do |example|
+    Grape.config.allow_undeclared_xml = true
+    Grape.deprecator.silence { example.run }
+  ensure
+    Grape.config.allow_undeclared_xml = false
   end
 
   # Enable flags like --only-failures and --next-failure

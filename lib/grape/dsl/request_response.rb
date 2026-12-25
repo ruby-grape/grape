@@ -16,11 +16,13 @@ module Grape
       # A format no content type is registered for used to be assigned before
       # the check that rejects it, so a rescued call left the API formatting
       # with a format it had just refused, and no default error formatter.
+      # Without XML among the defaults (see Grape.config.allow_undeclared_xml),
+      # +format :xml+ still finds its media type in Grape's.
       def format(new_format = nil)
         return inheritable_setting.format if new_format.nil?
 
         symbolic_new_format = new_format.to_sym
-        content_type = content_types[symbolic_new_format]
+        content_type = content_types[symbolic_new_format] || Grape::ContentTypes::DEFAULTS[symbolic_new_format]
         raise Grape::Exceptions::MissingMimeType.new(new_format) unless content_type
 
         inheritable_setting.format = symbolic_new_format

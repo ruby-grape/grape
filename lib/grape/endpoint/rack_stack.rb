@@ -41,20 +41,48 @@ module Grape
         builder.to_app
       end
 
-      # XML is the one default format that needs a gem Grape does not depend
-      # on: its formatter calls ActiveSupport's +to_xml+, which loads builder.
-      # Without the gem, an XML response raises a LoadError, which no
-      # +rescue_from+ catches, and a browser's Accept header asks for XML. So
-      # an API that has XML only because it declared no content types stops
-      # offering it, and one that declared XML fails to compile rather than
-      # on its first XML response.
+      # XML needs a gem Grape does not depend on: its formatter calls
+      # ActiveSupport's +to_xml+, which loads builder. Without the gem, an XML
+      # response raises a LoadError, which no +rescue_from+ catches. So an API
+      # that declares XML fails to compile rather than on its first XML
+      # response, and one that declares no content types serves XML, while
+      # Grape.config.allow_undeclared_xml is true, only when it renders.
+      # Where XML is not served, +default_format :xml+ would answer 406 to
+      # every request that asks for no other format, so it raises instead.
       def served_content_types(setting, declared, formatters)
-        return declared if declared && !declared.key?(:xml)
-        return declared unless Grape::Formatter.formatter_for(:xml, formatters).equal?(Grape::Formatter::Xml)
-        return declared if Grape::Formatter::Xml.renders?
-        raise Grape::Exceptions::MissingXmlBuilder if declared || setting.default_format == :xml
+        return check_xml_builder(declared, formatters) if declared
+
+        allow_undeclared_xml = Grape.config[:allow_undeclared_xml]
+        return defaults_with_xml if allow_undeclared_xml && xml_renders?(formatters)
+        raise(allow_undeclared_xml ? Grape::Exceptions::MissingXmlBuilder : Grape::Exceptions::UndeclaredXml) if setting.default_format == :xml
 
         Grape::ContentTypes::DEFAULTS_WITHOUT_XML
+      end
+
+      def check_xml_builder(declared, formatters)
+        raise Grape::Exceptions::MissingXmlBuilder if declared.key?(:xml) && !xml_renders?(formatters)
+
+        declared
+      end
+
+      def xml_renders?(formatters)
+        !Grape::Formatter.formatter_for(:xml, formatters).equal?(Grape::Formatter::Xml) || Grape::Formatter::Xml.renders?
+      end
+
+      # Listed first, XML answers the Accept header of every browser and of
+      # axios, which end in +*/*+. Warns once, since each endpoint compiles its
+      # own stack. Drop the warning in 5.0, where the setting defaults to false
+      # and setting it to true opts in to XML.
+      def defaults_with_xml
+        unless @warned_undeclared_xml
+          @warned_undeclared_xml = true
+          Grape.deprecator.warn(
+            'An API that declares no content types serves XML, first among the defaults, so browsers and axios get XML. ' \
+            'Grape 5.0 drops XML from the default content types. To keep serving XML, declare the content types the API serves; ' \
+            'to stop now, set Grape.config.allow_undeclared_xml = false (see UPGRADING.md).'
+          )
+        end
+        Grape::ContentTypes::DEFAULTS
       end
 
       def use_error(stack, setting, scope, content_types)

@@ -54,6 +54,10 @@ en:
         relative_path: 'is not a valid relative path'
         same_as: 'is not the same as %{parameter}'
         undeclared: 'is not allowed'
+        undeclared_xml:
+          problem: 'default_format :xml names XML, which this API does not declare'
+          summary: 'With Grape.config.allow_undeclared_xml set to false, as from Grape 5.0, XML is not a default content type: an API serves it only when it declares it.'
+          resolution: 'declare it with format :xml or content_type :xml, ''application/xml'', or choose another default_format'
         unknown_auth_strategy: 'unknown auth strategy: %{strategy}'
         unknown_error_formatter: 'unknown error formatter: %{error_formatter_type}'
         unknown_options: 'unknown options: %{options}'
