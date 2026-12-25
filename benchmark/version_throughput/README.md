@@ -31,7 +31,7 @@ A single static route used to be the whole benchmark. That shape is the one a ro
 ruby benchmark/version_throughput/run.rb
 
 # bench exactly these versions again, released ones included
-GRAPE_VERSIONS="3.3.5,master" ruby benchmark/version_throughput/run.rb
+GRAPE_VERSIONS="3.3.9,master" ruby benchmark/version_throughput/run.rb
 
 # route-shape subset
 GRAPE_SCENARIOS="static,parameterized" ruby benchmark/version_throughput/run.rb
@@ -51,11 +51,11 @@ A released gem's numbers don't change between runs, so `run.rb` keeps every pass
 
 `RESULTS.md` has one section per route shape. Each section's table has a row per version, listed oldest to newest so it reads as a timeline:
 
-| Version | No JIT (i/s) | μs/req | vs prev | vs 3.3.5 | YJIT (i/s) | μs/req | vs prev | vs 3.3.5 | YJIT speedup | ZJIT (i/s) | μs/req | vs prev | vs 3.3.5 | ZJIT speedup |
+| Version | No JIT (i/s) | μs/req | vs prev | vs 3.3.9 | YJIT (i/s) | μs/req | vs prev | vs 3.3.9 | YJIT speedup | ZJIT (i/s) | μs/req | vs prev | vs 3.3.9 | ZJIT speedup |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | … | … | … | … | … | … | … | … | … | … | … | … | … | … | … |
 
-The two delta columns per pass are the point of the report: `vs prev` is the release-over-release change, `vs <first>` the cumulative change since the oldest version in that table (the header names it — `vs 3.3.5` with the default list). A one-line summary under each table restates first → last for every pass.
+The two delta columns per pass are the point of the report: `vs prev` is the release-over-release change, `vs <first>` the cumulative change since the oldest version in that table (the header names it — `vs 3.3.9` with the default list). A one-line summary under each table restates first → last for every pass.
 
 After the route shapes, a **Configuration** table lists, setting by setting, the `Grape.config` value each Grape version ran with, as `bench.rb` recorded it on each pass. A setting a version doesn't have shows `—`, and a note below the table says what a version without `instrumentation` still pays for. A pass stored before the configuration was recorded contributes none.
 
@@ -75,7 +75,7 @@ A JIT's columns are only emitted if the running Ruby can actually run it: `run.r
 - **`master` vs released gems is not apples-to-apples for code paths that changed.** If a refactor moved code between files, both numbers still measure the same `app.rb` request — that's the point — but interpret deltas as "end-to-end request cost" rather than per-method.
 - **A JIT's speedup is measured against the No JIT pass on the same row.** Every pass shares the same Ruby binary; only the JIT flag differs. Ruby refuses to boot with both `--yjit` and `--zjit`, so each JIT gets its own pass rather than being stacked.
 - **Deltas are computed per pass, on i/s.** A version that failed to bench is skipped as a reference, so `vs prev` always points at the closest version that actually produced a number — an `error:` row never breaks the chain.
-- **Cumulative deltas compound the noise floor.** Read `vs 3.3.5` for the shape of the trend, not as a precise figure.
+- **Cumulative deltas compound the noise floor.** Read `vs 3.3.9` for the shape of the trend, not as a precise figure.
 
 ## Why ZJIT trails YJIT
 
