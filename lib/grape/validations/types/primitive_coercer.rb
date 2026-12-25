@@ -50,11 +50,12 @@ module Grape
         # A value a Boolean or Numeric param already holds, though not an
         # instance of its type. A Numeric is coerced with Integer first (see
         # Grape::DryTypes), whose Kernel#Integer would turn a JSON body's 2.99
-        # into 2 (see #fractional?).
+        # into 2 (see #fractional?). Infinity and NaN count as fractional but
+        # are not kept: a JSON body's 1e400 is refused, as it is for an Integer.
         def kept?(val)
           return BOOLEAN_VALUES.include?(val) if @boolean
 
-          fractional?(val)
+          fractional?(val) && val.finite?
         end
 
         # This method maintains logic which was defined by Virtus. For example,
