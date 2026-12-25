@@ -251,14 +251,23 @@ describe Grape::Validations::Validators::CoerceValidator do
 
           it 'is kept as it is' do
             post '/numerics', { number: 2.99, numbers: [1, -0.5] }.to_json, headers
-            expect(last_response).to be_created
-            expect(last_response.body).to eq({ number: 2.99, numbers: [1, -0.5] }.to_json)
+            expect(last_response).to have_attributes(status: 201, parse_json_body: { 'number' => 2.99, 'numbers' => [1, -0.5] })
           end
 
           it 'is an Integer when the number is whole' do
             post '/numerics', { number: 1.0, numbers: [2.0] }.to_json, headers
-            expect(last_response).to be_created
-            expect(last_response.body).to eq({ number: 1, numbers: [2] }.to_json)
+            # The body as text: parsed, 1.0 would equal 1.
+            expect(last_response).to have_attributes(status: 201, body: { number: 1, numbers: [2] }.to_json)
+          end
+
+          it 'is refused when the number is too large for a Float' do
+            post '/numerics', '{"number":1e400}', headers
+            expect(last_response).to have_attributes(status: 400, parse_json_body: { 'error' => 'number is invalid' })
+          end
+
+          it 'is refused in an Array when the number is too large for a Float' do
+            post '/numerics', '{"numbers":[1,-1e400]}', headers
+            expect(last_response).to have_attributes(status: 400, parse_json_body: { 'error' => 'numbers is invalid' })
           end
         end
       end
