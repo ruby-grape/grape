@@ -3,6 +3,18 @@ Upgrading Grape
 
 ### Upgrading to >= 4.4.0
 
+#### `allow_blank: false` rejects a blank element of an Array or a Set
+
+```ruby
+params do
+  requires :tags, type: Array[String], allow_blank: false
+end
+```
+
+`allow_blank: false` looked at an Array or a Set as a whole, so only an empty one was rejected: `{"tags": [""]}` and `{"tags": ["a", " "]}` were accepted. Each element is now checked like a param of its own, through nested Arrays and Sets, and such a request is answered `400` with `tags is empty`. So is a form or a query string that sends an empty element, as in `tags[]=` or `tags[]=a&tags[]=`.
+
+A blank element is an empty or whitespace-only String, a `null`, or an empty Array or Set. That includes an element its type turns into `nil`, as `Array[Integer]` does an empty String. `false` and `0` are values. A Hash in a collection is passed over, even an empty one, as its members are params of their own: `[{"name": ""}, {}]` is accepted as before. If a collection may hold blank elements, drop `allow_blank: false`. `length: { min: 1 }` then rejects an empty collection, but not a `null` sent for the param.
+
 #### A param with `values` but no `type` is coerced to their class
 
 A param declared with `values:` or `except_values:` and no `type:` used to be left uncoerced, so a query string or form value stayed a String and never matched Integer, Symbol, Date or Boolean values. `values: 1..10` answered every such request with a 400, and `except_values: [0]` let `?x=0` through. Such a param is now coerced to the class its values share, and a bare `type: Array` to an Array of it, as if that type had been declared ([#3197](https://github.com/ruby-grape/grape/pull/3197)). Values that are Strings, of mixed classes, or given by a Proc leave the param as it was.

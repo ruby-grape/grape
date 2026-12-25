@@ -721,4 +721,86 @@ describe Grape::Validations::Validators::AllowBlankValidator do
       end
     end
   end
+
+  describe 'in a collection' do
+    let(:app) do
+      Class.new(Grape::API) do
+        format :json
+
+        params do
+          optional :strings, type: Array[String], allow_blank: false
+          optional :set, type: Set[String], allow_blank: false
+          optional :sets, type: Array[Set[String]], allow_blank: false
+          optional :numbers, type: Array[Integer], allow_blank: false
+          optional :objects, type: Array[JSON], allow_blank: false
+          optional :custom, type: Array[String], allow_blank: { value: false, message: 'has a blank' }
+          optional :paths, type: Array[Grape::API::RelativePath], allow_blank: false
+          optional :nested, type: Array[Array[String]], allow_blank: false
+          optional :flags, type: Array[Grape::API::Boolean], allow_blank: false
+          optional :bare, type: Array, allow_blank: false
+          optional :untyped, allow_blank: false
+          optional :allowed, type: Array[String], allow_blank: true
+          optional :items, type: Array, allow_blank: false do
+            optional :name, type: String
+          end
+        end
+        post('/') { params.to_h.transform_values(&:to_a) }
+      end
+    end
+
+    def post_json(body)
+      post '/', body.to_json, 'CONTENT_TYPE' => 'application/json'
+    end
+
+    {
+      strings: [[''], [' ', 'a']],
+      set: [[''], ['a', nil]],
+      sets: [[%w[a], []]],
+      numbers: [[1, '']],
+      paths: [['a', '']],
+      nested: [[['a', '']], [['a'], []]],
+      bare: [[''], [nil], [['']]],
+      untyped: [['']]
+    }.each do |name, values|
+      values.each do |value|
+        it "refuses #{value} for #{name}" do
+          post_json(name => value)
+          expect(last_response).to have_attributes(status: 400, parse_json_body: { 'error' => "#{name} is empty" })
+        end
+      end
+    end
+
+    {
+      strings: %w[a b],
+      set: %w[a b],
+      numbers: [0, 1],
+      # A Hash in a collection is passed over: its members are params of their own.
+      objects: [{ 'a' => '' }, {}],
+      custom: %w[a],
+      paths: %w[a b/c],
+      nested: [%w[a], %w[b c]],
+      flags: [false, true],
+      bare: ['a', 0, false],
+      untyped: %w[a],
+      allowed: ['', 'a'],
+      items: [{ 'name' => 'a' }, {}]
+    }.each do |name, value|
+      it "accepts #{value} for #{name}" do
+        post_json(name => value)
+        expect(last_response).to have_attributes(status: 201, parse_json_body: { name.to_s => value })
+      end
+    end
+
+    it 'answers with a custom message' do
+      post_json(custom: ['a', ''])
+      expect(last_response).to have_attributes(status: 400, parse_json_body: { 'error' => 'custom has a blank' })
+    end
+
+    ['strings[]=', 'strings[]=a&strings[]=', 'paths[]=', 'numbers[]=1&numbers[]='].each do |query|
+      it "refuses #{query} in a query string" do
+        post "/?#{query}"
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'error' => "#{query[/\w+/]} is empty" })
+      end
+    end
+  end
 end
