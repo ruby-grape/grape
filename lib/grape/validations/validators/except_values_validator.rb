@@ -28,7 +28,7 @@ module Grape
           return if excepts.nil?
 
           param_array = params[attr_name].nil? ? [nil] : Array.wrap(params[attr_name])
-          return if param_array.none? { |param| excepts.include?(param) }
+          return if param_array.none? { |param| ValuesList.holds?(excepts, param) }
 
           validation_error!(attr_name)
         end

@@ -105,12 +105,12 @@ module Grape
 
       # Whether one of +defaults+ is outside +values+, known now (see #fixed_values?).
       def any_outside?(defaults, values)
-        fixed_values?(values) && defaults.any? { |default| !values.include?(default) }
+        fixed_values?(values) && defaults.any? { |default| !ValuesList.holds?(values, default) }
       end
 
       # Whether one of +defaults+ is among +values+, known now (see #fixed_values?).
       def any_among?(defaults, values)
-        fixed_values?(values) && defaults.any? { |default| values.include?(default) }
+        fixed_values?(values) && defaults.any? { |default| ValuesList.holds?(values, default) }
       end
 
       # A +values+ or +except_values+ list known at definition time: given,
