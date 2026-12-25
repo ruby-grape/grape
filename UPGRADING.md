@@ -3,6 +3,14 @@ Upgrading Grape
 
 ### Upgrading to >= 4.4.0
 
+#### A param with `values` but no `type` is coerced to their class
+
+A param declared with `values:` or `except_values:` and no `type:` used to be left uncoerced, so a query string or form value stayed a String and never matched Integer, Symbol, Date or Boolean values. `values: 1..10` answered every such request with a 400, and `except_values: [0]` let `?x=0` through. Such a param is now coerced to the class its values share, and a bare `type: Array` to an Array of it, as if that type had been declared ([#3197](https://github.com/ruby-grape/grape/pull/3197)). Values that are Strings, of mixed classes, or given by a Proc leave the param as it was.
+
+A value that does not coerce is now rejected: a JSON `5.5` sent for `values: 1..10` used to pass, as `Range#include?` accepts it, and is now a 400. To accept a Float, declare `type: Float` with Float bounds, as in `values: 1.0..10.0`.
+
+The route's params also document the type now, so documentation generated from them, such as grape-swagger's, gives these params their class instead of a String.
+
 #### What an overridden DSL method declares reaches the API's mounts
 
 ```ruby

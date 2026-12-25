@@ -3,6 +3,7 @@
 #### Features
 
 * [#3147](https://github.com/ruby-grape/grape/pull/3147): Add a `Grape::API::RelativePath` parameter type that rejects paths leaving their directory - [@ericproulx](https://github.com/ericproulx).
+* [#3197](https://github.com/ruby-grape/grape/pull/3197): Coerce a param declared with `values` but no `type` to the class of its values - [@ericproulx](https://github.com/ericproulx).
 * [#3241](https://github.com/ruby-grape/grape/pull/3241): Fail CI when the jobs' combined line or branch coverage drops below 100% - [@ericproulx](https://github.com/ericproulx).
 * [#3244](https://github.com/ruby-grape/grape/pull/3244): Release 4.3 patches from `4-3-stable` with ruby-gem-release - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.
