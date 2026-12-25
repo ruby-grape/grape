@@ -1280,4 +1280,79 @@ describe Grape::Validations::Validators::ValuesValidator do
       end.to raise_error(ArgumentError, 'must supply type for coerce_with')
     end
   end
+
+  # Range#include? raises TypeError for such a Range unless its bounds are
+  # numbers or Times.
+  describe 'with a Range that has no beginning or no end' do
+    let(:app) do
+      Class.new(Grape::API) do
+        default_format :json
+
+        params do
+          optional :word, type: String, values: ('m'..)
+          optional :words, type: Array[String], values: (..'m')
+          optional :sym, type: Symbol, values: (:m..)
+          optional :day, type: Date, values: (Date.new(2026, 1, 1)..)
+          optional :moment, type: DateTime, values: (..DateTime.new(2026, 1, 1))
+          optional :lazy, type: String, values: -> { 'm'.. }
+          optional :count, type: Integer, values: (10..)
+          optional :untyped, values: (Date.new(2026, 1, 1)..)
+          optional :letter, type: String, values: 'a'..'f'
+        end
+        get { params.to_h.transform_values(&:to_s) }
+      end
+    end
+
+    {
+      'word=z' => { 'word' => 'z' },
+      'words[]=a&words[]=m' => { 'words' => '["a", "m"]' },
+      'sym=z' => { 'sym' => 'z' },
+      'day=2026-06-01' => { 'day' => '2026-06-01' },
+      'moment=2025-06-01T00:00:00%2B00:00' => { 'moment' => '2025-06-01T00:00:00+00:00' },
+      'lazy=z' => { 'lazy' => 'z' },
+      'count=15' => { 'count' => '15' },
+      'untyped=2026-06-01' => { 'untyped' => '2026-06-01' },
+      'letter=b' => { 'letter' => 'b' }
+    }.each do |query, expected|
+      it "accepts #{query}" do
+        get "/?#{query}"
+        expect(last_response).to have_attributes(status: 200, parse_json_body: expected)
+      end
+    end
+
+    %w[word=a words[]=a&words[]=z sym=a day=2025-06-01 moment=2026-06-01T00:00:00%2B00:00 lazy=a count=5 untyped=2025-06-01].each do |query|
+      it "refuses #{query}" do
+        get "/?#{query}"
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'error' => "#{query[/\w+/]} does not have a valid value" })
+      end
+    end
+
+    it 'refuses a default outside the Range when the API is defined' do
+      expect do
+        Class.new(Grape::API) { params { optional :word, type: String, values: ('m'..), default: 'a' } }
+      end.to raise_error(Grape::Exceptions::IncompatibleOptionValues)
+    end
+
+    # Such a Range covers 'bb', as it sorts between the bounds, but doesn't include it.
+    it 'still asks a Range with both bounds whether it includes the value' do
+      get '/?letter=bb'
+      expect(last_response).to have_attributes(status: 400, parse_json_body: { 'error' => 'letter does not have a valid value' })
+    end
+
+    context 'with a default' do
+      let(:app) do
+        Class.new(Grape::API) do
+          default_format :json
+
+          params { optional :word, type: String, values: ('m'..), default: 'n' }
+          get { params.to_h }
+        end
+      end
+
+      it 'fills it in' do
+        get '/'
+        expect(last_response).to have_attributes(status: 200, parse_json_body: { 'word' => 'n' })
+      end
+    end
+  end
 end

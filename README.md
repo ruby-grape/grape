@@ -1744,7 +1744,7 @@ params do
 end
 ```
 
-Endless and beginless ranges are also supported.
+Endless and beginless ranges are also supported. Such a range is asked with `Range#cover?`, so it can hold Strings, Symbols or Dates as well as numbers: `values: ('m'..)` accepts every String that sorts from `'m'` on.
 
 ```ruby
 params do

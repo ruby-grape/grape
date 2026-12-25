@@ -64,9 +64,9 @@ module Grape
 
           values = @values_call ? @values_call.call : @values
           return true if values.nil?
-          return val.all? { |param| values.include?(param) } if val.is_a?(Array)
+          return val.all? { |param| ValuesList.holds?(values, param) } if val.is_a?(Array)
 
-          values.include?(val)
+          ValuesList.holds?(values, val)
         end
 
         def predicate_holds?(val, attr_name)

@@ -318,4 +318,49 @@ describe Grape::Validations::Validators::ExceptValuesValidator do
       end
     end
   end
+
+  # Range#include? raises TypeError for such a Range unless its bounds are
+  # numbers or Times.
+  describe 'with a Range that has no beginning or no end' do
+    let(:app) do
+      Class.new(Grape::API) do
+        default_format :json
+
+        params do
+          optional :word, type: String, except_values: ('m'..)
+          optional :words, type: Array[String], except_values: (..'m')
+          optional :day, type: Date, except_values: (Date.new(2026, 1, 1)..)
+          optional :lazy, type: String, except_values: -> { 'm'.. }
+          optional :count, type: Integer, except_values: (10..)
+        end
+        get { params.to_h.transform_values(&:to_s) }
+      end
+    end
+
+    {
+      'word=a' => { 'word' => 'a' },
+      'words[]=n&words[]=z' => { 'words' => '["n", "z"]' },
+      'day=2025-06-01' => { 'day' => '2025-06-01' },
+      'lazy=a' => { 'lazy' => 'a' },
+      'count=5' => { 'count' => '5' }
+    }.each do |query, expected|
+      it "accepts #{query}" do
+        get "/?#{query}"
+        expect(last_response).to have_attributes(status: 200, parse_json_body: expected)
+      end
+    end
+
+    %w[word=z words[]=n&words[]=a day=2026-06-01 lazy=z count=15].each do |query|
+      it "refuses #{query}" do
+        get "/?#{query}"
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'error' => "#{query[/\w+/]} has a value not allowed" })
+      end
+    end
+
+    it 'refuses a default in the Range when the API is defined' do
+      expect do
+        Class.new(Grape::API) { params { optional :word, type: String, except_values: ('m'..), default: 'z' } }
+      end.to raise_error(Grape::Exceptions::IncompatibleOptionValues)
+    end
+  end
 end
