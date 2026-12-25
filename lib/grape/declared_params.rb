@@ -21,11 +21,8 @@ module Grape
     # it was not passed (nil when its type has none), the +scope+ that
     # declared it, whose +given+ +evaluate_given+ asks about, and whether
     # +declared+ merges it with an earlier declaration filed under its key
-    # (+repeated_key+): only when it and every earlier declaration filed
-    # under its key came from a +given+ block, declare children, and
-    # declare children in the same shape all the way down -- the one case
-    # where merging replaces filing the later value over the earlier.
-    Param = Data.define(:name, :key, :string_key, :children, :empty_value, :scope, :repeated_key)
+    # (+merged+, see Compiler#mark_merged_params).
+    Param = Data.define(:name, :key, :string_key, :children, :empty_value, :scope, :merged)
 
     EMPTY_HASH = {}.freeze
     EMPTY_ARRAY = [].freeze
@@ -67,7 +64,7 @@ module Grape
       # @param attrs [Array<Validations::ParamsScope::Attr>]
       # @return [Array<Param>]
       def call(attrs)
-        mark_repeated_keys(attrs.flat_map(&@compiled))
+        mark_merged_params(attrs.flat_map(&@compiled))
       end
 
       private
@@ -93,39 +90,26 @@ module Grape
           # with one, and an API compiles unmounted too.
           key: key.respond_to?(:to_sym) ? key.to_sym : key,
           string_key: -key.to_s,
-          children: children && mark_repeated_keys(children.flat_map { |child| compile(child, full_name, path) }),
+          children: children && mark_merged_params(children.flat_map { |child| compile(child, full_name, path) }),
           empty_value: empty_value_for(full_name),
           scope:,
-          repeated_key: false
+          merged: false
         )
       end
 
-      # Marks every param after the first that +declared+ merges with the
-      # value an earlier param in the same list filed under its key, so it
-      # can skip asking the result hash -- usually indifferent-access,
-      # which converts the key again -- whether the key is already there.
-      # The merge is the union of what +given+ blocks kept of one param
-      # (#1641), so a param is marked only when it and every earlier param
-      # filing under its key come from a +given+ block (their scopes are
-      # not +independent?+), declare children, and declare children in the
-      # same shape (#same_shape?). Every earlier must qualify, not only
-      # the nearest: with +evaluate_given:+ a nearer +given+ may be
-      # skipped for a request, leaving an older declaration's value in the
-      # memo for this param to merge with, and +merge_values+ recurses
-      # into every shared key, so a child one declaration kept raw and
-      # another filtered would merge the raw Hash into the filtered one.
-      # Every other repeat is filed over the earlier value, as it always
-      # was: declarations outside +given+ keep last-wins, and so does a
-      # declaration without children next to one with. A param marked
-      # here still asks the hash, since an earlier declaration may have
-      # been skipped for that request.
+      # Marks each param +declared+ merges with what earlier params in the
+      # list filed under its key: the union of what +given+ blocks kept of
+      # one param (#1641). A param is marked only when it and every earlier
+      # one of its key come from a +given+ block (their scopes are not
+      # +independent?+), declare children, and agree on which children have
+      # children, all the way down. Every earlier one counts, since with
+      # +evaluate_given:+ a nearer +given+ may be skipped, and a child one
+      # declaration kept raw would leak its undeclared keys into another's
+      # filtered Hash. Any other repeat keeps the last value.
       #
-      # A list with no mergeable repeat is returned as it came in, frozen. A
-      # tracking hash and a mapped copy cost allocations on every list an
-      # endpoint compiles, repeat or not, and Duel counts them. Comparing
-      # each param against the ones before it allocates nothing, so only a
-      # list with a mergeable repeat pays for the marked copy built here.
-      def mark_repeated_keys(params)
+      # A list with nothing to mark is returned as it came in, so it
+      # allocates nothing.
+      def mark_merged_params(params)
         return params.freeze if params.size < 2
 
         marked = nil
@@ -133,20 +117,15 @@ module Grape
         while index < params.size
           if mergeable_with_earlier?(params, index)
             marked ||= params.dup
-            marked[index] = params[index].with(repeated_key: true)
+            marked[index] = params[index].with(merged: true)
           end
           index += 1
         end
         (marked || params).freeze
       end
 
-      # Whether this param merges with the values earlier params filed
-      # under its key (see #mark_repeated_keys). Keys are compared by
-      # +string_key+ with +eql?+ alone: it covers both spellings of a
-      # key -- a Symbol name and its String +as:+ rename file under one
-      # entry, and their +string_key+s are different objects in
-      # different encodings -- and it needs no +equal?+ beside it, since
-      # +String#eql?+ answers true for the same object.
+      # +eql?+ on +string_key+ also matches a Symbol name with a String
+      # +as:+ rename of it.
       def mergeable_with_earlier?(params, index)
         param = params[index]
         return false unless param.children && !param.scope.independent?
@@ -166,20 +145,10 @@ module Grape
         found
       end
 
-      # Whether one earlier declaration of the same key qualifies for
-      # the merge (see #mark_repeated_keys): from a +given+ block, with
-      # children in the same shape as this param's.
       def earlier_shapes_agree?(earlier, param)
         earlier.children && !earlier.scope.independent? && same_shape?(earlier.children, param.children)
       end
 
-      # Whether the children two declarations share agree all the way
-      # down: a child key both declare has children in both or in
-      # neither, recursively. A child key only one declares does not
-      # disagree -- the merge keeps what that declaration kept of it
-      # (the #1641 union), and only a key both declare is merged into,
-      # where one side keeping it raw would leak its undeclared keys
-      # into the other side's filtered Hash.
       def same_shape?(earlier_children, children)
         child_index = 0
         while child_index < children.size
@@ -190,8 +159,6 @@ module Grape
         true
       end
 
-      # Whether +child+ agrees with every earlier child declared under
-      # its key: children in both or in neither, recursively.
       def child_agrees_with_earlier?(earlier_children, child)
         earlier_index = 0
         while earlier_index < earlier_children.size

@@ -1569,6 +1569,121 @@ describe Grape::Validations::ParamsScope do
         end
       end
 
+      context 'merging what given blocks declared, shape by shape' do
+        before { subject.format :json }
+
+        def post_json(body)
+          post '/data', body.to_json, 'CONTENT_TYPE' => 'application/json'
+        end
+
+        context 'an array parameter declared with different children in two given blocks' do
+          before do
+            subject.params do
+              requires :kind, type: String
+              given kind: ->(v) { v == 'a' } do
+                optional :items, type: Array do
+                  optional :a
+                  optional :tags, type: Array[Integer]
+                end
+              end
+              given kind: ->(v) { v == 'b' } do
+                optional :items, type: Array do
+                  optional :b
+                  optional :tags, type: Array[Integer]
+                end
+              end
+            end
+            subject.post('/data') { declared(params) }
+          end
+
+          it 'merges the declarations element by element' do
+            post_json(kind: 'a', items: [{ a: 1, tags: [1, 2], admin: true }, { b: 2 }])
+            expect(last_response).to have_attributes(
+              status: 201,
+              parse_json_body: { 'kind' => 'a', 'items' => [{ 'a' => 1, 'tags' => [1, 2], 'b' => nil }, { 'a' => nil, 'tags' => [], 'b' => 2 }] }
+            )
+          end
+        end
+
+        context 'two array parameters renamed to the same key in two given blocks' do
+          before do
+            subject.params do
+              requires :kind, type: String
+              given kind: ->(v) { v == 'a' } do
+                optional :first, type: Array, as: :items do
+                  optional :a
+                end
+              end
+              given kind: ->(v) { v == 'b' } do
+                optional :second, type: Array, as: :items do
+                  optional :b
+                end
+              end
+            end
+            subject.post('/data') { declared(params) }
+          end
+
+          it 'keeps the last one when their lengths differ' do
+            post_json(kind: 'b', first: [{ a: 1 }, { a: 2 }], second: [{ b: 3 }])
+            expect(last_response).to have_attributes(status: 201, parse_json_body: { 'kind' => 'b', 'items' => [{ 'b' => 3 }] })
+          end
+        end
+
+        context 'two nested parameters renamed to the same key in two given blocks' do
+          before do
+            subject.params do
+              requires :kind, type: String
+              given kind: ->(v) { v == 'a' } do
+                optional :data, type: Hash do
+                  optional :first, as: :value
+                end
+              end
+              given kind: ->(v) { v == 'b' } do
+                optional :data, type: Hash do
+                  optional :second, as: :value
+                end
+              end
+            end
+            subject.post('/data') { declared(params) }
+          end
+
+          it 'keeps the last one' do
+            post_json(kind: 'b', data: { first: 1, second: 2 })
+            expect(last_response).to have_attributes(status: 201, parse_json_body: { 'kind' => 'b', 'data' => { 'value' => 2 } })
+          end
+        end
+
+        context 'a parameter two levels down declared without a block in one given block and with children in another' do
+          before do
+            subject.params do
+              requires :kind, type: String
+              given kind: ->(v) { v == 'a' } do
+                optional :data, type: Hash do
+                  optional :meta, type: Hash do
+                    optional :owner, type: Hash
+                  end
+                end
+              end
+              given kind: ->(v) { v == 'b' } do
+                optional :data, type: Hash do
+                  optional :meta, type: Hash do
+                    optional :owner, type: Hash do
+                      optional :name
+                    end
+                  end
+                end
+              end
+            end
+            subject.post('/data') { declared(params) }
+          end
+
+          it 'keeps only what the last declaration kept' do
+            post_json(kind: 'b', data: { meta: { owner: { name: 'n', admin: true } } })
+            expect(last_response).to have_attributes(status: 201, parse_json_body: { 'kind' => 'b', 'data' => { 'meta' => { 'owner' => { 'name' => 'n' } } } })
+          end
+        end
+      end
+
       context 'the same hash parameter declared under two given blocks' do
         before do
           subject.params do

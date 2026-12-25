@@ -47,18 +47,14 @@ module Grape
       end
     end
 
-    # Files one param's value: merged with the value an earlier declaration
-    # filed under the same key (see #merge_values) when this param repeats
-    # that key and the earlier filing is here for this request, filed plain
-    # otherwise. A param that repeats no key cannot already be in the memo,
-    # whose only entries are this list's earlier filings, so the memo is
-    # asked only for a repeated one -- asking costs a key conversion on
-    # the indifferent-access hash every param goes through, and a repeated
-    # one's earlier declaration may have been skipped for this request.
+    # Files one param's value, merged with what is already under its key when
+    # the param is marked for that (see DeclaredParams). Only a marked one
+    # asks the memo, which costs a key conversion, and its earlier
+    # declaration may have been skipped for this request.
     def file_value(memo, declared_param, passed_params)
       key = @stringify ? declared_param.string_key : declared_param.key
       value = declared_value(passed_params[declared_param.name], declared_param, passed_params)
-      memo[key] = declared_param.repeated_key && memo.key?(key) ? merge_values(memo[key], value) : value
+      memo[key] = declared_param.merged && memo.key?(key) ? merge_values(memo[key], value) : value
     end
 
     # The same param declared more than once -- under two different +given+
