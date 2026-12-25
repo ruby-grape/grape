@@ -82,7 +82,7 @@ module Grape
       # +call+, +change!+ and +routes+ are written out below, and what compiles
       # or serves the API goes to {.served_instance}.
       def_delegators :base_instance,
-                     :base, :base=, :base_instance?, :mounted_in, :mounted_in=, :refresh_superclass_settings, :reset!, :top_level_setting
+                     :base, :base=, :base_instance?, :mounted_in, :mounted_in=, :refresh_superclass_settings, :reset!, :retire_compiled!, :top_level_setting
       def_delegators :served_instance, :compile!, :eager_load!, :recognize_path
 
       # {.served_instance} is built under the compile lock. A build compiles and
@@ -485,7 +485,6 @@ module Grape
       # that, no mount has what it declares.
       def method_missing(name, *args, **kwargs, &block)
         return super unless respond_to_missing?(name, false)
-        return base_instance.public_send(name, *args, **kwargs, &block) if NON_OVERRIDABLE.include?(name)
 
         record_call(name, args, kwargs, block)
       end

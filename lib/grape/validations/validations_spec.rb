@@ -44,6 +44,7 @@ module Grape
         @raw = raw
         @coerce_type, @coerce_message, @coerce_method = parse_coerce(raw)
         read_values(raw)
+        @coerce_type = with_values_class(raw, @coerce_type)
         @presence_options = raw[:presence]
         read_shared_opts(raw)
 
@@ -85,9 +86,10 @@ module Grape
       # callers no longer have to remember to invoke these separately.
       #
       # NB. +@guessed_coerce_type+ is used only for this check, never for
-      # +coerce_options+ — a bare +type: Array+ combined with scalar
-      # +values:+ must still coerce to +Array+ at runtime (only the elements
-      # are scalar), so the real +@coerce_type+ is never overwritten by it.
+      # +coerce_options+ — a bare +type: Array+ whose +values:+ are Strings,
+      # or of mixed classes, must still coerce to a plain +Array+ at runtime
+      # (only the elements are scalar), so the real +@coerce_type+ is never
+      # overwritten by it (see #with_values_class for the values it is).
       def validate!
         check_incompatible_option_values(@default, @values, @except_values)
         validate_value_coercion(@guessed_coerce_type, @values, @except_values)
@@ -172,6 +174,43 @@ module Grape
       # matches nothing under +===+.
       def declared_coerce_type
         @coerce_type.is_a?(Types::VariantCollectionCoercer) ? @coerce_type.types : @coerce_type
+      end
+
+      # Without a type, a query or form value stays a String, which is never
+      # among Integers, Symbols or Dates: +values: 1..10+ would turn every such
+      # request away, and +except_values: [0]+ would let +?x=0+ through. So
+      # the param is coerced to the one class its fixed values share, and the
+      # elements of a bare Array are. Not to String, which they already are,
+      # and not when the values are mixed or come from a Proc. A +coerce_with+
+      # still needs its type (see ParamsScope#check_coerce_with).
+      def with_values_class(raw, coerce_type)
+        return coerce_type if raw.key?(:coerce_with)
+        return values_class if coerce_type.nil?
+        return coerce_type unless coerce_type == Array
+
+        element_type = values_class
+        element_type ? Array[element_type] : coerce_type
+      end
+
+      # The one class Grape coerces Strings to that every fixed +values+ and
+      # +except_values+ element shares, true and false being Boolean.
+      def values_class
+        classes = [@values, @except_values].flat_map { |values| known_values(values) }.map do |value|
+          Grape::API::Boolean.parsed?(value) ? Grape::API::Boolean : value.class
+        end.uniq
+        return unless classes.one?
+
+        type = classes.first
+        type if type != String && Types.primitive?(type)
+      end
+
+      # The values of a fixed list that tell its class: a Range's bounds, but
+      # not the nil that leaves one open.
+      def known_values(values)
+        return [values.begin, values.end].compact if values.is_a?(Range)
+        return values.to_a if fixed_values?(values) && values.is_a?(Enumerable)
+
+        []
       end
 
       def guess_coerce_type(coerce_type, *values_list)

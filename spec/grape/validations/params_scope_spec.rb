@@ -168,7 +168,10 @@ describe Grape::Validations::ParamsScope do
     # the next one.
     it 'takes the member type from except_values when values is empty' do
       expect do
-        subject.params { requires :numbers, type: Array, values: [], except_values: [1, 2] }
+        subject.params do
+          requires :numbers, type: Array, values: [], except_values: [1, 2]
+          requires :letters, type: Array, values: [], except_values: %w[a b]
+        end
       end.not_to raise_error
     end
 

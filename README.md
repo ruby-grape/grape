@@ -1347,6 +1347,7 @@ The following are all valid types, supported out of the box by Grape:
 * Symbol
 * Rack::Multipart::UploadedFile (alias `File`)
 * JSON
+* Grape::API::RelativePath (see [Relative Path Parameters](#relative-path-parameters))
 
 ### Custom Types and Coercions
 
@@ -1440,6 +1441,35 @@ end
 ```
 
 Grape closes and deletes the tempfiles of an upload once the response is closed, or once an exception escapes the API, as Rails does. To keep an uploaded file, copy or move it before the response is closed.
+
+### Relative Path Parameters
+
+A parameter that names a file under a directory of the API's choosing can be declared with `type: Grape::API::RelativePath`, so that joining it onto that directory cannot reach outside it.
+
+```ruby
+params do
+  requires :filename, type: Grape::API::RelativePath
+end
+get :download do
+  File.read(File.join(UPLOADS_DIR, params[:filename]))
+end
+```
+
+`GET /download?filename=docs/report.pdf` reads that file under `UPLOADS_DIR`. In the path of a route, as in `get 'uploads/:filename'`, a name with a dot or a slash needs a requirement that admits them (see [Dots in a path segment](#dots-in-a-path-segment)).
+
+It rejects a path that:
+
+* is absolute: it starts with `/`, `\`, a drive letter or the scheme of a URL, as in `/etc/passwd`, `C:/Windows` or `https://example.com`;
+* starts with `~`, which `File.expand_path` reads as a home directory;
+* has a `.` or `..` segment, as in `../secrets` or `a/./b`;
+* holds a control character, such as a newline or a NUL byte;
+* holds bytes that are not UTF-8.
+
+A backslash counts as a separator as well as a slash, so `..\secrets` is rejected too. A parameter is percent-decoded once on its way in, and a service it is handed on to can decode it again: the path is checked as it reads after up to five more decodings, so `%2e%2e%2fsecrets` is rejected like `../secrets`, and so is a path still encoded after that. A path that passes reaches the endpoint as it was sent, a String.
+
+`Array[Grape::API::RelativePath]` and `Set[Grape::API::RelativePath]` check each element. A value that is not a String, such as a Hash in a JSON body, is rejected. `null` and an empty String pass: use `allow_blank: false` to reject those. With `coerce_with`, the path is checked as that method returns it.
+
+The type reads the path as text. It does not look at the file system, so a symbolic link inside the directory can still lead outside it. Nor is the path ready to go in a URL, where `?`, `#` and `:` have a meaning of their own: percent-encode each of its segments first. And it accepts any other name, whether it holds an invisible or right-to-left character or means something else to Windows, as `CON` and `report.pdf::$DATA` do.
 
 ### First-Class `JSON` Types
 
@@ -1714,7 +1744,7 @@ params do
 end
 ```
 
-Endless ranges are also supported, but they require that the type be provided.
+Endless and beginless ranges are also supported.
 
 ```ruby
 params do
@@ -1723,12 +1753,21 @@ params do
 end
 ```
 
-Note that *both* range endpoints have to be a `#kind_of?` your `:type` option (if you don't supply the `:type` option, it will be guessed to be equal to the class of the range's first endpoint). So the following is invalid:
+Note that *both* range endpoints have to be a `#kind_of?` your `:type` option. So the following is invalid:
 
 ```ruby
 params do
-  requires :invalid1, type: Float, values: 0..10 # 0.kind_of?(Float) => false
-  optional :invalid2, values: 0..10.0 # 10.0.kind_of?(0.class) => false
+  requires :invalid, type: Float, values: 0..10 # 0.kind_of?(Float) => false
+end
+```
+
+Without a `:type`, a parameter is coerced to the class its `:values` and `:except_values` share, so that a query string or form value matches them as it would with that `:type`. The class can be Integer, Float, BigDecimal, Date, DateTime, Time or Symbol, or Boolean for `true` and `false`. A bare `type: Array` is coerced to an Array of that class. Values that are Strings, of mixed classes, or given by a Proc leave the parameter as it is: give those a `:type`.
+
+```ruby
+params do
+  optional :threshold, values: 1..1_000_000  # as type: Integer
+  optional :sort, values: %i[asc desc]       # as type: Symbol
+  optional :ids, type: Array, values: 1..100 # as type: Array[Integer]
 end
 ```
 
@@ -1790,7 +1829,7 @@ With `requires`, blank values are already rejected: `requires` enforces presence
 
 Parameters can be restricted from having a specific set of values with the `:except_values` option.
 
-The `except_values` validator behaves similarly to the `values` validator in that it accepts either an Array, a Range (including open/beginless/endless ranges), or a Proc.  Unlike the `values` validator, however, `except_values` only accepts Procs with arity zero.
+The `except_values` validator behaves similarly to the `values` validator in that it accepts either an Array, a Range (including open/beginless/endless ranges), or a Proc.  Unlike the `values` validator, however, `except_values` only accepts Procs with arity zero. Without a `:type`, a parameter is coerced to the class of its `:except_values`, as with [`:values`](#values), so `?port=0` is rejected by `except_values: [0]`.
 
 ```ruby
 params do

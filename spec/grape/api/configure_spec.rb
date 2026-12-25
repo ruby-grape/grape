@@ -420,6 +420,13 @@ describe Grape::API do
       expect(status_of(held)).to eq 401
     end
 
+    it 'applies a write, but not to an object the application froze' do
+      held = secured.compile!.freeze
+      write_secure
+
+      expect([status_of(secured), status_of(held)]).to eq [401, 200]
+    end
+
     it 'serves an API whose own call runs the object new returned' do
       api = Class.new(described_class) do
         get(:secret) { 'secret' }
