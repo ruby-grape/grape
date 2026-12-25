@@ -1729,6 +1729,52 @@ describe Grape::Validations::ParamsScope do
         end
       end
 
+      context 'the same hash parameter declared under a given block through a with group' do
+        before do
+          subject.params do
+            requires :kind, type: String
+            given kind: ->(val) { val == 'a' } do
+              with type: Hash do
+                optional :data do
+                  optional :a, type: Integer
+                end
+              end
+            end
+            given kind: ->(val) { val == 'b' } do
+              optional :data, type: Hash do
+                optional :b, type: String
+              end
+            end
+          end
+          subject.post('/data') do
+            {
+              plain: declared(params),
+              present: declared(params, include_missing: false),
+              evaluated: declared(params, evaluate_given: true),
+              evaluated_present: declared(params, evaluate_given: true, include_missing: false)
+            }.to_json
+          end
+        end
+
+        it 'keeps only the matching given block when the given in the with group does not match' do
+          post '/data', { kind: 'b', data: { a: 1, b: 'two' } }.to_json, 'CONTENT_TYPE' => 'application/json'
+          expect(last_response.parse_json_body['evaluated']).to eq('kind' => 'b', 'data' => { 'b' => 'two' })
+          expect(last_response.parse_json_body['evaluated_present']).to eq('kind' => 'b', 'data' => { 'b' => 'two' })
+        end
+
+        it 'keeps only the matching given block when the given in the with group matches' do
+          post '/data', { kind: 'a', data: { a: 1, b: 'two' } }.to_json, 'CONTENT_TYPE' => 'application/json'
+          expect(last_response.parse_json_body['evaluated']).to eq('kind' => 'a', 'data' => { 'a' => 1 })
+          expect(last_response.parse_json_body['evaluated_present']).to eq('kind' => 'a', 'data' => { 'a' => 1 })
+        end
+
+        it 'still merges both declarations when given is not evaluated' do
+          post '/data', { kind: 'a', data: { a: 1, b: 'two' } }.to_json, 'CONTENT_TYPE' => 'application/json'
+          expect(last_response.parse_json_body['plain']).to eq('kind' => 'a', 'data' => { 'a' => 1, 'b' => 'two' })
+          expect(last_response.parse_json_body['present']).to eq('kind' => 'a', 'data' => { 'a' => 1, 'b' => 'two' })
+        end
+      end
+
       context 'the same hash parameter declared twice outside given blocks' do
         before do
           subject.namespace :filtered do

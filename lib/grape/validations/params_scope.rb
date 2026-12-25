@@ -170,11 +170,13 @@ module Grape
         meets_hash_dependency?(params)
       end
 
+      # A lateral scope, such as a +with+ group, may sit under a +given+ and
+      # has no dependency of its own, so ask the parent chain first.
       def attr_meets_dependency?(params)
-        return true unless @dependent_on
-        return false if @parent && !@parent.attr_meets_dependency?(params)
+        return true unless lateral?
+        return false unless @parent.attr_meets_dependency?(params)
 
-        meets_hash_dependency?(params)
+        !@dependent_on || meets_hash_dependency?(params)
       end
 
       def meets_hash_dependency?(params)
