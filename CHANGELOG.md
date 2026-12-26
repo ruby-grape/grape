@@ -17,6 +17,7 @@
 * [#3246](https://github.com/ruby-grape/grape/pull/3246): Add the 2026-12-22 patch release notes to the changelog - [@ericproulx](https://github.com/ericproulx).
 * [#3260](https://github.com/ruby-grape/grape/pull/3260): Update the `ruby/setup-ruby` action to 1.351.0 - [@dblock](https://github.com/dblock).
 * [#3261](https://github.com/ruby-grape/grape/pull/3261): Upgrade ruby-gem-release to 0.12.0 - [@dblock](https://github.com/dblock).
+* [#3262](https://github.com/ruby-grape/grape/pull/3262): Upgrade Duel to 0.5.0 - [@dblock](https://github.com/dblock).
 * Your contribution here.
 
 ### 4.3.1 (2026-12-22)

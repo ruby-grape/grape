@@ -31,7 +31,7 @@ permissions: {}
 jobs:
   comment:
     # At the commit Duel's release was tagged at, as a tag can be moved.
-    uses: sferik/duel-ruby/.github/workflows/duel-comment.yml@fca7cbef433e3d4fa976e1d889bfef14568938cb # v0.4.0
+    uses: sferik/duel-ruby/.github/workflows/duel-comment.yml@ac6e812f1ddf3dfd4fedc4fa1356401a0f5e68b8 # v0.5.0
     permissions:
       actions: write # to get the report from the Perf run, and run its Duel job again
       pull-requests: write # to comment on the pull request with the report
