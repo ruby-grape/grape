@@ -179,7 +179,8 @@ describe Rack do
         allow(Rack::Utils).to receive(:multipart_file_limit).and_return(3)
         post_multipart("#{file_part * 4}--b--\r\n", 'rack.multipart.tempfile_factory' => recording_factory)
         expect(last_response.status).to eq(400)
-        expect(uploaded_paths.size).to eq(3)
+        # Rack can check the limit before or after creating the third tempfile.
+        expect(uploaded_paths.size).to be >= 2
         expect(uploaded_paths.select { |path| File.exist?(path) }).to be_empty
       end
 

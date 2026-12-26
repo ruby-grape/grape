@@ -20,7 +20,7 @@
 #   ruby benchmark/version_throughput/run.rb
 #
 # To bench exactly these versions again, released ones included:
-#   GRAPE_VERSIONS="3.3.5,4.1.0,master" ruby benchmark/version_throughput/run.rb
+#   GRAPE_VERSIONS="3.3.9,4.3.1,master" ruby benchmark/version_throughput/run.rb
 #
 # To bench selected route shapes:
 #   GRAPE_SCENARIOS="static,parameterized" ruby benchmark/version_throughput/run.rb
@@ -41,7 +41,7 @@ HERE = __dir__
 TMP  = File.join(ROOT, 'tmp', 'bench-versions')
 STORE_PATH = File.join(TMP, 'results.json')
 
-DEFAULT_VERSIONS = %w[3.3.5 4.0.1 4.1.0 master].freeze
+DEFAULT_VERSIONS = %w[3.3.9 4.0.5 4.1.4 4.2.5 4.3.1 master].freeze
 requested_versions = ENV.fetch('GRAPE_VERSIONS', '').split(',').map(&:strip).reject(&:empty?)
 # Oldest to newest, master last: the delta columns compare each row against
 # the one above it and against the first row.

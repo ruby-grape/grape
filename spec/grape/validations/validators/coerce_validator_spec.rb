@@ -236,6 +236,31 @@ describe Grape::Validations::Validators::CoerceValidator do
             expect(last_response).to have_attributes(status: 201, parse_json_body: { 'int' => 1, 'ints' => [2], 'number' => 3 })
           end
         end
+
+        context 'a number with a fractional part for a Numeric' do
+          before do
+            subject.format :json
+            subject.params do
+              optional :number, type: Numeric
+              optional :numbers, type: Array[Numeric]
+            end
+            subject.post '/numerics' do
+              { number: params[:number], numbers: params[:numbers] }
+            end
+          end
+
+          it 'is kept as it is' do
+            post '/numerics', { number: 2.99, numbers: [1, -0.5] }.to_json, headers
+            expect(last_response).to be_created
+            expect(last_response.body).to eq({ number: 2.99, numbers: [1, -0.5] }.to_json)
+          end
+
+          it 'is an Integer when the number is whole' do
+            post '/numerics', { number: 1.0, numbers: [2.0] }.to_json, headers
+            expect(last_response).to be_created
+            expect(last_response.body).to eq({ number: 1, numbers: [2] }.to_json)
+          end
+        end
       end
 
       it 'BigDecimal' do

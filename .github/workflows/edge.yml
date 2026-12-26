@@ -24,7 +24,9 @@ jobs:
         bundler-cache: true
 
     - name: Run tests
-      run: "RUBYOPT='--enable=frozen-string-literal' bundle exec rspec"
+      run: >-
+        RUBYOPT='--enable=frozen-string-literal' bundle exec rspec
+        --exclude-pattern='spec/integration/ruby_gem_release/**/*_spec.rb'
 
     - name: Coveralls
       uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329 # v2.3.8

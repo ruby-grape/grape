@@ -10,6 +10,7 @@
 
 #### Fixes
 
+* [#3199](https://github.com/ruby-grape/grape/pull/3199): Keep a number with a fractional part for a `Numeric` param instead of truncating it - [@ericproulx](https://github.com/ericproulx).
 * [#3210](https://github.com/ruby-grape/grape/pull/3210): Merge a param's declared children across `given` blocks instead of keeping only the last - [@cemaliplt](https://github.com/cemaliplt).
 * [#3239](https://github.com/ruby-grape/grape/pull/3239): Upgrade danger-changelog to 1.0, and lead security fixes with their advisory link - [@dblock](https://github.com/dblock).
 * [#3240](https://github.com/ruby-grape/grape/pull/3240): Check collection items and `values` with a type's own `parsed?`, and accept `coerce_with` on a Boolean - [@ericproulx](https://github.com/ericproulx).
