@@ -4813,6 +4813,150 @@ describe Grape::API do
         { description: 'Reverses a string.', params: { 's' => { desc: 'string to reverse', type: 'string' } } }
       ]
     end
+
+    describe 'route params of a mounted API' do
+      let(:mounted_api) do
+        Class.new(described_class) do
+          namespace(:mounted) { get { 'ok' } }
+        end
+      end
+
+      def params_by_path(api)
+        api.routes.to_h { |route| [route.pattern.origin, route.params] }
+      end
+
+      it 'documents the param its parent route_param declares on the mounted routes' do
+        api = mounted_api
+        subject.namespace :top do
+          params { requires :x, type: String, desc: 'hello world' }
+          route_param(:x) { mount api }
+        end
+
+        expect(params_by_path(subject)).to include(
+          '/top/:x/mounted' => include('x' => { required: true, type: 'String', desc: 'hello world' })
+        )
+      end
+
+      it 'documents the param declared by every scope between the mount and the parent at two levels' do
+        inner = Class.new(described_class) do
+          namespace(:inner) do
+            params { requires :y, type: Integer, desc: 'inner' }
+            route_param(:y) { get { 'ok' } }
+          end
+        end
+        middle = Class.new(described_class) do
+          namespace(:middle) do
+            params { requires :m, type: String, desc: 'middle' }
+            route_param(:m) { mount inner }
+          end
+        end
+
+        subject.namespace :top do
+          params { requires :x, type: String, desc: 'outer' }
+          route_param(:x) { mount middle }
+        end
+
+        expect(params_by_path(subject)).to include(
+          '/top/:x/middle/:m/inner/:y' => include(
+            'x' => { required: true, type: 'String', desc: 'outer' },
+            'm' => { required: true, type: 'String', desc: 'middle' },
+            'y' => { required: true, type: 'Integer', desc: 'inner' }
+          )
+        )
+      end
+
+      it 'keeps the params the mounted API declares itself alongside the parent param' do
+        own = Class.new(described_class) do
+          namespace(:mounted) do
+            params { optional :z, type: Integer, desc: 'own' }
+            get { 'ok' }
+          end
+        end
+
+        subject.namespace :top do
+          params { requires :x, type: String, desc: 'outer' }
+          route_param(:x) { mount own }
+        end
+
+        expect(params_by_path(subject)['/top/:x/mounted']).to include(
+          'x' => { required: true, type: 'String', desc: 'outer' },
+          'z' => { required: false, type: 'Integer', desc: 'own' }
+        )
+      end
+
+      it 'lets the mounted API declaration of the same name win on its own route' do
+        own = Class.new(described_class) do
+          namespace(:mounted) do
+            params { requires :x, type: Integer, desc: 'own x' }
+            get { 'ok' }
+          end
+        end
+
+        subject.namespace :top do
+          params do
+            requires :x, type: String, desc: 'outer'
+            optional :y, type: String, desc: 'outer y'
+          end
+          route_param(:x) do
+            get { 'ok' }
+            mount own
+          end
+        end
+
+        expect(params_by_path(subject)['/top/:x/mounted']).to include(
+          'x' => { required: true, type: 'Integer', desc: 'own x' },
+          'y' => { required: false, type: 'String', desc: 'outer y' }
+        )
+      end
+
+      it 'keeps what the parent documents for a param the mounted API documents again' do
+        own = Class.new(described_class) do
+          desc 'own', params: { 'x' => { desc: 'own x' } }
+          get { 'ok' }
+        end
+
+        subject.namespace :top do
+          params { requires :x, type: String, desc: 'outer', documentation: { example: 'e' } }
+          route_param(:x) { mount own }
+        end
+
+        expect(params_by_path(subject)).to include(
+          '/top/:x' => { 'x' => { required: true, type: 'String', desc: 'own x', documentation: { example: 'e' } } }
+        )
+      end
+
+      it 'keeps what the outer of two mounting scopes documents for a param both declare' do
+        api = mounted_api
+        middle = Class.new(described_class) do
+          params { requires :x, type: Integer }
+          route_param(:x) { mount api }
+        end
+
+        subject.params { requires :x, type: String, desc: 'outer' }
+        subject.namespace(:top) { mount middle }
+
+        expect(params_by_path(subject)).to include(
+          '/top/:x/mounted' => { 'x' => { required: true, type: 'Integer', desc: 'outer' } }
+        )
+      end
+
+      it 'documents each mount of the same API with its own parent declaration, and no other' do
+        api = mounted_api
+        subject.namespace :first do
+          params { requires :x, type: String, desc: 'first' }
+          route_param(:x) { mount api }
+        end
+        subject.namespace :second do
+          params { requires :x, type: Integer, desc: 'second' }
+          route_param(:x) { mount api }
+        end
+
+        expect(params_by_path(subject)).to include(
+          '/first/:x/mounted' => include('x' => { required: true, type: 'String', desc: 'first' }),
+          '/second/:x/mounted' => include('x' => { required: true, type: 'Integer', desc: 'second' })
+        )
+      end
+    end
   end
 
   describe '.mount' do
