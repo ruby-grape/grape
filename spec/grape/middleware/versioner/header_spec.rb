@@ -125,7 +125,7 @@ describe Grape::Middleware::Versioner::Header do
         options[:versions] = ['v1']
       end
 
-      %w[application/vnd.MyCompany-v1+json application/vnd.mycompany-v1+json].each do |accept|
+      %w[application/vnd.MyCompany-v1+json application/vnd.mycompany-v1+json application/vnd.MyCompany.v1+json].each do |accept|
         it "matches #{accept}" do
           status, _, env = subject.call('HTTP_ACCEPT' => accept)
           expect(status).to eq(200)
@@ -267,6 +267,12 @@ describe Grape::Middleware::Versioner::Header do
     it 'succeeds if proper header is set' do
       expect(subject.call('HTTP_ACCEPT' => 'application/vnd.vendor-v1+json').first).to eq(200)
     end
+
+    it 'succeeds with the version after a dot' do
+      status, _, env = subject.call('HTTP_ACCEPT' => 'application/vnd.vendor.v1+json')
+      expect(status).to eq(200)
+      expect(env[Grape::Env::API_VERSION]).to eq('v1')
+    end
   end
 
   context 'when :strict and cascade: false' do
@@ -364,6 +370,11 @@ describe Grape::Middleware::Versioner::Header do
       expect(env[Grape::Env::API_VERSION]).to eq('2024-01-01')
     end
 
+    it 'sets the version after a dot' do
+      _, _, env = subject.call('HTTP_ACCEPT' => 'application/vnd.vendor.2024-01-01+json')
+      expect(env[Grape::Env::API_VERSION]).to eq('2024-01-01')
+    end
+
     it 'fails another version as a version not found' do
       expect { subject.call('HTTP_ACCEPT' => 'application/vnd.vendor-2023-01-01+json') }.to raise_exception do |exception|
         expect(exception).to be_a(Grape::Exceptions::InvalidVersionHeader)
@@ -375,6 +386,55 @@ describe Grape::Middleware::Versioner::Header do
       expect { subject.call('HTTP_ACCEPT' => 'application/vnd.other-2024-01-01+json') }.to raise_exception do |exception|
         expect(exception).to be_a(Grape::Exceptions::InvalidAcceptHeader)
         expect(exception.message).to include('API vendor not found')
+      end
+    end
+  end
+
+  context 'when the version follows the vendor after a dot' do
+    before do
+      options[:versions] = ['v1']
+    end
+
+    it 'sets the vendor, version and format' do
+      status, _, env = subject.call('HTTP_ACCEPT' => 'application/vnd.vendor.v1+json')
+      expect(status).to eq(200)
+      expect(env.values_at(Grape::Env::API_SUBTYPE, Grape::Env::API_VENDOR, Grape::Env::API_VERSION, Grape::Env::API_FORMAT)).to eq(%w[vnd.vendor.v1+json vendor v1 json])
+    end
+
+    it 'sets the version without a format' do
+      _, _, env = subject.call('HTTP_ACCEPT' => 'application/vnd.vendor.v1')
+      expect(env[Grape::Env::API_VERSION]).to eq('v1')
+    end
+
+    it 'prefers it to a media type of lower quality' do
+      _, _, env = subject.call('HTTP_ACCEPT' => 'application/json;q=0.5, application/vnd.vendor.v1+json')
+      expect(env[Grape::Env::API_VERSION]).to eq('v1')
+    end
+
+    it 'fails another version as a version not found' do
+      expect { subject.call('HTTP_ACCEPT' => 'application/vnd.vendor.v2+json') }.to raise_exception do |exception|
+        expect(exception).to be_a(Grape::Exceptions::InvalidVersionHeader)
+        expect(exception.message).to include('API version not found')
+      end
+    end
+
+    it 'still answers a request without a preference with the hyphen spelling' do
+      _, _, env = subject.call('HTTP_ACCEPT' => '*/*')
+      expect(env[Grape::Env::API_SUBTYPE]).to eq('vnd.vendor-v1+xml')
+    end
+
+    context 'when versions are declared newest first' do
+      let(:app) do
+        Class.new(Grape::API) do
+          format :json
+          version('v2', using: :header, vendor: 'vendor') { get { { version: } } }
+          version('v1', using: :header, vendor: 'vendor') { get { { version: } } }
+        end
+      end
+
+      it 'serves an older version past the newer one' do
+        get '/', {}, 'HTTP_ACCEPT' => 'application/vnd.vendor.v1+json'
+        expect(last_response).to have_attributes(status: 200, parse_json_body: { 'version' => 'v1' })
       end
     end
   end
@@ -423,6 +483,11 @@ describe Grape::Middleware::Versioner::Header do
 
     it 'serves the declared format and sets the requested version' do
       get '/', {}, 'HTTP_ACCEPT' => 'application/vnd.foo-v1+hal+json'
+      expect(last_response).to have_attributes(status: 200, media_type: 'application/hal+json', parse_json_body: { 'version' => 'v1' })
+    end
+
+    it 'serves the declared format and sets a version after a dot' do
+      get '/', {}, 'HTTP_ACCEPT' => 'application/vnd.foo.v1+hal+json'
       expect(last_response).to have_attributes(status: 200, media_type: 'application/hal+json', parse_json_body: { 'version' => 'v1' })
     end
 

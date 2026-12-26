@@ -1068,13 +1068,18 @@ describe Grape::Endpoint do
     end
 
     it 'result in a 406 response if they are invalid' do
-      get '/test', {}, 'HTTP_ACCEPT' => 'application/vnd.ohanapi.v1+json'
-      expect(last_response.status).to eq(406)
+      get '/test', {}, 'HTTP_ACCEPT' => 'application/vnd.ohanapi_v1+json'
+      expect(last_response).to have_attributes(status: 406, body: include('API vendor not found'))
     end
 
-    it 'result in a 406 response if they cannot be parsed' do
-      get '/test', {}, 'HTTP_ACCEPT' => 'application/vnd.ohanapi.v1+json; version=1'
-      expect(last_response.status).to eq(406)
+    it 'result in a 406 response if they are invalid and carry a parameter' do
+      get '/test', {}, 'HTTP_ACCEPT' => 'application/vnd.ohanapi_v1+json; version=1'
+      expect(last_response).to have_attributes(status: 406, body: include('API vendor not found'))
+    end
+
+    it 'may name the version after a dot' do
+      get '/test', {}, 'HTTP_ACCEPT' => 'application/vnd.ohanapi.v1+json'
+      expect(last_response).to have_attributes(status: 200, parse_json_body: 'Hello!')
     end
   end
 
