@@ -15,6 +15,7 @@
 * [#3240](https://github.com/ruby-grape/grape/pull/3240): Check collection items and `values` with a type's own `parsed?`, and accept `coerce_with` on a Boolean - [@ericproulx](https://github.com/ericproulx).
 * [#3245](https://github.com/ruby-grape/grape/pull/3245), [GHSA-386x-qm73-rcw9](https://github.com/ruby-grape/grape/security/advisories/GHSA-386x-qm73-rcw9): Keep on its mounts what an API declares by calling `super` from an overridden DSL method - [@ericproulx](https://github.com/ericproulx).
 * [#3246](https://github.com/ruby-grape/grape/pull/3246): Add the 2026-12-22 patch release notes to the changelog - [@ericproulx](https://github.com/ericproulx).
+* [#3251](https://github.com/ruby-grape/grape/pull/3251): Document on a mounted API's routes the params declared by the scope it is mounted in - [@cemaliplt](https://github.com/cemaliplt).
 * Your contribution here.
 
 ### 4.3.1 (2026-12-22)
