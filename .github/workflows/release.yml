@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   release:
-    uses: dblock/ruby-gem-release/.github/workflows/release.yml@59b9de0896240d2ad97ef3b5ff17c20b2f1571ae # v0.10.0
+    uses: dblock/ruby-gem-release/.github/workflows/release.yml@b5352ba558b8d509cc5ab3146a6ecd68da4b9a31 # v0.12.0
     permissions:
       contents: write
       id-token: write
