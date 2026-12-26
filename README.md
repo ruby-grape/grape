@@ -1396,6 +1396,11 @@ end
 ```
 Note that, a `nil` value will call the custom coercion method, while a missing parameter will not.
 
+A `coerce_with` lambda defined inside `params` can call public helpers on the current endpoint, as in `coerce_with: ->(query) { process_query(query) }`.
+This also applies to other callbacks defined inside `params`, such as a deferred `default` during validation or a `given` condition reevaluated by `declared(params, evaluate_given: true)`. A `respond_to?` check in such a callback sees public helpers. If a helper calls `error!` during coercion or values validation, Grape sends that error response.
+
+Helpers are unavailable when declaring parameters. The parameter scope resolves its own methods and inherited methods first. Names such as `format`, `validate`, `type`, and `params` call the scope's methods. If a name collision causes a coercion to return an unexpected result or raise, use a different helper name.
+
 Example of use of `coerce_with` with a lambda (a class with a `parse` method could also have been used)
 It will parse a string and return an Array of Integers, matching the `Array[Integer]` `type`.
 

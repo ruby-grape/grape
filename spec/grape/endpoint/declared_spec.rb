@@ -5,6 +5,26 @@ describe Grape::Endpoint do
 
   let(:app) { subject }
 
+  it 'uses the current request helper for a given condition reevaluated by declared' do
+    subject.format :json
+    subject.helpers do
+      def wanted?(value)
+        value == headers['X-Wanted']
+      end
+    end
+    subject.params do
+      optional :a
+      given(a: ->(value) { wanted?(value) }) { optional :b }
+    end
+    subject.get('/') { declared(params, evaluate_given: true) }
+
+    get '/', { a: 'x', b: 'y' }, 'HTTP_X_WANTED' => 'x'
+    expect(last_response).to have_attributes(status: 200, parse_json_body: { 'a' => 'x', 'b' => 'y' })
+
+    get '/', { a: 'x', b: 'y' }, 'HTTP_X_WANTED' => 'other'
+    expect(last_response).to have_attributes(status: 200, parse_json_body: { 'a' => 'x' })
+  end
+
   describe '#declared' do
     before do
       subject.format :json
