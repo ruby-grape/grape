@@ -1493,10 +1493,10 @@ describe Grape::Validations::ParamsScope do
 
         it 'evaluate_given_false' do
           get '/evaluate_given_false', a: 'x'
-          expect(last_response.parse_json_body).to eq('a' => 'x', 'b' => { 'd' => nil }, 'e' => nil, 'f' => nil)
+          expect(last_response.parse_json_body).to eq('a' => 'x', 'b' => { 'c' => nil, 'd' => nil }, 'e' => nil, 'f' => nil)
 
           get '/evaluate_given_false', a: 'y'
-          expect(last_response.parse_json_body).to eq('a' => 'y', 'b' => { 'd' => nil }, 'e' => nil, 'f' => nil)
+          expect(last_response.parse_json_body).to eq('a' => 'y', 'b' => { 'c' => nil, 'd' => nil }, 'e' => nil, 'f' => nil)
         end
 
         it 'evaluate_given_true' do
@@ -1542,16 +1542,16 @@ describe Grape::Validations::ParamsScope do
 
         it 'evaluate_given_false' do
           get '/evaluate_given_false', a: 'x'
-          expect(last_response.parse_json_body).to eq('a' => 'x', 'b' => { 'd' => nil, 'f' => nil, 'e' => { 'i' => nil } })
+          expect(last_response.parse_json_body).to eq('a' => 'x', 'b' => { 'c' => nil, 'd' => nil, 'f' => nil, 'g' => nil, 'e' => { 'h' => nil, 'i' => nil } })
 
           get '/evaluate_given_false', a: 'x', b: { c: 'c' }
-          expect(last_response.parse_json_body).to eq('a' => 'x', 'b' => { 'd' => nil, 'f' => nil, 'e' => { 'i' => nil } })
+          expect(last_response.parse_json_body).to eq('a' => 'x', 'b' => { 'c' => 'c', 'd' => nil, 'f' => nil, 'g' => nil, 'e' => { 'h' => nil, 'i' => nil } })
 
           get '/evaluate_given_false', a: 'y'
-          expect(last_response.parse_json_body).to eq('a' => 'y', 'b' => { 'd' => nil, 'f' => nil, 'e' => { 'i' => nil } })
+          expect(last_response.parse_json_body).to eq('a' => 'y', 'b' => { 'c' => nil, 'd' => nil, 'f' => nil, 'g' => nil, 'e' => { 'h' => nil, 'i' => nil } })
 
           get '/evaluate_given_false', a: 'y', b: { d: 'd' }
-          expect(last_response.parse_json_body).to eq('a' => 'y', 'b' => { 'd' => 'd', 'f' => nil, 'e' => { 'i' => nil } })
+          expect(last_response.parse_json_body).to eq('a' => 'y', 'b' => { 'c' => nil, 'd' => 'd', 'f' => nil, 'g' => nil, 'e' => { 'h' => nil, 'i' => nil } })
         end
 
         it 'evaluate_given_true' do
@@ -1566,6 +1566,380 @@ describe Grape::Validations::ParamsScope do
 
           get '/evaluate_given_true', a: 'y', b: { d: 'd' }
           expect(last_response.parse_json_body).to eq('a' => 'y', 'b' => { 'd' => 'd', 'f' => nil, 'e' => { 'i' => nil } })
+        end
+      end
+
+      context 'merging what given blocks declared, shape by shape' do
+        before { subject.format :json }
+
+        def post_json(body)
+          post '/data', body.to_json, 'CONTENT_TYPE' => 'application/json'
+        end
+
+        context 'an array parameter declared with different children in two given blocks' do
+          before do
+            subject.params do
+              requires :kind, type: String
+              given kind: ->(v) { v == 'a' } do
+                optional :items, type: Array do
+                  optional :a
+                  optional :tags, type: Array[Integer]
+                end
+              end
+              given kind: ->(v) { v == 'b' } do
+                optional :items, type: Array do
+                  optional :b
+                  optional :tags, type: Array[Integer]
+                end
+              end
+            end
+            subject.post('/data') { declared(params) }
+          end
+
+          it 'merges the declarations element by element' do
+            post_json(kind: 'a', items: [{ a: 1, tags: [1, 2], admin: true }, { b: 2 }])
+            expect(last_response).to have_attributes(
+              status: 201,
+              parse_json_body: { 'kind' => 'a', 'items' => [{ 'a' => 1, 'tags' => [1, 2], 'b' => nil }, { 'a' => nil, 'tags' => [], 'b' => 2 }] }
+            )
+          end
+        end
+
+        context 'two array parameters renamed to the same key in two given blocks' do
+          before do
+            subject.params do
+              requires :kind, type: String
+              given kind: ->(v) { v == 'a' } do
+                optional :first, type: Array, as: :items do
+                  optional :a
+                end
+              end
+              given kind: ->(v) { v == 'b' } do
+                optional :second, type: Array, as: :items do
+                  optional :b
+                end
+              end
+            end
+            subject.post('/data') { declared(params) }
+          end
+
+          it 'keeps the last one when their lengths differ' do
+            post_json(kind: 'b', first: [{ a: 1 }, { a: 2 }], second: [{ b: 3 }])
+            expect(last_response).to have_attributes(status: 201, parse_json_body: { 'kind' => 'b', 'items' => [{ 'b' => 3 }] })
+          end
+        end
+
+        context 'two nested parameters renamed to the same key in two given blocks' do
+          before do
+            subject.params do
+              requires :kind, type: String
+              given kind: ->(v) { v == 'a' } do
+                optional :data, type: Hash do
+                  optional :first, as: :value
+                end
+              end
+              given kind: ->(v) { v == 'b' } do
+                optional :data, type: Hash do
+                  optional :second, as: :value
+                end
+              end
+            end
+            subject.post('/data') { declared(params) }
+          end
+
+          it 'keeps the last one' do
+            post_json(kind: 'b', data: { first: 1, second: 2 })
+            expect(last_response).to have_attributes(status: 201, parse_json_body: { 'kind' => 'b', 'data' => { 'value' => 2 } })
+          end
+        end
+
+        context 'a parameter two levels down declared without a block in one given block and with children in another' do
+          before do
+            subject.params do
+              requires :kind, type: String
+              given kind: ->(v) { v == 'a' } do
+                optional :data, type: Hash do
+                  optional :meta, type: Hash do
+                    optional :owner, type: Hash
+                  end
+                end
+              end
+              given kind: ->(v) { v == 'b' } do
+                optional :data, type: Hash do
+                  optional :meta, type: Hash do
+                    optional :owner, type: Hash do
+                      optional :name
+                    end
+                  end
+                end
+              end
+            end
+            subject.post('/data') { declared(params) }
+          end
+
+          it 'keeps only what the last declaration kept' do
+            post_json(kind: 'b', data: { meta: { owner: { name: 'n', admin: true } } })
+            expect(last_response).to have_attributes(status: 201, parse_json_body: { 'kind' => 'b', 'data' => { 'meta' => { 'owner' => { 'name' => 'n' } } } })
+          end
+        end
+      end
+
+      context 'the same hash parameter declared under two given blocks' do
+        before do
+          subject.params do
+            requires :type, type: String
+            given type: ->(val) { val == 'A' } do
+              requires :conditional, type: Hash do
+                requires :a, type: String
+              end
+            end
+            given type: ->(val) { val == 'B' } do
+              requires :conditional, type: Hash do
+                requires :b, type: String
+              end
+            end
+          end
+          subject.post('/conditional') do
+            {
+              plain: declared(params),
+              present: declared(params, include_missing: false),
+              evaluated: declared(params, evaluate_given: true)
+            }.to_json
+          end
+        end
+
+        it 'keeps what both given blocks declared for type A' do
+          post '/conditional', { type: 'A', conditional: { a: 'letter A' } }.to_json, 'CONTENT_TYPE' => 'application/json'
+          expect(last_response).to have_attributes(status: 201, parse_json_body: include('plain' => { 'type' => 'A', 'conditional' => { 'a' => 'letter A', 'b' => nil } }))
+        end
+
+        it 'keeps what both given blocks declared for type B' do
+          post '/conditional', { type: 'B', conditional: { b: 'letter B' } }.to_json, 'CONTENT_TYPE' => 'application/json'
+          expect(last_response).to have_attributes(status: 201, parse_json_body: include('plain' => { 'type' => 'B', 'conditional' => { 'a' => nil, 'b' => 'letter B' } }))
+        end
+
+        it 'keeps only what was sent when missing params are left out' do
+          post '/conditional', { type: 'A', conditional: { a: 'letter A' } }.to_json, 'CONTENT_TYPE' => 'application/json'
+          expect(last_response.parse_json_body['present']).to eq('type' => 'A', 'conditional' => { 'a' => 'letter A' })
+        end
+
+        it 'keeps only the matching given block when given is evaluated' do
+          post '/conditional', { type: 'A', conditional: { a: 'letter A' } }.to_json, 'CONTENT_TYPE' => 'application/json'
+          expect(last_response.parse_json_body['evaluated']).to eq('type' => 'A', 'conditional' => { 'a' => 'letter A' })
+        end
+      end
+
+      context 'the same hash parameter declared under a given block through a with group' do
+        before do
+          subject.params do
+            requires :kind, type: String
+            given kind: ->(val) { val == 'a' } do
+              with type: Hash do
+                optional :data do
+                  optional :a, type: Integer
+                end
+              end
+            end
+            given kind: ->(val) { val == 'b' } do
+              optional :data, type: Hash do
+                optional :b, type: String
+              end
+            end
+          end
+          subject.post('/data') do
+            {
+              plain: declared(params),
+              present: declared(params, include_missing: false),
+              evaluated: declared(params, evaluate_given: true),
+              evaluated_present: declared(params, evaluate_given: true, include_missing: false)
+            }.to_json
+          end
+        end
+
+        it 'keeps only the matching given block when the given in the with group does not match' do
+          post '/data', { kind: 'b', data: { a: 1, b: 'two' } }.to_json, 'CONTENT_TYPE' => 'application/json'
+          expect(last_response.parse_json_body['evaluated']).to eq('kind' => 'b', 'data' => { 'b' => 'two' })
+          expect(last_response.parse_json_body['evaluated_present']).to eq('kind' => 'b', 'data' => { 'b' => 'two' })
+        end
+
+        it 'keeps only the matching given block when the given in the with group matches' do
+          post '/data', { kind: 'a', data: { a: 1, b: 'two' } }.to_json, 'CONTENT_TYPE' => 'application/json'
+          expect(last_response.parse_json_body['evaluated']).to eq('kind' => 'a', 'data' => { 'a' => 1 })
+          expect(last_response.parse_json_body['evaluated_present']).to eq('kind' => 'a', 'data' => { 'a' => 1 })
+        end
+
+        it 'still merges both declarations when given is not evaluated' do
+          post '/data', { kind: 'a', data: { a: 1, b: 'two' } }.to_json, 'CONTENT_TYPE' => 'application/json'
+          expect(last_response.parse_json_body['plain']).to eq('kind' => 'a', 'data' => { 'a' => 1, 'b' => 'two' })
+          expect(last_response.parse_json_body['present']).to eq('kind' => 'a', 'data' => { 'a' => 1, 'b' => 'two' })
+        end
+      end
+
+      context 'the same hash parameter declared twice outside given blocks' do
+        before do
+          subject.namespace :filtered do
+            params do
+              optional :filter, type: Hash do
+                optional :status, type: String
+              end
+            end
+            params do
+              optional :filter, type: Hash do
+                optional :name, type: String
+              end
+            end
+            post { declared(params).to_json }
+          end
+        end
+
+        it 'keeps only what the last declaration declared' do
+          post '/filtered', { filter: { name: 'n', status: 's' } }.to_json, 'CONTENT_TYPE' => 'application/json'
+          expect(last_response).to have_attributes(status: 201, parse_json_body: { 'filter' => { 'name' => 'n' } })
+        end
+      end
+
+      context 'the same hash parameter declared without a block in one given block and with children in another' do
+        before do
+          subject.params do
+            requires :kind, type: String
+            given kind: ->(v) { v == 'raw' } do
+              optional :data, type: Hash
+            end
+            given kind: ->(v) { v == 'structured' } do
+              optional :data, type: Hash do
+                requires :x, type: Integer
+              end
+            end
+          end
+          subject.post('/data') { declared(params).to_json }
+        end
+
+        it 'keeps only what the last declaration kept' do
+          post '/data', { kind: 'structured', data: { x: 1, admin: true } }.to_json, 'CONTENT_TYPE' => 'application/json'
+          expect(last_response).to have_attributes(status: 201, parse_json_body: { 'kind' => 'structured', 'data' => { 'x' => 1 } })
+        end
+      end
+
+      context 'the same hash parameter declared with children in one given block and without a block in another' do
+        before do
+          subject.params do
+            requires :kind, type: String
+            given kind: ->(v) { v == 'structured' } do
+              optional :data, type: Hash do
+                requires :x, type: Integer
+              end
+            end
+            given kind: ->(v) { v == 'raw' } do
+              optional :data, type: Hash
+            end
+          end
+          subject.post('/data') { declared(params).to_json }
+        end
+
+        it 'keeps only what the last declaration kept' do
+          post '/data', { kind: 'structured', data: { x: 1, admin: true } }.to_json, 'CONTENT_TYPE' => 'application/json'
+          expect(last_response).to have_attributes(status: 201, parse_json_body: { 'kind' => 'structured', 'data' => { 'x' => 1, 'admin' => true } })
+        end
+      end
+
+      context 'the same hash parameter declared in a given block, outside one, and in a given block again' do
+        before do
+          subject.params do
+            requires :kind, type: String
+            given kind: ->(v) { v == 'a' } do
+              optional :data, type: Hash do
+                optional :x, type: Integer
+              end
+            end
+            optional :data, type: Hash do
+              optional :y, type: Integer
+            end
+            given kind: ->(v) { v == 'b' } do
+              optional :data, type: Hash do
+                optional :z, type: Integer
+              end
+            end
+          end
+          subject.post('/data') { declared(params).to_json }
+        end
+
+        it 'keeps only what the last declaration declared' do
+          post '/data', { kind: 'a', data: { x: 1, y: 2, z: 3 } }.to_json, 'CONTENT_TYPE' => 'application/json'
+          expect(last_response).to have_attributes(status: 201, parse_json_body: { 'kind' => 'a', 'data' => { 'z' => 3 } })
+        end
+      end
+
+      context 'the same array and hash parameters declared twice without a block' do
+        before do
+          subject.params do
+            optional :ids, type: Array[Integer]
+            optional :meta, type: Hash
+          end
+          subject.params do
+            optional :ids, type: Array[Integer]
+            optional :meta, type: Hash
+          end
+          subject.post('/repeated') { declared(params).to_json }
+        end
+
+        it 'keeps the values as they were sent' do
+          post '/repeated', { ids: [1, 2], meta: { a: 1 } }.to_json, 'CONTENT_TYPE' => 'application/json'
+          expect(last_response).to have_attributes(status: 201, parse_json_body: { 'ids' => [1, 2], 'meta' => { 'a' => 1 } })
+        end
+      end
+
+      context 'the same hash parameter with a nested parameter declared without a block in one given block and with children in another' do
+        before do
+          subject.params do
+            requires :kind, type: String
+            given kind: ->(v) { v == 'b' } do
+              optional :data, type: Hash do
+                optional :meta, type: Hash
+                optional :other
+              end
+            end
+            given kind: ->(v) { v == 'a' } do
+              optional :data, type: Hash do
+                optional :meta, type: Hash do
+                  optional :public
+                end
+              end
+            end
+          end
+          subject.post('/data') { declared(params).to_json }
+        end
+
+        it 'keeps only what the last declaration kept' do
+          post '/data', { kind: 'a', data: { meta: { public: 1, admin: true } } }.to_json, 'CONTENT_TYPE' => 'application/json'
+          expect(last_response).to have_attributes(status: 201, parse_json_body: { 'kind' => 'a', 'data' => { 'meta' => { 'public' => 1 } } })
+        end
+      end
+
+      context 'the same hash parameter declared in given blocks when evaluate_given skips the nearest earlier declaration' do
+        before do
+          subject.params do
+            requires :kind, type: String
+            optional :raw, type: Integer
+            given :raw do
+              optional :data, type: Hash
+            end
+            given kind: ->(v) { v == 'a' } do
+              optional :data, type: Hash do
+                optional :a
+              end
+            end
+            given kind: ->(v) { v == 'c' } do
+              optional :data, type: Hash do
+                optional :c
+              end
+            end
+          end
+          subject.post('/data') { declared(params, evaluate_given: true).to_json }
+        end
+
+        it 'keeps only what the matching given block declared' do
+          post '/data', { kind: 'c', raw: 1, data: { c: 1, admin: true } }.to_json, 'CONTENT_TYPE' => 'application/json'
+          expect(last_response).to have_attributes(status: 201, parse_json_body: { 'kind' => 'c', 'raw' => 1, 'data' => { 'c' => 1 } })
         end
       end
 

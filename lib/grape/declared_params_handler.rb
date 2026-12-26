@@ -43,8 +43,39 @@ module Grape
         name = declared_param.name
         next unless @include_missing || passed_params.key?(name)
 
-        memo[@stringify ? declared_param.string_key : declared_param.key] = declared_value(passed_params[name], declared_param, passed_params)
+        file_value(memo, declared_param, passed_params)
       end
+    end
+
+    # Files one param's value, merged with what is already under its key when
+    # the param is marked for that (see DeclaredParams). Only a marked one
+    # asks the memo, which costs a key conversion, and its earlier
+    # declaration may have been skipped for this request.
+    def file_value(memo, declared_param, passed_params)
+      key = @stringify ? declared_param.string_key : declared_param.key
+      value = declared_value(passed_params[declared_param.name], declared_param, passed_params)
+      memo[key] = declared_param.merged && memo.key?(key) ? merge_values(memo[key], value) : value
+    end
+
+    # The same param declared more than once -- under two different +given+
+    # blocks, say -- is filed once, with what every declaration kept of it.
+    # The later declaration's value replaces the earlier one, except where
+    # both are Hashes or Arrays of the same length, which merge. A value
+    # both declarations read as the same object is filed as it is, not
+    # rebuilt from itself.
+    def merge_values(first, second)
+      return second if first.equal?(second)
+
+      return first.merge(second) { |_key, old, new| merge_values(old, new) } if first.is_a?(Hash) && second.is_a?(Hash)
+      return merge_arrays(first, second) if first.is_a?(Array) && second.is_a?(Array)
+
+      second
+    end
+
+    def merge_arrays(first, second)
+      return second unless first.size == second.size
+
+      first.zip(second).map { |old, new| merge_values(old, new) }
     end
 
     # What a declared param is filed as: its value, or the empty value its

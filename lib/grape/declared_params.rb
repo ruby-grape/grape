@@ -18,9 +18,11 @@ module Grape
     # A declared param: the +name+ it is read by, the +key+ and +string_key+
     # it is filed under, the params declared under it (+children+, nil for a
     # param declared without a block), the +empty_value+ it stands for when
-    # it was not passed (nil when its type has none), and the +scope+ that
-    # declared it, whose +given+ +evaluate_given+ asks about.
-    Param = Data.define(:name, :key, :string_key, :children, :empty_value, :scope)
+    # it was not passed (nil when its type has none), the +scope+ that
+    # declared it, whose +given+ +evaluate_given+ asks about, and whether
+    # +declared+ merges it with an earlier declaration filed under its key
+    # (+merged+, see Compiler#mark_merged_params).
+    Param = Data.define(:name, :key, :string_key, :children, :empty_value, :scope, :merged)
 
     EMPTY_HASH = {}.freeze
     EMPTY_ARRAY = [].freeze
@@ -62,7 +64,7 @@ module Grape
       # @param attrs [Array<Validations::ParamsScope::Attr>]
       # @return [Array<Param>]
       def call(attrs)
-        attrs.flat_map(&@compiled).freeze
+        mark_merged_params(attrs.flat_map(&@compiled))
       end
 
       private
@@ -88,10 +90,86 @@ module Grape
           # with one, and an API compiles unmounted too.
           key: key.respond_to?(:to_sym) ? key.to_sym : key,
           string_key: -key.to_s,
-          children: children&.flat_map { |child| compile(child, full_name, path) }.freeze,
+          children: children && mark_merged_params(children.flat_map { |child| compile(child, full_name, path) }),
           empty_value: empty_value_for(full_name),
-          scope:
+          scope:,
+          merged: false
         )
+      end
+
+      # Marks each param +declared+ merges with what earlier params in the
+      # list filed under its key: the union of what +given+ blocks kept of
+      # one param (#1641). A param is marked only when it and every earlier
+      # one of its key come from a +given+ block (their scopes are not
+      # +independent?+), declare children, and agree on which children have
+      # children, all the way down. Every earlier one counts, since with
+      # +evaluate_given:+ a nearer +given+ may be skipped, and a child one
+      # declaration kept raw would leak its undeclared keys into another's
+      # filtered Hash. Any other repeat keeps the last value.
+      #
+      # A list with nothing to mark is returned as it came in, so it
+      # allocates nothing.
+      def mark_merged_params(params)
+        return params.freeze if params.size < 2
+
+        marked = nil
+        index = 0
+        while index < params.size
+          if mergeable_with_earlier?(params, index)
+            marked ||= params.dup
+            marked[index] = params[index].with(merged: true)
+          end
+          index += 1
+        end
+        (marked || params).freeze
+      end
+
+      # +eql?+ on +string_key+ also matches a Symbol name with a String
+      # +as:+ rename of it.
+      def mergeable_with_earlier?(params, index)
+        param = params[index]
+        return false unless param.children && !param.scope.independent?
+
+        string_key = param.string_key
+        found = false
+        earlier_index = index - 1
+        while earlier_index >= 0
+          earlier = params[earlier_index]
+          if earlier.string_key.eql?(string_key)
+            return false unless earlier_shapes_agree?(earlier, param)
+
+            found = true
+          end
+          earlier_index -= 1
+        end
+        found
+      end
+
+      def earlier_shapes_agree?(earlier, param)
+        earlier.children && !earlier.scope.independent? && same_shape?(earlier.children, param.children)
+      end
+
+      def same_shape?(earlier_children, children)
+        child_index = 0
+        while child_index < children.size
+          return false unless child_agrees_with_earlier?(earlier_children, children[child_index])
+
+          child_index += 1
+        end
+        true
+      end
+
+      def child_agrees_with_earlier?(earlier_children, child)
+        earlier_index = 0
+        while earlier_index < earlier_children.size
+          earlier = earlier_children[earlier_index]
+          if earlier.string_key.eql?(child.string_key)
+            return false if child.children.nil? != earlier.children.nil?
+            return false if child.children && !same_shape?(earlier.children, child.children)
+          end
+          earlier_index += 1
+        end
+        true
       end
 
       # A Hash is only empty when no param is declared under it: one that
