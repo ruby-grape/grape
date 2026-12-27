@@ -83,7 +83,7 @@ describe GrapeRelease do
     end
   end
 
-  # As when rake loads the Rakefile under gemfiles/release.gemfile outside the
+  # As when rake loads the Rakefile under gemfiles/release/Gemfile outside the
   # Release workflow, which sets the ref the workflow reads.
   it 'installs its tasks where no release runs' do
     rake = Rake.application
