@@ -1280,4 +1280,32 @@ describe Grape::Validations::Validators::ValuesValidator do
       end.to raise_error(ArgumentError, 'must supply type for coerce_with')
     end
   end
+
+  describe 'on a Set' do
+    let(:app) do
+      Class.new(Grape::API) do
+        format :json
+
+        params do
+          optional :ids, type: Set[Integer], values: [1, 2, 3]
+          optional :range, type: Set[Integer], values: 1..3
+          optional :lazy, type: Set[Integer], values: -> { [1, 2, 3] }
+          optional :predicate, type: Set[Integer], values: ->(id) { id < 4 }
+        end
+        get('/') { params.to_h.transform_values(&:to_a) }
+      end
+    end
+
+    %w[ids range lazy predicate].each do |name|
+      it "accepts a Set of allowed values for #{name}" do
+        get '/', name => [1, 2]
+        expect(last_response).to have_attributes(status: 200, parse_json_body: { name => [1, 2] })
+      end
+
+      it "rejects a Set holding another value for #{name}" do
+        get '/', name => [1, 4]
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'error' => "#{name} does not have a valid value" })
+      end
+    end
+  end
 end

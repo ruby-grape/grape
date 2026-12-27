@@ -322,6 +322,14 @@ module Grape
           obj.respond_to?(:key?)
         end
 
+        def collection?(value)
+          value.is_a?(Array) || value.is_a?(Set)
+        end
+
+        def elements_of(value)
+          collection?(value) ? value : [value]
+        end
+
         def options_key?(key, given_options = nil)
           current_options = given_options || options
           hash_like?(current_options) && current_options.key?(key) && !current_options[key].nil?
