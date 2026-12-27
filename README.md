@@ -1926,6 +1926,24 @@ end
 
 Note that using `:default` with `mutually_exclusive` will cause multiple parameters to always have a default value and raise a `Grape::Exceptions::Validation` mutually exclusive exception.
 
+#### Choosing between parameter groups
+
+Pass an array to `exactly_one_of` or `mutually_exclusive` to count several parameters as one choice. Supply at least two distinct choices. For example, a request can specify a single date or a complete date range.
+
+```ruby
+params do
+  optional :date, type: Date
+  optional :start_date, :end_date, type: Date
+  exactly_one_of :date, %i[start_date end_date]
+end
+```
+
+Both `?date=2024-03-11` and `?start_date=2024-03-11&end_date=2024-03-12` are valid. Sending just one end of the range or combining a range with `date` returns a validation error.
+
+Use `mutually_exclusive :date, %i[start_date end_date]` to also allow requests that omit all three parameters. The fields stay in the same scope, including when declared in a reusable `params` block.
+
+For a custom error on a partial group, pass `message: { all_or_none: 'supply both dates' }`. Missing and conflicting choices use the `exactly_one` and `mutual_exclusion` keys.
+
 #### `at_least_one_of`
 
 Parameters can be defined as 'at_least_one_of', ensuring that at least one parameter gets selected.

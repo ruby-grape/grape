@@ -146,9 +146,13 @@ module Grape
         new_group_scope(with_group_options(opts), &)
       end
 
-      %i[mutually_exclusive exactly_one_of at_least_one_of all_or_none_of].each do |validator|
+      { mutually_exclusive: true, exactly_one_of: true, at_least_one_of: false, all_or_none_of: false }.each do |validator, exclusive|
         define_method validator do |*attrs, message: nil|
-          validates(param_names(attrs), { validator => { value: true, message: } })
+          if exclusive && attrs.any?(Array)
+            validate_exclusive_groups(validator, attrs, message)
+          else
+            validates(param_names(attrs), { validator => { value: true, message: } })
+          end
         end
       end
 
@@ -185,6 +189,27 @@ module Grape
       alias group requires
 
       private
+
+      def validate_exclusive_groups(validator, attrs, message)
+        # Only mutually_exclusive allows no selection, even if a mount
+        # leaves every name in a group unconfigured.
+        choices = attrs.map { |attr| exclusive_choice(attr) }.reject(&:empty?)
+
+        # present_attrs returns names in declaration order, even if two
+        # alternatives place the same parameter in different positions.
+        names = choices.flatten(1).uniq
+        choices = choices.map { |choice| names & choice }.uniq
+        raise ArgumentError, "`#{validator}` requires at least two distinct choices" if choices.length < 2 && attrs.flatten(1).all?
+
+        choices << [] if validator == :mutually_exclusive
+        validates(names, { exactly_one_of: { choices:, message: } })
+      end
+
+      def exclusive_choice(attr)
+        raise ArgumentError, 'expected a non-empty array of parameter names' if attr == [] || Array.wrap(attr).any?(Array)
+
+        param_names(Array.wrap(attr)).compact
+      end
 
       # +requires+ and +optional+ differ only in whether what they declare is
       # required, so the declaration itself lives here.
