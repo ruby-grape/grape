@@ -6,7 +6,7 @@ on:
 
 jobs:
   danger:
-    uses: danger/danger-pr-comment/.github/workflows/danger-run.yml@645e89bcc7be89ee7e8362166110b05cbced8e59 # v0.3.0
+    uses: danger/danger-pr-comment/.github/workflows/danger-run.yml@3acde405816f7fbcf5f0c76ca7bfe943ef05397d # v0.4.0
     # What the called workflow asks for. It needs no secret but the token.
     permissions:
       contents: read

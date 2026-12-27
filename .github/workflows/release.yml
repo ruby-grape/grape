@@ -24,6 +24,6 @@ jobs:
       id-token: write
     with:
       ruby-version: '3.4'
-      gemfile: gemfiles/release.gemfile
+      gemfile: gemfiles/release/Gemfile
       version: ${{ inputs.version }}
       dry-run: ${{ inputs.dry-run }}

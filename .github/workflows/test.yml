@@ -65,7 +65,7 @@ jobs:
             gemfile: gemfiles/multi_xml_0_8.gemfile
             specs: 'spec/integration/multi_xml'
           - ruby: '3.4'
-            gemfile: gemfiles/release.gemfile
+            gemfile: gemfiles/release/Gemfile
             specs: 'spec/integration/ruby_gem_release'
     runs-on: ubuntu-latest
     env:
