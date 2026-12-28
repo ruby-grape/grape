@@ -31,6 +31,7 @@ RuboCop lints a file named on the command line even when `.rubocop.yml` excludes
 ## Tests
 
 - Tests live in `spec/grape/` and use RSpec.
+- [fast_rspec](https://github.com/developerz-ai/fast_rspec) runs them, in place of the `rspec` and `simplecov` gems, on all cores. Set `FAST_RSPEC_WORKERS=1` to run them in one process. By default it runs a failed spec again alone and passes if that passes, which hides flaky specs, so CI and `rake` set `FAST_RSPEC_CONFIRM=0`. It needs a UTF-8 locale, such as `LANG=en_US.UTF-8`: without one, a run can exit 1 with no failures.
 - Add tests for all new features and bug fixes in the appropriate `spec/grape/` subdirectory.
 - Run a single spec file with `bundle exec rspec spec/path/to/file_spec.rb`.
 - Run the full RSpec suite with `bundle exec rspec`.

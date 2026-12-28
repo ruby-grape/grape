@@ -21,13 +21,14 @@ group :development do
 end
 
 group :test do
+  # Runs the specs in place of rspec and simplecov. (An exact version, as the
+  # release job runs it too.)
+  gem 'fast_rspec', '1.2.0', require: false
   gem 'rack-contrib', require: false
   gem 'rack-test', '~> 2.1'
   # ActiveSupport::XmlMini, Grape's XML backend without multi_xml, parses with
   # REXML, a bundled gem rather than a default one.
   gem 'rexml', require: false
-  gem 'rspec', '~> 3.13'
-  gem 'simplecov', '~> 1.1', require: false
 end
 
 platforms :jruby do

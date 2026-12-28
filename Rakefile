@@ -11,6 +11,9 @@ Bundler::GemHelper.install_tasks
 desc('Release through the Release GitHub Actions workflow, see RELEASING.md')
 task(:release) { abort('Release through the Release GitHub Actions workflow; see RELEASING.md.') }
 
+# Fail on a spec that fails in parallel, even if it passes when run again alone.
+ENV['FAST_RSPEC_CONFIRM'] ||= '0'
+
 require('rspec/core/rake_task')
 RSpec::Core::RakeTask.new(:spec) do |spec|
   spec.pattern = 'spec/**/*_spec.rb'

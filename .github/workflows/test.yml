@@ -70,6 +70,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       BUNDLE_GEMFILE: ${{ github.workspace }}/${{ matrix.gemfile }}
+      # Fail on a spec that fails in parallel, even if it passes when run again alone.
+      FAST_RSPEC_CONFIRM: '0'
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -111,6 +113,9 @@ jobs:
     # Also when a test job failed: GitHub counts a skipped check as passing.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    # fast_rspec writes SimpleCov's results, but doesn't have its commands.
+    env:
+      BUNDLE_GEMFILE: ${{ github.workspace }}/gemfiles/coverage.gemfile
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
