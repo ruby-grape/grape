@@ -341,6 +341,48 @@ describe Grape::Middleware::Versioner::Header do
     end
   end
 
+  context 'when the header names several vendors' do
+    before do
+      options[:versions] = ['v1']
+    end
+
+    [
+      'application/vnd.vendor-v2+json, application/vnd.other-v1+json',
+      'application/vnd.other-v1+json, application/vnd.vendor-v2+json',
+      'application/vnd.vendor-v2+json, application/vnd.other+json'
+    ].each do |accept|
+      it "fails #{accept} as a version not found" do
+        expect { subject.call('HTTP_ACCEPT' => accept) }.to raise_error(Grape::Exceptions::InvalidVersionHeader, /API version not found/)
+      end
+    end
+
+    [
+      'application/vnd.vendor-v2+json, application/vnd.other-v1+json, text/html',
+      'application/vnd.vendor+unknown, application/vnd.other-v1+json'
+    ].each do |accept|
+      it "still passes #{accept} through without a version" do
+        status, _, env = subject.call('HTTP_ACCEPT' => accept)
+        expect(status).to eq(200)
+        expect(env).not_to have_key(Grape::Env::API_VERSION)
+      end
+    end
+
+    context 'when versions are declared newest first' do
+      let(:app) do
+        Class.new(Grape::API) do
+          format :json
+          version('v2', using: :header, vendor: 'vendor') { get { { version: } } }
+          version('v1', using: :header, vendor: 'vendor') { get { { version: } } }
+        end
+      end
+
+      it 'serves the version asked for past the newer one' do
+        get '/', {}, 'HTTP_ACCEPT' => 'application/vnd.vendor-v1+json, application/vnd.other+json'
+        expect(last_response).to have_attributes(status: 200, parse_json_body: { 'version' => 'v1' })
+      end
+    end
+  end
+
   context 'when a version holds a hyphen' do
     before do
       options[:versions] = %w[2024-01-01 2.0-beta]

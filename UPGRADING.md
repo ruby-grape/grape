@@ -3,6 +3,10 @@ Upgrading Grape
 
 ### Upgrading to >= 4.4.0
 
+#### A header that names an unknown version and another vendor is refused
+
+For an API with `version 'v1', using: :header, vendor: 'acme'`, `Accept: application/vnd.acme-v2+json` is a `406`, or goes on to the next version when it cascades. With another vendor's media type beside it, as in `application/vnd.acme-v2+json, application/vnd.other-v1+json`, the request was served without a version instead, by the first version declared. Such a header is now refused too ([#3269](https://github.com/ruby-grape/grape/pull/3269)). A client that relied on it should ask for a version the API has, or add a media type it serves, such as `application/json`.
+
 #### A param with `values` but no `type` is coerced to their class
 
 A param declared with `values:` or `except_values:` and no `type:` used to be left uncoerced, so a query string or form value stayed a String and never matched Integer, Symbol, Date or Boolean values. `values: 1..10` answered every such request with a 400, and `except_values: [0]` let `?x=0` through. Such a param is now coerced to the class its values share, and a bare `type: Array` to an Array of it, as if that type had been declared ([#3197](https://github.com/ruby-grape/grape/pull/3197)). Values that are Strings, of mixed classes, or given by a Proc leave the param as it was.
