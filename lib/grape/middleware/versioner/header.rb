@@ -208,10 +208,16 @@ module Grape
           invalid_accept_header!('API vendor not found.')
         end
 
+        # A header can name several vendors: another vendor's media type is no
+        # more acceptable here than an unknown version of this one's.
         def version_not_found!(media_types)
-          return unless media_types.all? { |media_type| media_type&.version && versions&.none? { |version| version.casecmp?(media_type.version) } }
+          return unless media_types.all? { |media_type| media_type&.vendor && (media_type.vendor != vendor || unknown_version?(media_type.version)) }
 
           invalid_version_header!('API version not found.')
+        end
+
+        def unknown_version?(requested_version)
+          requested_version && versions&.none? { |version| version.casecmp?(requested_version) }
         end
       end
     end

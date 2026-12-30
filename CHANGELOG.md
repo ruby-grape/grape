@@ -21,6 +21,7 @@
 * [#3265](https://github.com/ruby-grape/grape/pull/3265): Grant the release workflow `actions: read` - [@dblock](https://github.com/dblock).
 * [#3264](https://github.com/ruby-grape/grape/pull/3264): Have Dependabot update ruby-gem-release and its release workflow in one pull request - [@dblock](https://github.com/dblock).
 * [#3264](https://github.com/ruby-grape/grape/pull/3264): Update danger-pr-comment to 0.4.0 - [@dblock](https://github.com/dblock).
+* [#3269](https://github.com/ruby-grape/grape/pull/3269): Refuse a header that names an unknown version beside another vendor - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.
 
 ### 4.3.1 (2026-12-22)
