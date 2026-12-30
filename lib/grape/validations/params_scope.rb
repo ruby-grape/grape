@@ -316,6 +316,19 @@ module Grape
 
       private
 
+      # Parameter callbacks close over this shared scope. Run helpers on the
+      # current endpoint without changing the params DSL.
+      def method_missing(name, ...)
+        endpoint = ParamScopeTracker.current&.helper_receiver(name)
+        return super unless endpoint
+
+        endpoint.public_send(name, ...)
+      end
+
+      def respond_to_missing?(name, ...)
+        !!ParamScopeTracker.current&.helper_receiver(name) || super
+      end
+
       def map_params(params, element, is_array: false)
         case params
         when Array

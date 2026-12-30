@@ -18,6 +18,47 @@ describe Grape::Validations::Validators::CoerceValidator do
       end
     end
 
+    it 'calls helpers on the current endpoint when coercing a parameter' do
+      subject.helpers do
+        def optional
+          'prefix'
+        end
+
+        def process_query(query)
+          "#{optional}-#{headers['X-Source']}-#{query.strip}"
+        end
+      end
+      subject.params do
+        optional :query, type: String, coerce_with: ->(query) { process_query(query) }
+      end
+      subject.get('/') { params[:query] }
+
+      get '/', { query: ' cats ' }, 'HTTP_X_SOURCE' => 'first'
+      expect(last_response).to have_attributes(status: 200, body: 'prefix-first-cats')
+      get '/', { query: ' dogs ' }, 'HTTP_X_SOURCE' => 'second'
+      expect(last_response).to have_attributes(status: 200, body: 'prefix-second-dogs')
+    end
+
+    it 'keeps the response from a helper that halts coercion' do
+      statuses = []
+      subject.format :json
+      subject.helpers do
+        def find_thing(id)
+          error!('not found', 404) unless id == '1'
+          id
+        end
+      end
+      subject.params do
+        requires :id, type: String, coerce_with: ->(id) { find_thing(id) }
+      end
+      subject.finally { statuses << status }
+      subject.get('/') { { id: params[:id] } }
+
+      get '/', id: '2'
+      expect(last_response).to have_attributes(status: 404, parse_json_body: { 'error' => 'not found' })
+      expect(statuses).to eq([404])
+    end
+
     context 'i18n' do
       before do
         I18n.available_locales = %i[en zh-CN]

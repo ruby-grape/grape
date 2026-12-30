@@ -73,7 +73,7 @@ module Grape
           return val.all? { |param| @values_call.call(param) } if val.is_a?(Array)
 
           @values_call.call(val)
-        rescue StandardError => e
+        rescue NonHaltError => e
           warn "Error '#{e}' raised while validating attribute '#{attr_name}'"
           false
         end

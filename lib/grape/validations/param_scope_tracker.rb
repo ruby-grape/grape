@@ -6,7 +6,7 @@ module Grape
     # instances. Both trackers are identity-keyed hashes so that ParamsScope
     # objects can serve as keys without relying on value equality.
     #
-    # Lifecycle is managed by Endpoint#run_validators via +.track+.
+    # Validation and +declared+ condition evaluation manage its lifecycle via +.track+.
     # Use +.current+ to access the instance for the running request.
     class ParamScopeTracker
       # Fiber-local key used to store the current tracker.
@@ -17,12 +17,14 @@ module Grape
       FIBER_KEY = :grape_param_scope_tracker
       EMPTY_PARAMS = [].freeze
 
-      def self.track
+      def self.track(endpoint = nil, helpers = nil)
         previous = Fiber[FIBER_KEY]
-        Fiber[FIBER_KEY] = new
+        tracker = new(endpoint, helpers)
+        Fiber[FIBER_KEY] = tracker
         yield
       ensure
         Fiber[FIBER_KEY] = previous
+        tracker&.release_endpoint
       end
 
       def self.current
@@ -35,6 +37,20 @@ module Grape
       # every validator of the scope.
       def self.current_index_tracker
         current&.index_tracker
+      end
+
+      def initialize(endpoint = nil, helpers = nil)
+        @endpoint = endpoint
+        @helpers = helpers
+      end
+
+      def helper_receiver(name)
+        @endpoint if @helpers&.public_method_defined?(name)
+      end
+
+      # Child fibers inherit the tracker and can outlive validation.
+      def release_endpoint
+        @endpoint = nil
       end
 
       def index_tracker

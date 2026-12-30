@@ -78,10 +78,10 @@ module Grape
         end
 
         # Calls the converter built at definition time.
-        # Custom coercers may raise; any StandardError is treated as an invalid value.
+        # Custom coercer errors become invalid values unless the endpoint halts.
         def coerce_value(val)
           @converter.call(val)
-        rescue StandardError
+        rescue NonHaltError
           Types::InvalidValue.new
         end
       end
