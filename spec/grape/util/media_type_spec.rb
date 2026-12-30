@@ -84,6 +84,18 @@ RSpec.describe Grape::Util::MediaType do
           .to eq(described_class.parse('application/vnd.other-2024-06-20+json'))
       end
     end
+
+    context 'when a dot could end the vendor or the version' do
+      it 'keeps the dot in the vendor without one to parse for' do
+        media_type = described_class.parse('application/vnd.mycompany.resource+json')
+        expect([media_type.vendor, media_type.version]).to eq(['mycompany.resource', nil])
+      end
+
+      it 'reads the version after it when parsed for the vendor' do
+        media_type = described_class.parse('application/vnd.acme.v1+json', vendor_pattern: described_class.vendor_pattern('acme'))
+        expect([media_type.vendor, media_type.version, media_type.format]).to eq(%w[acme v1 json])
+      end
+    end
   end
 
   describe '.match?' do

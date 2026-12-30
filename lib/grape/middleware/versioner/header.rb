@@ -6,6 +6,8 @@ module Grape
       # This middleware sets various version related rack environment variables
       # based on the HTTP Accept header with the pattern:
       # application/vnd.:vendor-:version+:format
+      # or, with a dot before the version:
+      # application/vnd.:vendor.:version+:format
       #
       # Example: For request header
       #    Accept: application/vnd.mycompany.a-cool-resource-v1+json
@@ -17,6 +19,9 @@ module Grape
       #    env['api.vendor]   => 'mycompany.a-cool-resource'
       #    env['api.version]  => 'v1'
       #    env['api.format]   => 'json'
+      #
+      # Accept: application/vnd.mycompany.a-cool-resource.v1+json sets the
+      # same vendor and version.
       #
       # If version does not match this route, then a 406 is raised with
       # X-Cascade header to alert Grape::Router to attempt the next matched
@@ -46,7 +51,7 @@ module Grape
             super
             @cache = Hash.new do |h, (vendor, available_media_types)|
               declared = available_media_types.map(&:-@).freeze
-              vendor_pattern = Grape::Util::MediaType.vendor_pattern(vendor) if vendor
+              vendor_pattern = Grape::Util::MediaType.vendor_pattern(vendor)
               h[[vendor, declared].freeze] = [*declared, *COMMON_ACCEPT_HEADERS].to_h do |accept|
                 [accept, Grape::Util::MediaType.best_quality(accept, declared, vendor_pattern:)]
               end.compact.freeze
@@ -66,6 +71,26 @@ module Grape
             super
             @cache = Hash.new do |h, declared|
               h[declared.dup.freeze] = Grape::ContentTypes::DEFAULTS.merge(declared).freeze
+            end
+          end
+        end
+
+        # A version may also follow the vendor after a dot, as in
+        # +application/vnd.github.v3+json+. Each version's media types are
+        # offered spelled so too, after every other media type, so that a
+        # request without a preference is answered as before. Only an Accept
+        # header naming one is matched against them: Rack allocates for each
+        # media type it matches a header against, and a request cascading past
+        # a version it does not ask for is matched against all of them. Shared
+        # per vendor and list, as each endpoint builds its own versioner.
+        DotSpelling = Data.define(:pattern, :media_types)
+
+        class DotSpellingCache < Grape::Util::Cache
+          def initialize
+            super
+            @cache = Hash.new do |h, (vendor, media_types)|
+              media_types = media_types.map(&:-@).freeze
+              h[[vendor, media_types].freeze] = DotSpelling.new(pattern: /vnd\.#{Regexp.escape(vendor)}\./i, media_types:)
             end
           end
         end
@@ -97,8 +122,13 @@ module Grape
           @compound_formats = declared_content_types ? CompoundFormatsCache[declared_content_types] : NO_COMPOUND_FORMATS
           content_types ||= RecognizedContentTypesCache[declared_content_types] if declared_content_types
           super(app, content_types:, **)
-          @media_type_for_accept = MediaTypeForAcceptCache[[vendor, available_media_types]]
-          @vendor_pattern = Grape::Util::MediaType.vendor_pattern(vendor) if vendor
+          # The ivars below are read only with a vendor (see #call and
+          # #match_best_quality_media_type!).
+          return unless vendor
+
+          @dot_spelling = DotSpellingCache[[vendor, available_media_types + dot_spellings]]
+          @media_type_for_accept = MediaTypeForAcceptCache[[vendor, @dot_spelling.media_types]]
+          @vendor_pattern = Grape::Util::MediaType.vendor_pattern(vendor)
         end
 
         # Base#call copies the middleware per request so #before can keep the
@@ -142,10 +172,21 @@ module Grape
           strict_header_checks!
           # The table's keys are valid Strings, which scrubbing leaves alone, so
           # it is read with the header as it came.
-          media_type = @media_type_for_accept[env['HTTP_ACCEPT']] || Grape::Util::MediaType.best_quality(accept_header, available_media_types, vendor_pattern: @vendor_pattern)
+          media_type = @media_type_for_accept[env['HTTP_ACCEPT']] || Grape::Util::MediaType.best_quality(accept_header, offered_media_types, vendor_pattern: @vendor_pattern)
           return yield media_type if media_type
 
           fail!
+        end
+
+        # The dot spellings only for a header naming one (see DotSpelling).
+        def offered_media_types
+          @dot_spelling.pattern.match?(accept_header) ? @dot_spelling.media_types : available_media_types
+        end
+
+        def dot_spellings
+          media_types = []
+          versions&.reverse_each { |version| append_media_types(media_types, "application/vnd.#{vendor}.#{version}") }
+          media_types.map!(&:downcase)
         end
 
         # Scrubbed of any bytes its encoding does not allow: +blank?+,
