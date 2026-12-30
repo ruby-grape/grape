@@ -115,6 +115,67 @@ describe Grape::Validations::Validators::ExactlyOneOfValidator do
       end
     end
 
+    describe 'with a Hash of messages' do
+      let(:path) { '/' }
+      let(:app) do
+        custom_message = message
+        Class.new(Grape::API) do
+          rescue_from Grape::Exceptions::ValidationErrors do |e|
+            error!(e.errors.transform_keys! { |key| key.join(',') }, 400)
+          end
+
+          params do
+            optional :beer
+            optional :wine
+            exactly_one_of :beer, :wine, message: custom_message
+          end
+          post
+        end
+      end
+
+      context 'when it has a message for each rule' do
+        let(:message) { { exactly_one: 'choose one', mutual_exclusion: 'choose only one' } }
+
+        context 'when none of the params are present' do
+          let(:params) { {} }
+
+          it 'returns the exactly_one message' do
+            validate
+            expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,wine' => ['choose one'] })
+          end
+        end
+
+        context 'when several params are present' do
+          let(:params) { { beer: true, wine: true } }
+
+          it 'returns the mutual_exclusion message' do
+            validate
+            expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,wine' => ['choose only one'] })
+          end
+        end
+      end
+
+      context 'when it has no message for the rule that failed' do
+        let(:message) { { exactly_one: 'choose one' } }
+        let(:params) { { beer: true, wine: true } }
+
+        it 'returns the default message' do
+          validate
+          expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,wine' => ['are mutually exclusive'] })
+        end
+      end
+
+      context 'when it is a translation key with its interpolations' do
+        let(:message) { { key: :length_is, is: 1 } }
+        let(:params) { {} }
+
+        it 'returns the translation' do
+          validate
+          expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,wine' => ['is expected to have length exactly equal to 1'] })
+        end
+      end
+    end
+
     describe '/nested-hash' do
       let(:app) do
         Class.new(Grape::API) do

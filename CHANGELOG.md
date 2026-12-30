@@ -7,6 +7,7 @@
 #### Fixes
 
 * [#3247](https://github.com/ruby-grape/grape/pull/3247): Start 4.3.2 on this branch - [@ericproulx](https://github.com/ericproulx).
+* [#3271](https://github.com/ruby-grape/grape/pull/3271): Accept a message per rule in `exactly_one_of`, as the README documents - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.
 
 ### 4.3.1 (2026-12-22)
