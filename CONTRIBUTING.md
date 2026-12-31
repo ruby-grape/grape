@@ -60,6 +60,8 @@ bundle install
 bundle exec rake
 ```
 
+Recording code coverage takes about a quarter of the specs' run. Set `COVERAGE=false` to skip it, as in `COVERAGE=false bundle exec rspec`. CI always records it.
+
 #### Write Tests
 
 Try to write a test that reproduces the problem you're trying to fix or describes a feature that you want to build. Add to [spec/grape](spec/grape).

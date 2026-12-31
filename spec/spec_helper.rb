@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require 'simplecov'
-SimpleCov.start
+SimpleCov.start unless ENV['COVERAGE'] == 'false'
 
 require_relative 'support/ignore_gem_warnings'
 
