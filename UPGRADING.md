@@ -3,6 +3,35 @@ Upgrading Grape
 
 ### Upgrading to >= 4.4.0
 
+#### Grape 5.0 will use Ruby's method lookup for API declarations
+
+In Grape 4.x, each API has its own copies of Grape's DSL methods. These can hide methods defined on a superclass or in a module the API extends. Starting in 4.4, Grape warns when a declaration hides such a method. The declaration still works as before.
+
+```ruby
+module VersionedPaths
+  def get(path, ...)
+    super("v1/#{path}", ...)
+  end
+end
+
+class Users < Grape::API
+  extend VersionedPaths
+
+  get(:users) { 'users' }
+end
+```
+
+In 4.4, this declares `GET /users` and warns that Grape ignores `VersionedPaths#get`. In 5.0, Ruby will find the module's `get` first, so the same code will declare `GET /v1/users`.
+
+Review each warning before upgrading. An override that does not call `super` can prevent Grape from recording a declaration, including a `before` filter that checks access.
+
+* To keep the current route, rename the module's method so it no longer overrides `get`.
+* To use the versioned route now, replace `extend VersionedPaths` with `singleton_class.prepend(VersionedPaths)`.
+
+If several methods share the same name, Grape warns about each hidden implementation in lookup order. Whether a later one runs in 5.0 depends on earlier ones calling `super`. A warning is emitted once per defining class or module and method name, even across APIs. Silencing a warning or raising it as an exception leaves it active for the next declaration.
+
+Reading a setting changes too, but Grape does not warn about it. If a superclass or an extended module defines `logger`, `Users.logger` returns Grape's logger in 4.x and will call that method in 5.0. Look for these methods by hand: their names are in `Grape::API::SETTING_READERS` and `Grape::API::KEYED_SETTING_READERS`.
+
 #### `mutually_exclusive` and `exactly_one_of` read an array as a group
 
 ```ruby
