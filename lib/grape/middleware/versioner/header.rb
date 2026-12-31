@@ -33,6 +33,20 @@ module Grape
         COMMON_ACCEPT_HEADERS = ['*/*', nil].freeze
         NO_COMPOUND_FORMATS = {}.freeze
 
+        # A strict API needs a vendor type in the request, even when a
+        # wildcard would negotiate one. Apply the same check to a declared
+        # type at compile time and to each member of a list at request time.
+        module VendorType
+          def self.accepted?(mime_type, compound_formats)
+            Grape::Util::MediaType.match?(mime_type) && supported_format?(mime_type, compound_formats)
+          end
+
+          def self.supported_format?(mime_type, compound_formats)
+            mime_type.count('+') < 2 || compound_formats.key?(mime_type.split('+', 2).last.downcase)
+          end
+        end
+        private_constant :VendorType
+
         # +MediaType.best_quality+ answers from the header and
         # +available_media_types+ alone, and the latter is fixed once the
         # middleware is built. Most requests send one of a handful of headers --
@@ -42,20 +56,25 @@ module Grape
         # request. Any other header (a q-value list, another casing) is not a
         # key and takes the full path, so a client cannot grow a table.
         #
-        # Shared per vendor and list: every endpoint builds its own versioner,
-        # and all of an API's declare the same media types. The list in the
-        # key is a frozen copy, as the middleware's own list stays reachable
-        # through +available_media_types+.
+        # Shared by endpoints offering the same types. Only a strict API
+        # supplies +strict_formats+, even when it declares no compound formats.
         class MediaTypeForAcceptCache < Grape::Util::Cache
           def initialize
             super
-            @cache = Hash.new do |h, (vendor, available_media_types)|
+            @cache = Hash.new do |h, (vendor, available_media_types, strict_formats)|
               declared = available_media_types.map(&:-@).freeze
               vendor_pattern = Grape::Util::MediaType.vendor_pattern(vendor)
-              h[[vendor, declared].freeze] = [*declared, *COMMON_ACCEPT_HEADERS].to_h do |accept|
+              headers = strict_formats ? strict_headers(declared, strict_formats) : [*declared, *COMMON_ACCEPT_HEADERS]
+              h[[vendor, declared, strict_formats].freeze] = headers.to_h do |accept|
                 [accept, Grape::Util::MediaType.best_quality(accept, declared, vendor_pattern:)]
               end.compact.freeze
             end
+          end
+
+          private
+
+          def strict_headers(declared, formats)
+            declared.select { |accept| accept.start_with?('application/vnd.') && VendorType.accepted?(accept, formats) }
           end
         end
 
@@ -122,21 +141,19 @@ module Grape
           @compound_formats = declared_content_types ? CompoundFormatsCache[declared_content_types] : NO_COMPOUND_FORMATS
           content_types ||= RecognizedContentTypesCache[declared_content_types] if declared_content_types
           super(app, content_types:, **)
-          # The ivars below are read only with a vendor (see #call and
-          # #match_best_quality_media_type!).
+          # The ivars below are read only with a vendor (see #call and #before).
           return unless vendor
 
           @dot_spelling = DotSpellingCache[[vendor, available_media_types + dot_spellings]]
-          @media_type_for_accept = MediaTypeForAcceptCache[[vendor, @dot_spelling.media_types]]
+          strict_formats = @compound_formats if strict
+          @media_type_for_accept = MediaTypeForAcceptCache[[vendor, @dot_spelling.media_types, strict_formats]]
           @vendor_pattern = Grape::Util::MediaType.vendor_pattern(vendor)
         end
 
         # Base#call copies the middleware per request so #before can keep the
         # env and the Accept header it scrubs in ivars. A request whose Accept
-        # header the table answers (see MediaTypeForAcceptCache) needs neither
-        # unless the API is strict, whose checks read the header itself: its
-        # media type is recorded and the app called from the one instance the
-        # stack built. Any other request goes through #before.
+        # header the table answers (see MediaTypeForAcceptCache) needs neither.
+        # Strict requests still run #before, which a subclass may override.
         def call(env)
           media_type = @media_type_for_accept[env['HTTP_ACCEPT']] if vendor && !strict
           return super unless media_type
@@ -146,7 +163,14 @@ module Grape
         end
 
         def before
-          match_best_quality_media_type! { |media_type| record_media_type(env, media_type) }
+          return unless vendor
+
+          # A hit on a strict API has already passed the vendor and format
+          # checks. A miss still needs those checks before negotiation.
+          media_type = @media_type_for_accept[env['HTTP_ACCEPT']] || negotiate_media_type
+          return fail! unless media_type
+
+          record_media_type(env, media_type)
         end
 
         private
@@ -157,25 +181,17 @@ module Grape
         end
 
         def record_media_type(env, media_type)
-          env.update(
-            Grape::Env::API_TYPE => media_type.type,
-            Grape::Env::API_SUBTYPE => media_type.subtype,
-            Grape::Env::API_VENDOR => media_type.vendor,
-            Grape::Env::API_VERSION => media_type.version,
-            Grape::Env::API_FORMAT => @compound_formats.fetch(media_type.format, media_type.format)
-          )
+          env[Grape::Env::API_TYPE] = media_type.type
+          env[Grape::Env::API_SUBTYPE] = media_type.subtype
+          env[Grape::Env::API_VENDOR] = media_type.vendor
+          env[Grape::Env::API_VERSION] = media_type.version
+          env[Grape::Env::API_FORMAT] = @compound_formats.fetch(media_type.format, media_type.format)
+          env
         end
 
-        def match_best_quality_media_type!
-          return unless vendor
-
+        def negotiate_media_type
           strict_header_checks!
-          # The table's keys are valid Strings, which scrubbing leaves alone, so
-          # it is read with the header as it came.
-          media_type = @media_type_for_accept[env['HTTP_ACCEPT']] || Grape::Util::MediaType.best_quality(accept_header, offered_media_types, vendor_pattern: @vendor_pattern)
-          return yield media_type if media_type
-
-          fail!
+          Grape::Util::MediaType.best_quality(accept_header, offered_media_types, vendor_pattern: @vendor_pattern)
         end
 
         # The dot spellings only for a header naming one (see DotSpelling).
@@ -219,11 +235,7 @@ module Grape
         end
 
         def version_and_vendor?
-          q_values_mime_types.any? { |mime_type| Grape::Util::MediaType.match?(mime_type) && supported_format?(mime_type) }
-        end
-
-        def supported_format?(mime_type)
-          mime_type.count('+') < 2 || @compound_formats.key?(mime_type.split('+', 2).last.downcase)
+          q_values_mime_types.any? { |mime_type| VendorType.accepted?(mime_type, @compound_formats) }
         end
 
         def invalid_accept_header!(message)
@@ -238,7 +250,7 @@ module Grape
           return if env[Grape::Env::GRAPE_ALLOWED_METHODS]
 
           media_types = q_values_mime_types.map do |mime_type|
-            Grape::Util::MediaType.parse(mime_type, vendor_pattern: @vendor_pattern) if supported_format?(mime_type)
+            Grape::Util::MediaType.parse(mime_type, vendor_pattern: @vendor_pattern) if VendorType.supported_format?(mime_type, @compound_formats)
           end
           vendor_not_found!(media_types) || version_not_found!(media_types)
         end
