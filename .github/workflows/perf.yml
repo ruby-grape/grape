@@ -52,7 +52,7 @@ jobs:
       pull-requests: read # for the pull request's labels (see c.accept_label)
     with:
       # The newest Ruby, which those who care most about speed run.
-      ruby-version: "4.0"
+      ruby-version: "4.1"
       jit: ${{ matrix.entry.jit }}
       # Each report is named after how it ran, so the Perf comment shows all.
       report: ${{ matrix.entry.report }}

@@ -29,6 +29,7 @@
 * [#3273](https://github.com/ruby-grape/grape/pull/3273): Fix an invalid nested key of a `contract` raising `FrozenError` on Ruby 4.1, and add Ruby 4.1 to CI - [@ericproulx](https://github.com/ericproulx).
 * [#3277](https://github.com/ruby-grape/grape/pull/3277): Speed up version negotiation for a single vendor media type - [@ericproulx](https://github.com/ericproulx).
 * [#3279](https://github.com/ruby-grape/grape/pull/3279): Leave names a mount does not configure out of `all_or_none_of`, `exactly_one_of` and `at_least_one_of` - [@ericproulx](https://github.com/ericproulx).
+* [#3280](https://github.com/ruby-grape/grape/pull/3280): Run Duel and the release workflow on Ruby 4.1 - [@ericproulx](https://github.com/ericproulx).
 * Your contribution here.
 
 ### 4.3.1 (2026-12-22)
