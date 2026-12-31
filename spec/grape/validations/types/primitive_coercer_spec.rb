@@ -156,6 +156,13 @@ describe Grape::Validations::Types::PrimitiveCoercer do
         expect(subject.call('Feb 29 10:00 -0200')).to be_instance_of(Grape::Validations::Types::InvalidValue)
       end
 
+      it 'rejects input with invalid encoding or an invalid time zone offset' do
+        invalid_encoding = "2026-02-28\xFF".dup.force_encoding(Encoding::UTF_8)
+        ['31 +2500', invalid_encoding].each do |val|
+          expect(subject.call(val)).to be_instance_of(Grape::Validations::Types::InvalidValue)
+        end
+      end
+
       it 'checks older dates against the Gregorian calendar used by Time' do
         expect(subject.call('1500-02-29')).to be_instance_of(Grape::Validations::Types::InvalidValue)
         expect(subject.call('1582-10-10')).to eq(Time.new(1582, 10, 10))
