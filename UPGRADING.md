@@ -3,6 +3,42 @@ Upgrading Grape
 
 ### Upgrading to >= 4.4.0
 
+#### XML among the default content types is deprecated
+
+Grape 5.0 drops XML from the default content types. If your API already declares its content types or sets `format`, you can keep those declarations.
+
+In Grape 4.x, XML comes first when an API declares no content types and can render XML. Browsers and axios can therefore receive XML even when they accept JSON. When such an API compiles, `Grape.deprecator` warns once per process and names the first affected API.
+
+To keep the current defaults, declare all five formats in this order. Putting `:serializable_hash` before `:json` keeps `?format=serializable_hash` available while `Accept: application/json` still selects `:json`.
+
+```ruby
+content_type :xml, 'application/xml'
+content_type :serializable_hash, 'application/json'
+content_type :json, 'application/json'
+content_type :binary, 'application/octet-stream'
+content_type :txt, 'text/plain'
+```
+
+To try the Grape 5.0 defaults and silence the warning, set `allow_undeclared_xml` before your API compiles.
+
+```ruby
+Grape.configure do |config|
+  config.allow_undeclared_xml = false
+end
+```
+
+For an API with no declared content types, the setting changes these responses.
+
+| Request | `true` with XML support | `false` (Grape 5.0 default) |
+|---|---|---|
+| A browser's or axios's `Accept` header | XML | JSON |
+| `Accept: application/xml` or a `.xml` extension | XML | The default format, `:txt` unless set |
+| `error!` answering a browser | XML | JSON |
+| An XML request body | Parsed | `415` |
+| No `Accept` header or `*/*` with a header versioner | XML | The default format |
+
+With `allow_undeclared_xml = false`, an API that sets `default_format :xml` without declaring any content types raises `Grape::Exceptions::UndeclaredXml` at compile time. Declare XML explicitly or choose another default format.
+
 #### `mutually_exclusive` and `exactly_one_of` read an array as a group
 
 ```ruby

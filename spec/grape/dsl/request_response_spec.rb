@@ -41,6 +41,20 @@ describe Grape::DSL::RequestResponse do
       expect { subject.format :invalid }.to raise_error(Grape::Exceptions::MissingMimeType, /missing mime type for invalid/)
     end
 
+    it 'rejects XML when only JSON was declared' do
+      subject.content_type :json, 'application/json'
+
+      expect { subject.format :xml }.to raise_error(Grape::Exceptions::MissingMimeType)
+    end
+
+    it 'rejects a built-in format excluded by an enclosing scope', :allow_undeclared_xml do
+      api = Class.new(Grape::API) do
+        content_type :csv, 'text/csv'
+      end
+
+      expect { api.namespace(:reports) { format :json } }.to raise_error(Grape::Exceptions::MissingMimeType)
+    end
+
     it 'leaves the format and its error formatter untouched when it raises' do
       subject.format :json
       expect { subject.format :invalid }.to raise_error(Grape::Exceptions::MissingMimeType)
@@ -116,7 +130,14 @@ describe Grape::DSL::RequestResponse do
   end
 
   describe '.content_types' do
-    it 'returns all content types' do
+    it 'returns the default content types' do
+      expect(subject.content_types).to eq(serializable_hash: 'application/json',
+                                          json: 'application/json',
+                                          txt: 'text/plain',
+                                          binary: 'application/octet-stream')
+    end
+
+    it 'returns XML among them while Grape.config.allow_undeclared_xml is true', :allow_undeclared_xml do
       expect(subject.content_types).to eq(xml: 'application/xml',
                                           serializable_hash: 'application/json',
                                           json: 'application/json',

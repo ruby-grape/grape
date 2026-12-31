@@ -414,6 +414,7 @@ module Grape
     def build_rack_stack
       RegistrationsBelowWarning.call(routes:, above: inheritable_setting, scope: @scope_setting)
       SettingsAfterNamespaceWarning.call(routes:, setting: inheritable_setting)
+      UndeclaredXmlWarning.call(api: config.api, setting: inheritable_setting)
       RackStack.build(inheritable_setting, scope: @scope_setting)
     end
 

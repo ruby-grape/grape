@@ -699,6 +699,7 @@ Currently the configurable settings are:
 * `raise_rendering_errors`: Lets an error response that cannot be rendered propagate out of the middleware stack instead of being answered with a failsafe `500`, defaults to `false`. See [When the error response itself cannot be rendered](#when-the-error-response-itself-cannot-be-rendered).
 * `raise_rescue_handler_errors`: Lets an exception raised inside a `rescue_from` block propagate out of the middleware stack instead of being redispatched, defaults to `false`. See [Re-raising from inside a `rescue_from` block](#re-raising-from-inside-a-rescue_from-block).
 * `allow_undeclared_params`: Hands an endpoint the params a request carries that it did not declare, defaults to `true` and to `false` from Grape 5.0. Set to `false`, such a request is answered `400`. See [Rejecting Undeclared Parameters](#rejecting-undeclared-parameters).
+* `allow_undeclared_xml` controls whether an API that declares no content types offers XML. It defaults to `true` in Grape 4.x and `false` in Grape 5.0. See [JSON and XML Processors](#json-and-xml-processors).
 * `instrumentation`: Publishes Grape's [ActiveSupport::Notifications events](#active-support-instrumentation), defaults to `true`. Set to `false`, a request no longer asks whether anyone listens to them. See [Turning Notifications Off](#turning-notifications-off).
 
 To change a setting value make sure that at some point during load time the following code runs
@@ -3581,7 +3582,9 @@ For similar to Rails request logging try the [grape_logging](https://github.com/
 
 ## API Formats
 
-Your API can declare which content-types to support by using `content_type`. If you do not specify any, Grape will support _XML_, _JSON_, _BINARY_, and _TXT_ content-types, XML only when the `builder` gem is installed (see [JSON and XML Processors](#json-and-xml-processors)). The default format is `:txt`; you can change this with `default_format`. Essentially, the two APIs below are equivalent.
+Use `content_type` to declare the formats your API supports. Without declarations, Grape 4.x supports XML (with the `builder` gem), JSON, binary and text. The default format is `:txt` unless you change it with `default_format`.
+
+Grape 5.0 drops XML from the defaults. To keep the Grape 4.x defaults with XML, move from the first example to the second. See [JSON and XML Processors](#json-and-xml-processors).
 
 ```ruby
 class Twitter::API < Grape::API
@@ -3589,9 +3592,8 @@ class Twitter::API < Grape::API
 end
 
 class Twitter::API < Grape::API
-  # the following declarations are equivalent to the defaults
-
   content_type :xml, 'application/xml'
+  content_type :serializable_hash, 'application/json'
   content_type :json, 'application/json'
   content_type :binary, 'application/octet-stream'
   content_type :txt, 'text/plain'
@@ -3944,6 +3946,20 @@ gem 'rexml'
 ```
 
 Without `builder`, an API that declares no content types does not offer XML: a request that asks for XML, as a browser's `Accept` header does, is answered in another format, and an XML body is answered with a `415`. An API that declares XML with `format :xml`, `content_type :xml` or `default_format :xml` raises `Grape::Exceptions::MissingXmlBuilder` when it compiles, unless it renders XML with a formatter of its own. Without an XML parser, an XML body is answered with a `415`.
+
+XML is deprecated as a default content type. When an API declares no content types and can render XML, Grape 4.x puts XML first. Browsers and axios can receive XML because their `Accept` headers include `*/*`. Grape warns once per process when the first affected API compiles and names that API.
+
+To keep serving XML, declare the formats you support. The [API Formats example](#api-formats) preserves all five defaults in order, including `:serializable_hash`.
+
+To try the Grape 5.0 defaults, set `allow_undeclared_xml` to `false` before the API compiles.
+
+```ruby
+Grape.configure do |config|
+  config.allow_undeclared_xml = false
+end
+```
+
+An API with no declared content types then serves JSON, binary and text. A request for XML through `Accept: application/xml` or a `.xml` extension gets the default format. An XML request body gets a `415`. If the API sets `default_format :xml` without declaring XML, compilation raises `Grape::Exceptions::UndeclaredXml`.
 
 ## RESTful Model Representations
 

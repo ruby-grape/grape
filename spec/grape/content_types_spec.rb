@@ -44,7 +44,11 @@ describe Grape::ContentTypes do
     context 'when from_settings is not present' do
       let(:from_settings) { nil }
 
-      it { is_expected.to be(described_class::DEFAULTS) }
+      it { is_expected.to be(described_class::DEFAULTS_WITHOUT_XML) }
+
+      context 'while Grape.config.allow_undeclared_xml is true', :allow_undeclared_xml do
+        it { is_expected.to be(described_class::DEFAULTS) }
+      end
     end
   end
 

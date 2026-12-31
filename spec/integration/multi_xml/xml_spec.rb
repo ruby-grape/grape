@@ -7,6 +7,9 @@ describe Grape::Xml, if: defined?(MultiXml) do
   # via the suite's deprecation handler (see spec/support/deprecated_warning_handlers.rb).
   let(:app) do
     Class.new(Grape::API) do
+      content_type :xml, 'application/xml'
+      content_type :txt, 'text/plain'
+
       post '/request_body' do
         params[:user]
       end
