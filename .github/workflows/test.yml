@@ -31,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ruby: ['3.3', '3.4', '4.0']
+        ruby: ['3.3', '3.4', '4.0', '4.1']
         gemfile:
           - Gemfile
           - gemfiles/rack_3_1.gemfile
@@ -40,28 +40,28 @@ jobs:
           - gemfiles/rails_8_1.gemfile
         specs: ['spec --exclude-pattern=spec/integration/{grape_entity,grape_swagger,hashie,dry_validation,multi_*,ruby_gem_release}/*_spec.rb']
         include:
-          - ruby: '4.0'
+          - ruby: '4.1'
             gemfile: gemfiles/grape_entity.gemfile
             specs: 'spec/integration/grape_entity'
-          - ruby: '4.0'
+          - ruby: '4.1'
             gemfile: gemfiles/grape_swagger.gemfile
             specs: 'spec/integration/grape_swagger'
-          - ruby: '4.0'
+          - ruby: '4.1'
             gemfile: gemfiles/hashie.gemfile
             specs: 'spec/integration/hashie'
-          - ruby: '4.0'
+          - ruby: '4.1'
             gemfile: gemfiles/dry_validation.gemfile
             specs: 'spec/integration/dry_validation'
-          - ruby: '4.0'
+          - ruby: '4.1'
             gemfile: gemfiles/multi_json.gemfile
             specs: 'spec/integration/multi_json'
-          - ruby: '4.0'
+          - ruby: '4.1'
             gemfile: gemfiles/multi_json_1_20.gemfile
             specs: 'spec/integration/multi_json'
-          - ruby: '4.0'
+          - ruby: '4.1'
             gemfile: gemfiles/multi_xml.gemfile
             specs: 'spec/integration/multi_xml'
-          - ruby: '4.0'
+          - ruby: '4.1'
             gemfile: gemfiles/multi_xml_0_8.gemfile
             specs: 'spec/integration/multi_xml'
           - ruby: '3.4'
@@ -82,11 +82,12 @@ jobs:
     - name: Run Tests (${{ matrix.specs }})
       run: "RUBYOPT='--enable=frozen-string-literal' bundle exec rspec ${{ matrix.specs }}"
 
-    # For the coverage job. Ruby 3.3 records some branches at other positions
-    # than later versions do. Combined, those would count as branches of their
-    # own, and as never run where only an integration job, on 4.0, runs them.
+    # For the coverage job. Some Ruby versions record some branches at other
+    # positions than others do. Combined, those would count as branches of their
+    # own, and as never run where only an integration job, on 4.1, runs them. So
+    # only 4.1 uploads, and the release job, whose results leave lib out.
     - name: Upload Coverage
-      if: matrix.ruby != '3.3'
+      if: matrix.ruby == '4.1' || matrix.gemfile == 'gemfiles/release/Gemfile'
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: coverage-${{ strategy.job-index }}
@@ -117,7 +118,7 @@ jobs:
     - name: Set up Ruby
       uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
       with:
-        ruby-version: '4.0'
+        ruby-version: '4.1'
         bundler-cache: true
 
     - name: Download Coverage
@@ -128,7 +129,8 @@ jobs:
 
     - name: Require 100% of Lines and Branches
       run: |
-        bundle exec ruby -rsimplecov -e '
+        bundle exec ruby -e '
+          require "simplecov"
           SimpleCov.collate(Dir["resultsets/*/.resultset.json"]) { minimum_coverage line: 100, branch: 100 }
         '
 
