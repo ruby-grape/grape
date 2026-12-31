@@ -6,10 +6,6 @@ return unless Gem.loaded_specs.key?('ruby-gem-release')
 require 'ruby-gem-release/rspec'
 require_relative '../../../tasks/release'
 
-# CI runs this on the Ruby that releases, which records some of lib's branches at
-# other positions than the Ruby whose results the coverage job combines this with.
-SimpleCov.skip '/lib/'
-
 describe GrapeRelease do
   include RubyGemRelease::RSpec
 

@@ -64,7 +64,8 @@ jobs:
           - ruby: '4.1'
             gemfile: gemfiles/multi_xml_0_8.gemfile
             specs: 'spec/integration/multi_xml'
-          - ruby: '3.4'
+          # The Ruby that release.yml releases with.
+          - ruby: '4.1'
             gemfile: gemfiles/release/Gemfile
             specs: 'spec/integration/ruby_gem_release'
     runs-on: ubuntu-latest
@@ -85,9 +86,9 @@ jobs:
     # For the coverage job. Some Ruby versions record some branches at other
     # positions than others do. Combined, those would count as branches of their
     # own, and as never run where only an integration job, on 4.1, runs them. So
-    # only 4.1 uploads, and the release job, whose results leave lib out.
+    # only 4.1 uploads.
     - name: Upload Coverage
-      if: matrix.ruby == '4.1' || matrix.gemfile == 'gemfiles/release/Gemfile'
+      if: matrix.ruby == '4.1'
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: coverage-${{ strategy.job-index }}
