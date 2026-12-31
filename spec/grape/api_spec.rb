@@ -3340,7 +3340,7 @@ describe Grape::API do
       end
       subject.get('/formatter_exception') { 'Hello world' }
 
-      get '/formatter_exception'
+      expect { get '/formatter_exception' }.to output(/caught error of type StandardError in after callback/).to_stderr
       expect(last_response).to have_attributes(status: 500, body: 'Formatter Error')
     end
 

@@ -296,6 +296,9 @@ describe 'Hashie', if: defined?(Hashie) do
     end
 
     context 'when params are not built with default class' do
+      # Hashie logs that the param `first` hides Hashie::Mash#first.
+      before { Hashie.logger = Logger.new(nil) }
+
       it 'returns an object that corresponds with the params class - hashie mash' do
         subject.params do
           build_with :hashie_mash

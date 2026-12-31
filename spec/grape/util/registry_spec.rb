@@ -155,7 +155,7 @@ describe Grape::Util::Registry do
 
       it 'overwrites existing registration when duplicate short name is registered' do
         subject.register(test_class)
-        subject.register(test_class)
+        expect { subject.register(test_class) }.to output(/test_class is already registered/).to_stderr
 
         expect(subject.registry_get('test_class')).to eq(test_class)
       end

@@ -3,6 +3,8 @@
 require 'simplecov'
 SimpleCov.start
 
+require_relative 'support/ignore_gem_warnings'
+
 require 'rubygems'
 require 'bundler'
 Bundler.require :default, :test
@@ -38,6 +40,17 @@ RSpec.configure do |config|
 
   config.before(:all) { Grape::Util::InheritableSetting.reset_global! }
   config.before { Grape::Util::InheritableSetting.reset_global! }
+
+  # An example that prints fails, so that a new warning is noticed. Expect what
+  # it prints on purpose, with +output(...).to_stderr+ or +to_stdout+.
+  config.around do |example|
+    streams = [$stdout, $stderr]
+    $stdout = $stderr = printed = StringIO.new
+    example.run
+    expect(printed.string).to be_empty, "expected the example to print nothing, but it printed:\n#{printed.string}"
+  ensure
+    $stdout, $stderr = streams
+  end
 
   config.around(:example, :instrumentation) do |example|
     Grape.config.instrumentation = true

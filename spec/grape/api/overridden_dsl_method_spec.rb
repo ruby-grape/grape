@@ -5,6 +5,10 @@ describe Grape::API do
 
   def mounting(api) = Class.new(described_class) { mount api }
 
+  # Grape defines its DSL methods on each API, so an override is a method
+  # redefined, which Ruby warns about under -w. Grape's own warnings still show.
+  around { |example| with_warnings(false) { example.run } }
+
   context 'when an API overrides a DSL method and calls super' do
     let(:api) do
       Class.new(described_class) do

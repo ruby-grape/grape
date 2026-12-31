@@ -348,7 +348,13 @@ describe Grape::API do
     end
 
     it 'refuses a write made while the Instance is still mounting the API' do
-      writes = [-> { Thread.new { secured.configure { |config| config[:secure] = true } }.join }]
+      writer = lambda do
+        Thread.new do
+          Thread.current.report_on_exception = false
+          secured.configure { |config| config[:secure] = true }
+        end
+      end
+      writes = [-> { writer.call.join }]
       # Runs as the mount is built, once it holds its copy of the configuration.
       secured.mounted { writes.pop&.call }
 
@@ -519,8 +525,9 @@ describe Grape::API do
   end
 
   it 'raises when a middleware compiles the API it is used in as it is built' do
-    api = Class.new(described_class) { get(:secret) { 'secret' } }
+    api = Class.new(described_class)
     api.use(middleware { api.compile! })
+    api.get(:secret) { 'secret' }
 
     expect { status_of(api) }.to raise_error(RuntimeError, /is being compiled/)
   end

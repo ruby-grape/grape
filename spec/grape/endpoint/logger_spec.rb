@@ -159,7 +159,7 @@ describe Grape::Endpoint, '#logger' do
     end
 
     it 'honours the user override (helpers win over endpoint method)' do
-      get '/'
+      expect { get '/' }.to output(/helper method `logger` overrides Grape::Endpoint#logger/).to_stderr
       expect(last_response.body).to eq('overridden-helper')
     end
   end
