@@ -145,15 +145,26 @@ RSpec.describe Grape::Util::MediaType do
       it_behaves_like 'MediaType'
     end
 
-    context 'when header is not blank' do
-      let(:header) { [type, subtype].join('/') }
-      let(:type) { 'text' }
-      let(:subtype) { 'html' }
+    context 'with a single type in another case' do
+      let(:header) { 'TEXT/HTML'.b }
 
-      it 'calls Rack::Utils.best_q_match' do
-        allow(Rack::Utils).to receive(:best_q_match).and_call_original
-        expect(media_type).to eq(described_class.new(type:, subtype:))
+      it { is_expected.to eq(described_class.parse('text/html')) }
+
+      it 'keeps the registered encoding when Rack supplies a binary header' do
+        expect(media_type.subtype.encoding).to eq(Encoding::UTF_8)
       end
+    end
+
+    context 'with an unavailable subtype' do
+      let(:header) { 'text/plain' }
+
+      it { is_expected.to be_nil }
+    end
+
+    context 'with a wildcard and a lower quality exact type' do
+      let(:header) { 'text/*, application/json;q=0.1' }
+
+      it { is_expected.to eq(described_class.parse('text/html')) }
     end
   end
 

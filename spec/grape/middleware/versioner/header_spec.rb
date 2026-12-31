@@ -273,6 +273,18 @@ describe Grape::Middleware::Versioner::Header do
       expect(status).to eq(200)
       expect(env[Grape::Env::API_VERSION]).to eq('v1')
     end
+
+    it 'keeps the response header a subclass sets in before for a declared vendor type' do
+      versioner = Class.new(described_class) do
+        def before
+          super
+          header 'x-version', env[Grape::Env::API_VERSION]
+        end
+      end
+
+      _, headers, = versioner.new(app, **options).call('HTTP_ACCEPT' => 'application/vnd.vendor-v1+json')
+      expect(headers).to include('x-version' => 'v1')
+    end
   end
 
   context 'when :strict and cascade: false' do
@@ -321,6 +333,24 @@ describe Grape::Middleware::Versioner::Header do
 
     it 'succeeds if proper header is set' do
       expect(subject.call('HTTP_ACCEPT' => 'application/vnd.vendor-v1+json').first).to eq(200)
+    end
+  end
+
+  context 'when strict and non-strict routes offer the same media types' do
+    let(:app) do
+      Class.new(Grape::API) do
+        format :json
+        version('v1', using: :header, vendor: 'shared') { get('public') { { version: } } }
+        version('v1', using: :header, vendor: 'shared', strict: true, cascade: false) { get('strict') { { version: } } }
+      end
+    end
+
+    it 'allows a wildcard to pick the first version only on the non-strict route' do
+      get '/public', {}, 'HTTP_ACCEPT' => '*/*'
+      expect(last_response).to have_attributes(status: 200, parse_json_body: { 'version' => 'v1' })
+
+      get '/strict', {}, 'HTTP_ACCEPT' => '*/*'
+      expect(last_response).to have_attributes(status: 406, body: include('API vendor or version not found'))
     end
   end
 
