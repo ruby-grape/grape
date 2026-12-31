@@ -37,7 +37,7 @@ GRAPE_VERSIONS="3.3.9,master" ruby benchmark/version_throughput/run.rb
 GRAPE_SCENARIOS="static,parameterized" ruby benchmark/version_throughput/run.rb
 
 # different Ruby (e.g. one built with YJIT/ZJIT)
-RBENV_VERSION=4.0.7 ruby benchmark/version_throughput/run.rb
+RBENV_VERSION=4.1.0 ruby benchmark/version_throughput/run.rb
 
 # one shape against the working tree, without the orchestrator
 bundle exec ruby benchmark/version_throughput/bench.rb many_parameterized
@@ -77,25 +77,22 @@ A JIT's columns are only emitted if the running Ruby can actually run it: `run.r
 - **Deltas are computed per pass, on i/s.** A version that failed to bench is skipped as a reference, so `vs prev` always points at the closest version that actually produced a number — an `error:` row never breaks the chain.
 - **Cumulative deltas compound the noise floor.** Read `vs 3.3.9` for the shape of the trend, not as a precise figure.
 
-## Why ZJIT trails YJIT
+## Why ZJIT now leads YJIT
 
-ZJIT comes out well ahead of the interpreter but well behind YJIT — roughly +20% against +86% on `master`, on the `static` shape. That gap is ZJIT's codegen, not the harness. Measured on Ruby 4.0.7; re-check before assuming it still holds, because the answer is expected to move as ZJIT matures.
+On Ruby 4.1.0, ZJIT comes out ahead of YJIT for every version and route shape: +179% against +117% over the interpreter on `master`, on the `static` shape. On Ruby 4.0.10 it was the other way round, +52% against +115%. YJIT gained about as much as the interpreter between the two Rubies, while ZJIT nearly doubled. Re-check this on a newer Ruby before assuming it still holds.
 
-What was ruled out:
+`--zjit-stats` shows what changed in ZJIT between the two. It says nothing about YJIT. Per request, on the same Grape and gems:
 
-- **Warmup.** Throughput is flat from a 2s to a 20s warmup in both JITs. Both trigger at 30 calls (`--yjit-call-threshold`, `--zjit-call-threshold`), which a 5s measure passes in the first millisecond.
-- **Compilation.** `compiled_iseq_count: 306` with `failed_iseq_count: 0` — ZJIT compiled the whole request path.
-- **Deoptimisation.** `guard_type_exit_ratio: 0.0%`, `guard_shape_exit_ratio: 2.7%`, ~4 side exits per request.
-- **Grape.** A small non-Grape JSON workload on the same Ruby shows the same ordering, just with narrower margins.
+| Counter | 4.0.10 | 4.1.0 |
+|---|---:|---:|
+| Dynamic sends, which go through the VM's own method dispatch | 21.1 | 1.1 |
+| Calls to Ruby methods inlined into their caller | 2.0 | 29.2 |
+| Calls from JIT code to C functions | 124 | 61 |
+| Side exits to the interpreter | 1.0 | 0.01 |
 
-What `--zjit-stats` does show is about 30 uninlined C method calls per request, and the list is the set YJIT emits inline codegen for:
+On 4.0.10, ZJIT dispatched `super`, `yield` and calls that pass a block dynamically, about 15 of the 21 per request. On 4.1.0 it compiles nearly all of them, and inlines small Ruby methods. Grape's request path, a stack of middleware, is full of such calls.
 
-```
-String#include?  Array#any?     Array#to_a   Array#include?
-Regexp#match     Kernel#dup     Hash#fetch   String#to_sym
-```
-
-Only ~36% of sends take an inlined cfunc path, and each uninlined one syncs interpreter state before the call — `vm_write_pc_count` and `vm_write_sp_count` both land near 167 per request. Grape's request path is dispatch-heavy and leans on exactly those core methods, so the gap shows up wider here than on C-bound code.
+What it still doesn't inline is about 22 C method calls per request, most often `Array#to_a`, `Kernel#dup`, `String#include?` and `Hash#[]`.
 
 Reproduce with a fixed call count rather than `Benchmark.ips`, so the counters are per-request:
 
