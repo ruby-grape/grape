@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+# Only gemfiles/release/Gemfile has the gem, and a plain `rspec` loads this file too.
+return unless Gem.loaded_specs.key?('ruby-gem-release')
+
 require 'ruby-gem-release/rspec'
 require_relative '../../../tasks/release'
 
