@@ -665,12 +665,12 @@ describe Grape::Validations::Validators::ValuesValidator do
     end
 
     it 'does not allow non-numeric string value for int value using lambda' do
-      get('/lambda_int_val', number: 'foo')
+      expect { get('/lambda_int_val', number: 'foo') }.to output(/raised while validating attribute 'number'/).to_stderr
       expect(last_response).to have_attributes(status: 400, parse_json_body: { 'error' => 'number is invalid, number does not have a valid value' })
     end
 
     it 'does not allow nil for int value using lambda' do
-      get('/lambda_int_val', number: nil)
+      expect { get('/lambda_int_val', number: nil) }.to output(/raised while validating attribute 'number'/).to_stderr
       expect(last_response).to have_attributes(status: 400, parse_json_body: { 'error' => 'number does not have a valid value' })
     end
 

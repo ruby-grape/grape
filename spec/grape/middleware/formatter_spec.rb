@@ -83,7 +83,7 @@ describe Grape::Middleware::Formatter do
 
       expect do
         catch(:error) { subject.call(Rack::PATH_INFO => '/somewhere.xml', 'HTTP_ACCEPT' => 'application/json') }
-      end.to raise_error(StandardError)
+      end.to raise_error(StandardError).and output(/caught error of type StandardError in after callback/).to_stderr
     end
 
     # Under rescue_from :all the error becomes a 500 that nothing logs.
