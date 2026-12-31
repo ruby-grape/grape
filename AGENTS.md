@@ -103,7 +103,7 @@ Beyond what RuboCop enforces, prefer:
 - A trailing Hash without braces is passed as keywords. Adding a keyword parameter to a method called that way silently breaks its callers.
 - `rescue_from` picks the first class registered that matches, not the most specific, so a broad handler above a narrow one hides it (Grape warns). `rescue_from :all` also catches validation errors, which then answer the handler's status rather than 400; `rescue_from :grape_exceptions` keeps them.
 - Wrap a response in one `Rack::Lint` only. Two of them break a middleware that calls `to_ary` on the body, as `Rack::ETag` does.
-- In `test.yml`, `ruby_gem_release` must stay last in `--exclude-pattern={…}`. The shell expands the braces into several options and RSpec keeps only the last. That spec requires a gem the other jobs don't have; the other directories skip themselves.
+- In `test.yml`, the shell expands `--exclude-pattern={…}` into several options and RSpec keeps only the last. The specs under `spec/integration/` skip themselves when their gem is missing, so a new one has to as well.
 
 ## Architecture
 
