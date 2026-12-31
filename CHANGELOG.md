@@ -12,6 +12,7 @@
 
 #### Fixes
 
+* [#3187](https://github.com/ruby-grape/grape/pull/3187): Reject nonexistent calendar dates in `Time` params - [@minilan677-netizen](https://github.com/minilan677-netizen).
 * [#3199](https://github.com/ruby-grape/grape/pull/3199): Keep a number with a fractional part for a `Numeric` param instead of truncating it - [@ericproulx](https://github.com/ericproulx).
 * [#3239](https://github.com/ruby-grape/grape/pull/3239): Upgrade danger-changelog to 1.0, and lead security fixes with their advisory link - [@dblock](https://github.com/dblock).
 * [#3240](https://github.com/ruby-grape/grape/pull/3240): Check collection items and `values` with a type's own `parsed?`, and accept `coerce_with` on a Boolean - [@ericproulx](https://github.com/ericproulx).

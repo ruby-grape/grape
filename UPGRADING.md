@@ -59,6 +59,10 @@ An API can define one of the DSL methods itself and call `super`. What that call
 
 That includes a `prefix` or a `version`: the routes of such a mount move under it, so check their paths. If you declared the same thing in the mounting API to make up for it, remove it there, or it runs twice.
 
+#### `type: Time` rejects a date that does not exist
+
+A `type: Time` param given a calendar date that does not exist, such as `2026-02-30` or `April 31`, now answers `400` ([#3187](https://github.com/ruby-grape/grape/pull/3187)). `Time.parse` used to roll such a day over into the next month, so `2026-02-30` was accepted as March 2. `Date` and `DateTime` params already rejected these values. A date given without a year, such as `Feb 29`, is checked against the current year in the time zone of the input.
+
 ### Upgrading to >= 4.3.0
 
 #### `API.configure` raises once a `Grape::API::Instance` has mounted the API

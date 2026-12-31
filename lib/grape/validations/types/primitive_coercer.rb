@@ -28,6 +28,7 @@ module Grape
           @integer = type == Integer
           @boolean = type == Grape::API::Boolean
           @keeps = @boolean || type == Numeric
+          @time = type == Time
         end
 
         def call(val)
@@ -63,6 +64,7 @@ module Grape
         # breaking changes.
         def reject?(val)
           return fractional?(val) if @integer
+          return nonexistent_date?(val) if @time
           return false unless @rejected_inputs
 
           @rejected_inputs.any? { |klass| val.is_a?(klass) }
@@ -75,6 +77,38 @@ module Grape
         # numbers have no fractional part to test and are left to dry-types.
         def fractional?(val)
           val.is_a?(Numeric) && val.real? && !(val % 1).zero?
+        end
+
+        # Time.parse (and so dry-types) rolls a day that the month does not
+        # have over into the next month: '2026-02-30' becomes March 2, while
+        # Date and DateTime reject it. Refuse such a date instead, reading the
+        # calendar fields the way Time.parse does. A date given without a year
+        # or a month is checked against the current time in the input's zone.
+        # Time uses the Gregorian calendar for all dates.
+        def nonexistent_date?(val)
+          return false unless val.respond_to?(:to_str)
+
+          date = Date._parse(val.to_str)
+          day = date[:mday]
+          return false unless day
+
+          year = date[:year]
+          month = date[:mon]
+          unless year
+            now = current_time_in_zone(date[:zone])
+            year = now.year
+            month ||= now.month
+          end
+
+          !Date.valid_date?(year, month || 1, day, Date::GREGORIAN)
+        rescue ArgumentError
+          false
+        end
+
+        def current_time_in_zone(zone)
+          now = Time.now
+          offset = Time.zone_offset(zone, now.year) if zone
+          offset ? now.getlocal(offset) : now.getlocal
         end
 
         # Dry-Types treats an empty string as invalid. However, Grape considers an empty string as
