@@ -151,7 +151,8 @@ module Grape
           if exclusive && attrs.any?(Array)
             validate_exclusive_groups(validator, attrs, message)
           else
-            validates(param_names(attrs), { validator => { value: true, message: } })
+            # A name read from configuration is nil if the mount leaves it out.
+            validates(param_names(attrs).compact, { validator => { value: true, message: } })
           end
         end
       end
