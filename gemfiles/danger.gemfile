@@ -8,7 +8,7 @@
 source 'https://rubygems.org'
 
 gem 'danger'
-gem 'danger-changelog'
+gem 'danger-changelog', '~> 1.0'
 gem 'danger-pr-comment'
 # danger 9.6.1 fails to load with git 6: https://github.com/danger/danger/issues/1560
 gem 'git', '< 6'

@@ -4,7 +4,7 @@ module Grape
   module ParamsBuilder
     class Hash < Base
       def self.call(params)
-        params.deep_symbolize_keys
+        Grape::Util::DeepSymbolizeKeys.call(params)
       end
     end
   end

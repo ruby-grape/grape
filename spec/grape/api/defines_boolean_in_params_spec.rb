@@ -19,8 +19,7 @@ describe Grape::API::Instance do
 
     it 'sets Boolean as a type' do
       post '/echo?message=true'
-      expect(last_response.status).to eq(201)
-      expect(last_response.body).to eq expected_body
+      expect(last_response).to have_attributes(status: 201, body: eq(expected_body))
     end
   end
 end

@@ -251,9 +251,7 @@ describe Grape::Router do
       it 'answers 404 and lets an upstream app keep looking' do
         get '/things', {}, unknown_version
 
-        expect(last_response.status).to eq(404)
-        expect(last_response.headers['X-Cascade']).to eq('pass')
-        expect(last_response.body).to eq('404 Not Found')
+        expect(last_response).to have_attributes(status: 404, headers: include('X-Cascade' => 'pass'), body: '404 Not Found')
       end
     end
 
@@ -271,8 +269,7 @@ describe Grape::Router do
       it 'still routes a version one of them declares' do
         get '/things', {}, 'HTTP_ACCEPT' => 'application/vnd.acme-v3+txt'
 
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('v3')
+        expect(last_response).to have_attributes(status: 200, body: 'v3')
       end
     end
 
@@ -301,8 +298,7 @@ describe Grape::Router do
       it 'answers 404 rather than 405, as a route matched and declined' do
         put '/things', {}, unknown_version
 
-        expect(last_response.status).to eq(404)
-        expect(last_response.headers['X-Cascade']).to eq('pass')
+        expect(last_response).to have_attributes(status: 404, headers: include('X-Cascade' => 'pass'))
       end
     end
 
@@ -335,8 +331,7 @@ describe Grape::Router do
       it 'reaches the next app' do
         get '/things', {}, unknown_version
 
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('next app')
+        expect(last_response).to have_attributes(status: 200, body: 'next app')
       end
     end
   end
@@ -370,7 +365,7 @@ describe Grape::Router do
       get '/123', {}, 'HTTP_ACCEPT' => 'application/vnd.grape-v1+json'
 
       expect(last_response.status).to eq(200)
-      body = JSON.parse(last_response.body)
+      body = last_response.parse_json_body
       expect(body['origin']).to eq('/:name')
       expect(body['params']).to eq('name' => '123')
     end
@@ -531,29 +526,25 @@ describe Grape::Router do
     it 'answers 405 from a path the method has no route on' do
       post '/items/1'
 
-      expect(last_response.status).to eq(405)
-      expect(last_response.headers['Allow']).to eq('OPTIONS, GET, PUT, DELETE, HEAD')
+      expect(last_response).to have_attributes(status: 405, headers: include('Allow' => 'OPTIONS, GET, PUT, DELETE, HEAD'))
     end
 
     it 'answers 405 from an uncovered path when a covered one overlaps it' do
       get '/users/me'
 
-      expect(last_response.status).to eq(405)
-      expect(last_response.headers['Allow']).to eq('OPTIONS, POST')
+      expect(last_response).to have_attributes(status: 405, headers: include('Allow' => 'OPTIONS, POST'))
     end
 
     it 'answers 405 to a method that has no routes at all' do
       patch '/items/1'
 
-      expect(last_response.status).to eq(405)
-      expect(last_response.headers['Allow']).to eq('OPTIONS, GET, PUT, DELETE, HEAD')
+      expect(last_response).to have_attributes(status: 405, headers: include('Allow' => 'OPTIONS, GET, PUT, DELETE, HEAD'))
     end
 
     it 'answers OPTIONS for a path' do
       options '/items/1'
 
-      expect(last_response.status).to eq(204)
-      expect(last_response.headers['Allow']).to eq('OPTIONS, GET, PUT, DELETE, HEAD')
+      expect(last_response).to have_attributes(status: 204, headers: include('Allow' => 'OPTIONS, GET, PUT, DELETE, HEAD'))
     end
 
     it 'answers 404 to a path no route matches' do
@@ -566,8 +557,7 @@ describe Grape::Router do
 
     it 'answers HEAD to a path no route matches without a body' do
       head '/nothing/here'
-      expect(last_response.status).to eq(404)
-      expect(last_response.body).to be_empty
+      expect(last_response).to have_attributes(status: 404, body: be_empty)
 
       get '/nothing/here'
       expect(last_response.body).to eq('404 Not Found')
@@ -599,8 +589,7 @@ describe Grape::Router do
       it 'lets the next app answer the method the first one does not allow' do
         post '/items'
 
-        expect(last_response.status).to eq(201)
-        expect(last_response.body).to eq('"create"')
+        expect(last_response).to have_attributes(status: 201, body: '"create"')
       end
     end
   end

@@ -86,8 +86,7 @@ describe Grape::API do
 
       get '/x'
 
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq 'id is missing'
+      expect(last_response).to have_attributes(status: 400, body: 'id is missing')
     end
 
     it 'answers through a backend that cannot load eagerly' do
@@ -102,8 +101,7 @@ describe Grape::API do
 
       get '/x'
 
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq 'id is missing'
+      expect(last_response).to have_attributes(status: 400, body: 'id is missing')
     end
   end
 
@@ -171,8 +169,7 @@ describe Grape::API do
       end
 
       get 'awesome/sauce/'
-      expect(last_response).to be_successful
-      expect(last_response.body).to eql 'Hello there.'
+      expect(last_response).to have_attributes(status: 200, body: 'Hello there.')
     end
 
     it 'routes through with the prefix' do
@@ -195,8 +192,7 @@ describe Grape::API do
       end
 
       options 'awesome/sauce'
-      expect(last_response).to be_no_content
-      expect(last_response.body).to be_blank
+      expect(last_response).to have_attributes(status: 204, body: be_blank)
     end
 
     it 'disallows POST' do
@@ -301,8 +297,7 @@ describe Grape::API do
 
       it 'answers in the format the media type names' do
         get '/hello', {}, 'HTTP_ACCEPT' => 'application/vnd.test-v1+json'
-        expect(last_response.media_type).to eq('application/json')
-        expect(JSON.parse(last_response.body)).to eq('hello' => 'world')
+        expect(last_response).to have_attributes(media_type: 'application/json', parse_json_body: { 'hello' => 'world' })
       end
 
       it 'still answers in the format the path extension names' do
@@ -315,8 +310,7 @@ describe Grape::API do
 
         it 'answers in the one the media type names' do
           get '/hello', {}, 'HTTP_ACCEPT' => 'application/vnd.test-v1+xml'
-          expect(last_response.status).to eq(200)
-          expect(last_response.media_type).to eq('application/xml')
+          expect(last_response).to have_attributes(status: 200, media_type: 'application/xml')
         end
       end
 
@@ -325,8 +319,7 @@ describe Grape::API do
 
         it 'answers a media type naming XML in the default format' do
           get '/hello', {}, 'HTTP_ACCEPT' => 'application/vnd.test-v1+xml'
-          expect(last_response.status).to eq(200)
-          expect(last_response.media_type).to eq('text/plain')
+          expect(last_response).to have_attributes(status: 200, media_type: 'text/plain')
         end
       end
     end
@@ -405,12 +398,29 @@ describe Grape::API do
         api.get('/') { present object }
       end
 
+      def enumerable_object(element, klass)
+        model = Class.new do
+          include Enumerable
+
+          def initialize(element, klass)
+            @element = element
+            @klass = klass
+          end
+
+          attr_reader :klass
+
+          def each(&) = [@element].each(&)
+          def to_json(*) = { name: 'x' }.to_json
+        end
+        model.new(element, klass)
+      end
+
       it 'uses the entity registered for a Struct' do
         model = Struct.new(:name)
         present_with(subject, model, model.new('x'), entity)
 
         get '/'
-        expect(JSON.parse(last_response.body)).to eq('presented' => model.name.to_s)
+        expect(last_response.parse_json_body).to eq('presented' => model.name.to_s)
       end
 
       it 'uses the entity registered for an Enumerable model' do
@@ -422,7 +432,7 @@ describe Grape::API do
         present_with(subject, model, model.new, entity)
 
         get '/'
-        expect(JSON.parse(last_response.body)).to eq('presented' => model.name.to_s)
+        expect(last_response.parse_json_body).to eq('presented' => model.name.to_s)
       end
 
       it 'uses the entity registered for an object exposing #klass' do
@@ -432,7 +442,7 @@ describe Grape::API do
         present_with(subject, model, model.new, entity)
 
         get '/'
-        expect(JSON.parse(last_response.body)).to eq('presented' => model.name.to_s)
+        expect(last_response.parse_json_body).to eq('presented' => model.name.to_s)
       end
 
       it 'still resolves an array through its element class' do
@@ -440,7 +450,7 @@ describe Grape::API do
         present_with(subject, model, [model.new], entity)
 
         get '/'
-        expect(JSON.parse(last_response.body)).to eq('presented' => 'Array')
+        expect(last_response.parse_json_body).to eq('presented' => 'Array')
       end
 
       # A relation resolves through #klass, so #first must not be reached.
@@ -456,6 +466,37 @@ describe Grape::API do
 
         expect { get '/' }.not_to raise_error
         expect(last_response.status).to eq(200)
+      end
+
+      # A #klass answering an instance is an association (belongs_to :klass),
+      # not a relation's model Class: it names no entity to look up.
+      it 'ignores a #klass that answers an instance, not a Class' do
+        object = { name: 'x' }
+        object.define_singleton_method(:klass) { Object.new }
+        subject.format :json
+        subject.get('/') { present object }
+
+        get '/'
+        expect(last_response).to have_attributes(status: 200, parse_json_body: { 'name' => 'x' })
+      end
+
+      # An Enumerable object whose #klass is unset (nil or an instance) must
+      # not fall back to #first, or it would be presented with its elements'
+      # entity instead of as itself.
+      it 'does not fall back to #first when #klass is unset on an Enumerable object' do
+        element_model = Class.new
+        present_with(subject, element_model, enumerable_object(element_model.new, nil), entity)
+
+        get '/'
+        expect(last_response).to have_attributes(status: 200, parse_json_body: { 'name' => 'x' })
+      end
+
+      it 'does not fall back to #first when #klass answers an instance on an Enumerable object' do
+        element_model = Class.new
+        present_with(subject, element_model, enumerable_object(element_model.new, Object.new), entity)
+
+        get '/'
+        expect(last_response).to have_attributes(status: 200, parse_json_body: { 'name' => 'x' })
       end
     end
   end
@@ -816,8 +857,7 @@ describe Grape::API do
         end
 
         get '/caf%C3%A9'
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('matched')
+        expect(last_response).to have_attributes(status: 200, body: 'matched')
       end
 
       it 'leaves the bytes untouched' do
@@ -1010,14 +1050,12 @@ describe Grape::API do
 
       it 'allows .json' do
         get '/abc.json'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eql 'abc' # json-encoded symbol
+        expect(last_response).to have_attributes(status: 200, body: 'abc') # json-encoded symbol
       end
 
       it 'allows .txt' do
         get '/abc.txt'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eql 'def' # raw text
+        expect(last_response).to have_attributes(status: 200, body: 'def') # raw text
       end
     end
 
@@ -1065,9 +1103,8 @@ describe Grape::API do
             subject.__send__(verb) do
               env[Grape::Env::API_REQUEST_BODY]
             end
-            __send__ verb, '/', Grape::Json.dump(object), 'CONTENT_TYPE' => 'application/json'
-            expect(last_response.status).to eq(verb == :post ? 201 : 200)
-            expect(last_response.body).to eql Grape::Json.dump(object)
+            __send__ verb, '/', object.to_json, 'CONTENT_TYPE' => 'application/json'
+            expect(last_response).to have_attributes(status: eq(verb == :post ? 201 : 200), body: eql(object.to_json))
             expect(last_request.params).to eql({})
           end
 
@@ -1076,9 +1113,8 @@ describe Grape::API do
             subject.__send__(verb) do
               env[Grape::Env::API_REQUEST_INPUT]
             end
-            __send__ verb, '/', Grape::Json.dump(object), 'CONTENT_TYPE' => 'application/json'
-            expect(last_response.status).to eq(verb == :post ? 201 : 200)
-            expect(last_response.body).to eql Grape::Json.dump(object).to_json
+            __send__ verb, '/', object.to_json, 'CONTENT_TYPE' => 'application/json'
+            expect(last_response).to have_attributes(status: eq(verb == :post ? 201 : 200), parse_json_body: object.to_json)
           end
 
           context 'chunked transfer encoding' do
@@ -1087,9 +1123,8 @@ describe Grape::API do
               subject.__send__(verb) do
                 env[Grape::Env::API_REQUEST_INPUT]
               end
-              __send__ verb, '/', Grape::Json.dump(object), 'CONTENT_TYPE' => 'application/json', 'HTTP_TRANSFER_ENCODING' => 'chunked'
-              expect(last_response.status).to eq(verb == :post ? 201 : 200)
-              expect(last_response.body).to eql Grape::Json.dump(object).to_json
+              __send__ verb, '/', object.to_json, 'CONTENT_TYPE' => 'application/json', 'HTTP_TRANSFER_ENCODING' => 'chunked'
+              expect(last_response).to have_attributes(status: eq(verb == :post ? 201 : 200), parse_json_body: object.to_json)
             end
           end
         end
@@ -1148,22 +1183,19 @@ describe Grape::API do
       it 'reads the query from the request content' do
         query_request '{"q":"grape"}'
 
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eql '{"found":"grape"}'
+        expect(last_response).to have_attributes(status: 200, body: '{"found":"grape"}')
       end
 
       it 'validates the parsed content' do
         query_request '{}'
 
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eql '{"error":"q is missing"}'
+        expect(last_response).to have_attributes(status: 400, body: '{"error":"q is missing"}')
       end
 
       it 'rejects content sent without a content-type' do
         custom_request 'QUERY', '/search', {}, input: '{"q":"grape"}'
 
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eql '{"error":"The QUERY method requires a content-type."}'
+        expect(last_response).to have_attributes(status: 400, body: '{"error":"The QUERY method requires a content-type."}')
       end
 
       it 'rejects an unsupported content-type' do
@@ -1238,8 +1270,7 @@ describe Grape::API do
       end
 
       post '/example'
-      expect(last_response).to be_created
-      expect(last_response.body).to eql 'Created'
+      expect(last_response).to have_attributes(status: 201, body: 'Created')
     end
 
     it 'returns a 405 for an unsupported method with an X-Custom-Header' do
@@ -1248,9 +1279,7 @@ describe Grape::API do
         'example'
       end
       put '/example'
-      expect(last_response).to be_method_not_allowed
-      expect(last_response.body).to eql '405 Not Allowed'
-      expect(last_response.headers['X-Custom-Header']).to eql 'foo'
+      expect(last_response).to have_attributes(status: 405, body: '405 Not Allowed', headers: include('X-Custom-Header' => 'foo'))
     end
 
     it 'runs only the before filter on 405 bad method' do
@@ -1266,8 +1295,7 @@ describe Grape::API do
       end
 
       post '/example'
-      expect(last_response).to be_method_not_allowed
-      expect(last_response.headers['X-Custom-Header']).to eql 'foo'
+      expect(last_response).to have_attributes(status: 405, headers: include('X-Custom-Header' => 'foo'))
     end
 
     it 'runs before filter exactly once on 405 bad method' do
@@ -1284,8 +1312,7 @@ describe Grape::API do
       end
 
       post '/example'
-      expect(last_response).to be_method_not_allowed
-      expect(last_response.headers['X-Custom-Header']).to eql 'foo'
+      expect(last_response).to have_attributes(status: 405, headers: include('X-Custom-Header' => 'foo'))
     end
 
     it 'runs all filters and body with a custom OPTIONS method' do
@@ -1301,13 +1328,8 @@ describe Grape::API do
       end
 
       options '/example'
-      expect(last_response).to be_successful
-      expect(last_response.body).to eql 'yup'
+      expect(last_response).to have_attributes(status: 200, body: 'yup', headers: include('X-Custom-Header-1' => 'foo', 'X-Custom-Header-2' => 'foo', 'X-Custom-Header-3' => 'foo', 'X-Custom-Header-4' => 'foo'))
       expect(last_response.headers['Allow']).to be_nil
-      expect(last_response.headers['X-Custom-Header-1']).to eql 'foo'
-      expect(last_response.headers['X-Custom-Header-2']).to eql 'foo'
-      expect(last_response.headers['X-Custom-Header-3']).to eql 'foo'
-      expect(last_response.headers['X-Custom-Header-4']).to eql 'foo'
     end
 
     context 'when format is xml' do
@@ -1318,8 +1340,7 @@ describe Grape::API do
         end
 
         put '/example'
-        expect(last_response).to be_method_not_allowed
-        expect(last_response.body).to eq <<~XML
+        expect(last_response).to have_attributes(status: 405, body: <<~XML)
           <?xml version="1.0" encoding="UTF-8"?>
           <error>
             <message>405 Not Allowed</message>
@@ -1338,8 +1359,7 @@ describe Grape::API do
           'example'
         end
         put '/example'
-        expect(last_response).to be_method_not_allowed
-        expect(last_response.body).to eql '405 Not Allowed'
+        expect(last_response).to have_attributes(status: 405, body: '405 Not Allowed')
       end
     end
 
@@ -1366,8 +1386,7 @@ describe Grape::API do
       end
 
       custom_request 'PURGE', '/example'
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eql 'purged'
+      expect(last_response).to have_attributes(status: 200, body: 'purged')
 
       put '/example'
       expect(last_response.headers['Allow']).to eql 'OPTIONS, GET, PURGE, HEAD'
@@ -1585,7 +1604,7 @@ describe Grape::API do
           get { status(params[:id] == '504' ? 200 : 404) }
 
           desc 'it post with secret', secret: 'password', namespace_secret: 'namespace_password'
-          post {}
+          post
         end
       end
 
@@ -1672,8 +1691,7 @@ describe Grape::API do
     it 'answers HEAD to a mounted Rack app without a body' do
       subject.mount ->(_env) { [200, { 'content-type' => 'text/plain' }, ['mounted']] } => '/rack'
       head '/rack'
-      expect(last_response).to be_successful
-      expect(last_response.body).to be_empty
+      expect(last_response).to have_attributes(status: 200, body: be_empty)
     end
 
     it 'answers HEAD without the body a middleware inserted ahead of the others gives' do
@@ -1685,8 +1703,7 @@ describe Grape::API do
       subject.insert 0, overwriter
       subject.get('example') { 'example' }
       head '/example'
-      expect(last_response).to be_successful
-      expect(last_response.body).to be_empty
+      expect(last_response).to have_attributes(status: 200, body: be_empty)
     end
   end
 
@@ -1700,9 +1717,7 @@ describe Grape::API do
 
     it 'options does not contain HEAD' do
       options '/example'
-      expect(last_response).to be_no_content
-      expect(last_response.body).to eql ''
-      expect(last_response.headers['Allow']).to eql 'OPTIONS, GET'
+      expect(last_response).to have_attributes(status: 204, body: '', headers: include('Allow' => 'OPTIONS, GET'))
     end
 
     it 'does not allow HEAD on a GET request' do
@@ -1726,8 +1741,7 @@ describe Grape::API do
 
     it 'does not include OPTIONS in Allow header' do
       options '/example'
-      expect(last_response).to be_method_not_allowed
-      expect(last_response.headers['Allow']).to eql 'GET, HEAD'
+      expect(last_response).to have_attributes(status: 405, headers: include('Allow' => 'GET, HEAD'))
     end
   end
 
@@ -1745,9 +1759,9 @@ describe Grape::API do
 
   # .override_all_methods! redefines every method of the base instance on the
   # class itself, so that calling one records a setup step to replay on each
-  # mounted instance. What it leaves out reaches the base instance through
-  # +delegate_missing_to+: the NON_OVERRIDABLE names, and anything defined
-  # after the class was created, since the list is taken when it is.
+  # mounted instance. The NON_OVERRIDABLE names it leaves out are forwarded to
+  # the base instance. Anything defined after the class was created, since the
+  # list is taken when it is, is recorded through .method_missing.
   describe 'class methods answered by the base instance' do
     it 'answers a name kept off the class' do
       expect(subject.base_instance?).to be(true)
@@ -1864,8 +1878,7 @@ describe Grape::API do
 
       get '/123'
       expect(calls).to contain_exactly(:before, :before_validation, :after_validation, :after)
-      expect(last_response).to be_successful
-      expect(last_response.body).to eql 'got it'
+      expect(last_response).to have_attributes(status: 200, body: 'got it')
     end
 
     it 'calls only before filters when validation fails' do
@@ -1888,8 +1901,7 @@ describe Grape::API do
 
       get '/4'
       expect(calls).to contain_exactly(:before, :before_validation)
-      expect(last_response).to be_bad_request
-      expect(last_response.body).to eql 'id does not have a valid value'
+      expect(last_response).to have_attributes(status: 400, body: 'id does not have a valid value')
     end
 
     it 'calls filters in the correct order' do
@@ -1912,8 +1924,7 @@ describe Grape::API do
 
       get '/123'
       expect(calls).to eq(%i[before before_validation after_validation after])
-      expect(last_response).to be_successful
-      expect(last_response.body).to eql 'got it'
+      expect(last_response).to have_attributes(status: 200, body: 'got it')
     end
   end
 
@@ -1944,8 +1955,7 @@ describe Grape::API do
     it 'sets content type for xml' do
       subject.get('/hash') { { foo: 'bar' } }
       get '/hash.xml'
-      expect(last_response).to be_successful
-      expect(last_response.content_type).to eq('application/xml')
+      expect(last_response).to have_attributes(status: 200, content_type: 'application/xml')
     end
 
     it 'sets content type for json' do
@@ -1969,8 +1979,7 @@ describe Grape::API do
       subject.format :binary
       subject.get('/binary_file') { File.binread(image_filename) }
       get '/binary_file'
-      expect(last_response.content_type).to eq('application/octet-stream')
-      expect(last_response.body).to eq(file)
+      expect(last_response).to have_attributes(content_type: 'application/octet-stream', body: eq(file))
     end
 
     context 'when the format has no formatter of its own' do
@@ -1978,8 +1987,7 @@ describe Grape::API do
         subject.format :binary
         subject.get('/hash') { { a: 1 } }
         get '/hash'
-        expect(last_response.status).to eq(500)
-        expect(last_response.body).to include('cannot convert Hash to binary')
+        expect(last_response).to have_attributes(status: 500, body: include('cannot convert Hash to binary'))
       end
 
       it 'answers a body that is not a String in the default format when the client chose the format' do
@@ -1988,9 +1996,7 @@ describe Grape::API do
         subject.default_format :json
         subject.get('/hash') { { a: 1 } }
         get '/hash.csv'
-        expect(last_response.status).to eq(200)
-        expect(last_response.media_type).to eq('application/json')
-        expect(JSON.parse(last_response.body)).to eq('a' => 1)
+        expect(last_response).to have_attributes(status: 200, media_type: 'application/json', parse_json_body: { 'a' => 1 })
       end
     end
 
@@ -2002,9 +2008,7 @@ describe Grape::API do
 
       subject.get('/file') { stream test_file }
       get '/file'
-      expect(last_response.content_length).to eq(25)
-      expect(last_response.content_type).to eq('text/plain')
-      expect(last_response.body).to eq(file_content)
+      expect(last_response).to have_attributes(content_length: 25, content_type: 'text/plain', body: eq(file_content))
     end
 
     it 'streams the content of the file with stream' do
@@ -2020,12 +2024,12 @@ describe Grape::API do
       end
       get '/stream', {}, 'HTTP_VERSION' => 'HTTP/1.1', Rack::SERVER_PROTOCOL => 'HTTP/1.1'
 
-      expect(last_response.content_type).to eq('text/plain')
-      expect(last_response.content_length).to be_nil
-      expect(last_response.headers[Rack::CACHE_CONTROL]).to eq('no-cache')
-      expect(last_response.headers['Transfer-Encoding']).to eq('chunked')
-
-      expect(last_response.body).to eq("c\r\nThis is some\r\nd\r\n file content\r\n0\r\n\r\n")
+      expect(last_response).to have_attributes(
+        content_type: 'text/plain',
+        content_length: nil,
+        headers: include(Rack::CACHE_CONTROL => 'no-cache', 'Transfer-Encoding' => 'chunked'),
+        body: "c\r\nThis is some\r\nd\r\n file content\r\n0\r\n\r\n"
+      )
     end
 
     it 'sets content type for error' do
@@ -2038,24 +2042,21 @@ describe Grape::API do
       subject.format :json
       subject.get('/error') { error!('error in json', 500) }
       get '/error.json'
-      expect(last_response).to be_server_error
-      expect(last_response.content_type).to eql 'application/json'
+      expect(last_response).to have_attributes(status: 500, content_type: 'application/json')
     end
 
     it 'sets content type for xml error' do
       subject.format :xml
       subject.get('/error') { error!('error in xml', 500) }
       get '/error'
-      expect(last_response).to be_server_error
-      expect(last_response.content_type).to eql 'application/xml'
+      expect(last_response).to have_attributes(status: 500, content_type: 'application/xml')
     end
 
     it 'includes extension in format' do
       subject.get(':id') { params[:format] }
 
       get '/baz.bar'
-      expect(last_response).to be_successful
-      expect(last_response.body).to eq 'bar'
+      expect(last_response).to have_attributes(status: 200, body: 'bar')
     end
 
     it 'does not include extension in id' do
@@ -2093,8 +2094,7 @@ describe Grape::API do
 
         it 'labels an error with the format the default error formatter renders' do
           get '/error.custom'
-          expect(last_response.content_type).to eql 'application/json'
-          expect(JSON.parse(last_response.body)).to eq('error' => 'error in custom')
+          expect(last_response).to have_attributes(content_type: 'application/json', parse_json_body: { 'error' => 'error in custom' })
         end
 
         context 'when the API declares its own media type for that format' do
@@ -2149,16 +2149,14 @@ describe Grape::API do
 
           it 'renders #to_markdown for an Accept: text/markdown header' do
             get '/page', {}, 'HTTP_ACCEPT' => 'text/markdown'
-            expect(last_response.content_type).to eql 'text/markdown; charset=utf-8'
-            expect(last_response.body).to eq "# Hello\n"
+            expect(last_response).to have_attributes(content_type: 'text/markdown; charset=utf-8', body: "# Hello\n")
           end
 
           markdown_names.each do |extension|
             context "with the #{extension} extension" do
               it 'renders #to_markdown' do
                 get "/page.#{extension}"
-                expect(last_response.content_type).to eql 'text/markdown; charset=utf-8'
-                expect(last_response.body).to eq "# Hello\n"
+                expect(last_response).to have_attributes(content_type: 'text/markdown; charset=utf-8', body: "# Hello\n")
               end
 
               it "negotiates the #{declared} format" do
@@ -2168,23 +2166,18 @@ describe Grape::API do
 
               it 'answers in the default format when the body has no Markdown form' do
                 get "/hash.#{extension}"
-                expect(last_response).to be_successful
-                expect(last_response.content_type).to eql 'application/json'
-                expect(last_response.body).to eq '{"foo":"bar"}'
+                expect(last_response).to have_attributes(status: 200, content_type: 'application/json', body: '{"foo":"bar"}')
               end
 
               it 'renders an error as text' do
                 get "/error.#{extension}"
-                expect(last_response.status).to eq 422
-                expect(last_response.content_type).to eql 'text/markdown; charset=utf-8'
-                expect(last_response.body).to eq 'error in markdown'
+                expect(last_response).to have_attributes(status: 422, content_type: 'text/markdown; charset=utf-8', body: 'error in markdown')
               end
             end
 
             it "renders #to_markdown for ?format=#{extension}" do
               get '/page', format: extension
-              expect(last_response.content_type).to eql 'text/markdown; charset=utf-8'
-              expect(last_response.body).to eq "# Hello\n"
+              expect(last_response).to have_attributes(content_type: 'text/markdown; charset=utf-8', body: "# Hello\n")
             end
           end
         end
@@ -2208,8 +2201,7 @@ describe Grape::API do
 
         it 'answers the markdown extension in the default format' do
           get '/page.markdown'
-          expect(last_response.content_type).to eql 'application/json'
-          expect(last_response.body).to eq '"page"'
+          expect(last_response).to have_attributes(content_type: 'application/json', body: '"page"')
         end
 
         it 'rejects ?format=markdown' do
@@ -2238,9 +2230,7 @@ describe Grape::API do
           it "uploads and downloads a PNG file via #{url}" do
             image_filename = 'grape.png'
             post url, file: Rack::Test::UploadedFile.new(image_filename, content_type, true)
-            expect(last_response).to be_created
-            expect(last_response.content_type).to eq(content_type)
-            expect(last_response.headers['Content-Disposition']).to eq("attachment; filename*=UTF-8''grape.png")
+            expect(last_response).to have_attributes(status: 201, content_type: eq(content_type), headers: include('Content-Disposition' => "attachment; filename*=UTF-8''grape.png"))
             File.open(image_filename, 'rb') do |io|
               expect(last_response.body).to eq io.read
             end
@@ -2254,9 +2244,7 @@ describe Grape::API do
         it 'uploads and downloads a Ruby file' do
           filename = __FILE__
           post '/attachment.rb', file: Rack::Test::UploadedFile.new(filename, content_type, true)
-          expect(last_response).to be_created
-          expect(last_response.content_type).to eq(content_type)
-          expect(last_response.headers['Content-Disposition']).to eq("attachment; filename*=UTF-8''api_spec.rb")
+          expect(last_response).to have_attributes(status: 201, content_type: eq(content_type), headers: include('Content-Disposition' => "attachment; filename*=UTF-8''api_spec.rb"))
           File.open(filename, 'rb') do |io|
             expect(last_response.body).to eq io.read
           end
@@ -2278,6 +2266,16 @@ describe Grape::API do
           env['phony.args'] ||= []
           env['phony.args'] << @args
           env['phony.block'] = true if @block
+          @app.call(env)
+        end
+      end
+    end
+
+    let(:message_middleware) do
+      Class.new(Grape::Middleware::Base) do
+        def call(env)
+          env['phony.args'] ||= []
+          env['phony.args'] << @options[:message]
           @app.call(env)
         end
       end
@@ -2461,11 +2459,9 @@ describe Grape::API do
           end
         end
         subject.use m
-        subject.get '/' do
-        end
+        subject.get '/'
         get '/'
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('Caught in the Net')
+        expect(last_response).to have_attributes(status: 400, body: 'Caught in the Net')
       end
 
       context 'when middleware initialize as keywords' do
@@ -2497,18 +2493,16 @@ describe Grape::API do
       end
     end
 
+    # Until 5.0, a route warns about the middleware declared below it (#1331).
+    def warning_below_route(declared)
+      "Grape: since 4.2.0, GET / also goes through what is declared below it in the same scope: `#{declared}` " \
+        "(see UPGRADING.md). Declare those above the route, or in a namespace holding only the routes they should cover.\n"
+    end
+
     describe '.insert_before' do
       it 'runs before a given middleware' do
-        m = Class.new(Grape::Middleware::Base) do
-          def call(env)
-            env['phony.args'] ||= []
-            env['phony.args'] << @options[:message]
-            @app.call(env)
-          end
-        end
-
         subject.use phony_middleware, 'hello'
-        subject.insert_before phony_middleware, m, message: 'bye'
+        subject.insert_before phony_middleware, message_middleware, message: 'bye'
         subject.get '/' do
           env['phony.args'].join(' ')
         end
@@ -2516,20 +2510,21 @@ describe Grape::API do
         get '/'
         expect(last_response.body).to eql 'bye hello'
       end
+
+      it 'runs before a given middleware for a route declared above it' do
+        subject.use phony_middleware, 'hello'
+        subject.get('/') { env['phony.args'].join(' ') }
+        subject.insert_before phony_middleware, message_middleware, message: 'bye'
+
+        expect { get '/' }.to output(warning_below_route('insert_before')).to_stderr
+        expect(last_response.body).to eql 'bye hello'
+      end
     end
 
     describe '.insert_after' do
       it 'runs after a given middleware' do
-        m = Class.new(Grape::Middleware::Base) do
-          def call(env)
-            env['phony.args'] ||= []
-            env['phony.args'] << @options[:message]
-            @app.call(env)
-          end
-        end
-
         subject.use phony_middleware, 'hello'
-        subject.insert_after phony_middleware, m, message: 'bye'
+        subject.insert_after phony_middleware, message_middleware, message: 'bye'
         subject.get '/' do
           env['phony.args'].join(' ')
         end
@@ -2537,27 +2532,37 @@ describe Grape::API do
         get '/'
         expect(last_response.body).to eql 'hello bye'
       end
+
+      it 'runs after a given middleware for a route declared above it' do
+        subject.use phony_middleware, 'hello'
+        subject.get('/') { env['phony.args'].join(' ') }
+        subject.insert_after phony_middleware, message_middleware, message: 'bye'
+
+        expect { get '/' }.to output(warning_below_route('insert_after')).to_stderr
+        expect(last_response.body).to eql 'hello bye'
+      end
     end
 
     describe '.insert' do
       it 'inserts middleware in a specific location in the stack' do
-        m = Class.new(Grape::Middleware::Base) do
-          def call(env)
-            env['phony.args'] ||= []
-            env['phony.args'] << @options[:message]
-            @app.call(env)
-          end
-        end
-
         subject.use phony_middleware, 'bye'
-        subject.insert 0, m, message: 'good'
-        subject.insert 0, m, message: 'hello'
+        subject.insert 0, message_middleware, message: 'good'
+        subject.insert 0, message_middleware, message: 'hello'
         subject.get '/' do
           env['phony.args'].join(' ')
         end
 
         get '/'
         expect(last_response.body).to eql 'hello good bye'
+      end
+
+      it 'inserts middleware for a route declared above it' do
+        subject.use phony_middleware, 'bye'
+        subject.get('/') { env['phony.args'].join(' ') }
+        subject.insert 0, message_middleware, message: 'hello'
+
+        expect { get '/' }.to output(warning_below_route('insert')).to_stderr
+        expect(last_response.body).to eql 'hello bye'
       end
     end
   end
@@ -2680,8 +2685,7 @@ describe Grape::API do
 
       it 'is accessible to routes' do
         get '/hello', {}, 'HTTP_AUTHORIZATION' => encode_basic_auth('allow', 'whatever')
-        expect(last_response).to be_successful
-        expect(last_response.body).to eql 'Hello, world.'
+        expect(last_response).to have_attributes(status: 200, body: 'Hello, world.')
       end
     end
   end
@@ -3257,8 +3261,7 @@ describe Grape::API do
         raise 'rain!'
       end
       get '/exception'
-      expect(last_response).to be_server_error
-      expect(last_response.body).to eq 'rain!'
+      expect(last_response).to have_attributes(status: 500, body: 'rain!')
     end
 
     it 'rescues all errors with a json formatter' do
@@ -3269,8 +3272,7 @@ describe Grape::API do
         raise 'rain!'
       end
       get '/exception'
-      expect(last_response).to be_server_error
-      expect(last_response.body).to eq({ error: 'rain!' }.to_json)
+      expect(last_response).to have_attributes(status: 500, parse_json_body: { 'error' => 'rain!' })
     end
 
     it 'rescues only certain errors if rescue_from is called with specific errors' do
@@ -3324,8 +3326,7 @@ describe Grape::API do
         end
 
         get '/custom_error'
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq('New Error')
+        expect(last_response).to have_attributes(status: 400, body: 'New Error')
       end
     end
 
@@ -3339,9 +3340,8 @@ describe Grape::API do
       end
       subject.get('/formatter_exception') { 'Hello world' }
 
-      get '/formatter_exception'
-      expect(last_response).to be_server_error
-      expect(last_response.body).to eq('Formatter Error')
+      expect { get '/formatter_exception' }.to output(/caught error of type StandardError in after callback/).to_stderr
+      expect(last_response).to have_attributes(status: 500, body: 'Formatter Error')
     end
 
     context 'when rescue_from block returns an invalid response' do
@@ -3349,8 +3349,7 @@ describe Grape::API do
         subject.rescue_from(:all) { 'error' }
         subject.get('/') { raise }
         get '/'
-        expect(last_response).to be_server_error
-        expect(last_response.body).to eql 'Invalid response'
+        expect(last_response).to have_attributes(status: 500, body: 'Invalid response')
       end
     end
   end
@@ -3364,8 +3363,7 @@ describe Grape::API do
         raise 'rain!'
       end
       get '/exception'
-      expect(last_response).to be_accepted
-      expect(last_response.body).to eq('rescued from rain!')
+      expect(last_response).to have_attributes(status: 202, body: 'rescued from rain!')
     end
 
     context 'custom errors' do
@@ -3383,8 +3381,7 @@ describe Grape::API do
           raise ConnectionError
         end
         get '/exception'
-        expect(last_response).to be_server_error
-        expect(last_response.body).to eq('rescued from ConnectionError')
+        expect(last_response).to have_attributes(status: 500, body: 'rescued from ConnectionError')
       end
 
       it 'rescues a specific error' do
@@ -3395,8 +3392,7 @@ describe Grape::API do
           raise ConnectionError
         end
         get '/exception'
-        expect(last_response).to be_server_error
-        expect(last_response.body).to eq('rescued from ConnectionError')
+        expect(last_response).to have_attributes(status: 500, body: 'rescued from ConnectionError')
       end
 
       it 'rescues a subclass of an error by default' do
@@ -3407,8 +3403,7 @@ describe Grape::API do
           raise ConnectionError
         end
         get '/exception'
-        expect(last_response).to be_server_error
-        expect(last_response.body).to eq('rescued from ConnectionError')
+        expect(last_response).to have_attributes(status: 500, body: 'rescued from ConnectionError')
       end
 
       it 'rescues multiple specific errors' do
@@ -3425,11 +3420,9 @@ describe Grape::API do
           raise DatabaseError
         end
         get '/connection'
-        expect(last_response).to be_server_error
-        expect(last_response.body).to eq('rescued from ConnectionError')
+        expect(last_response).to have_attributes(status: 500, body: 'rescued from ConnectionError')
         get '/database'
-        expect(last_response).to be_server_error
-        expect(last_response.body).to eq('rescued from DatabaseError')
+        expect(last_response).to have_attributes(status: 500, body: 'rescued from DatabaseError')
       end
 
       it 'does not rescue a different error' do
@@ -3452,8 +3445,7 @@ describe Grape::API do
       subject.get('/rescue_lambda') { raise ArgumentError }
 
       get '/rescue_lambda'
-      expect(last_response).to be_bad_request
-      expect(last_response.body).to eq('rescued with a lambda')
+      expect(last_response).to have_attributes(status: 400, body: 'rescued with a lambda')
     end
 
     it 'can execute the lambda with an argument' do
@@ -3463,8 +3455,7 @@ describe Grape::API do
       subject.get('/rescue_lambda') { raise ArgumentError, 'lambda takes an argument' }
 
       get '/rescue_lambda'
-      expect(last_response).to be_bad_request
-      expect(last_response.body).to eq('lambda takes an argument')
+      expect(last_response).to have_attributes(status: 400, body: 'lambda takes an argument')
     end
   end
 
@@ -3485,12 +3476,10 @@ describe Grape::API do
       subject.get('/rescue_no_method_error') { raise NoMethodError }
 
       get '/rescue_arg_error'
-      expect(last_response).to be_server_error
-      expect(last_response.body).to eq('500 ArgumentError')
+      expect(last_response).to have_attributes(status: 500, body: '500 ArgumentError')
 
       get '/rescue_no_method_error'
-      expect(last_response).to be_server_error
-      expect(last_response.body).to eq('500 NoMethodError')
+      expect(last_response).to have_attributes(status: 500, body: '500 NoMethodError')
     end
 
     it 'aborts if the specified method name does not exist' do
@@ -3517,12 +3506,10 @@ describe Grape::API do
       subject.get('/another_error') { raise NoMethodError }
 
       get '/argument_error'
-      expect(last_response).to be_server_error
-      expect(last_response.body).to eq('500 ArgumentError')
+      expect(last_response).to have_attributes(status: 500, body: '500 ArgumentError')
 
       get '/another_error'
-      expect(last_response).to be_server_error
-      expect(last_response.body).to eq('500 AnotherError')
+      expect(last_response).to have_attributes(status: 500, body: '500 AnotherError')
     end
   end
 
@@ -3575,8 +3562,7 @@ describe Grape::API do
       end
 
       get '/caught_parent'
-      expect(last_response).to be_server_error
-      expect(last_response.body).to eq('rescued from ApiSpec::APIErrors::ParentError')
+      expect(last_response).to have_attributes(status: 500, body: 'rescued from ApiSpec::APIErrors::ParentError')
     end
 
     it 'does not rescue child errors if rescue_subclasses is false' do
@@ -3605,8 +3591,7 @@ describe Grape::API do
 
       get '/grape_exception'
 
-      expect(last_response.status).to eq(exception.status)
-      expect(last_response.body).to eq(exception.message)
+      expect(last_response).to have_attributes(status: eq(exception.status), body: eq(exception.message))
     end
 
     it 'rescues grape exceptions with a user-defined handler' do
@@ -3619,8 +3604,7 @@ describe Grape::API do
 
       get '/grape_exception'
 
-      expect(last_response).to be_forbidden
-      expect(last_response.body).to eq('Redefined Error')
+      expect(last_response).to have_attributes(status: 403, body: 'Redefined Error')
     end
 
     # The opt-in exists to keep Grape's own errors rendering with their own
@@ -3644,15 +3628,13 @@ describe Grape::API do
       it 'keeps a validation failure a 400' do
         get '/validated'
 
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq({ h: 'grape' }.to_json)
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'h' => 'grape' })
       end
 
       it 'still sends the application’s own errors to the catch-all' do
         get '/boom'
 
-        expect(last_response.status).to eq(500)
-        expect(last_response.body).to eq({ h: 'catch-all' }.to_json)
+        expect(last_response).to have_attributes(status: 500, parse_json_body: { 'h' => 'catch-all' })
       end
     end
 
@@ -3664,8 +3646,7 @@ describe Grape::API do
 
       get '/validated'
 
-      expect(last_response.status).to eq(422)
-      expect(last_response.body).to eq('specific')
+      expect(last_response).to have_attributes(status: 422, body: 'specific')
     end
 
     it 'does not intercept an exception that is not a grape exception' do
@@ -3674,8 +3655,7 @@ describe Grape::API do
 
       get '/boom'
 
-      expect(last_response.status).to eq(500)
-      expect(last_response.body).to eq('catch-all')
+      expect(last_response).to have_attributes(status: 500, body: 'catch-all')
     end
   end
 
@@ -3775,8 +3755,7 @@ describe Grape::API do
         subject.get('/exception') { raise 'rain!' }
 
         get '/exception'
-        expect(last_response.status).to eq(418)
-        expect(last_response.body).to eq('[418] boom (hit)')
+        expect(last_response).to have_attributes(status: 418, body: '[418] boom (hit)')
       end
     end
 
@@ -3797,7 +3776,7 @@ describe Grape::API do
         raise 'rain!'
       end
       get '/exception'
-      json = Grape::Json.parse(last_response.body)
+      json = last_response.parse_json_body
       expect(json['error']).to eql 'rain!'
       expect(json['backtrace'].length).to be > 0
     end
@@ -3813,7 +3792,7 @@ describe Grape::API do
 
     context 'with json format' do
       shared_examples_for 'a json format api' do |error_message|
-        subject { JSON.parse(last_response.body) }
+        subject { last_response.parse_json_body }
 
         before  { get '/error' }
 
@@ -3856,7 +3835,7 @@ describe Grape::API do
       end
 
       context 'with json response type format' do
-        subject { JSON.parse(last_response.body) }
+        subject { last_response.parse_json_body }
 
         let(:response_format) { :json }
 
@@ -3905,7 +3884,7 @@ describe Grape::API do
       end
 
       context 'with json response type format' do
-        subject { JSON.parse(last_response.body) }
+        subject { last_response.parse_json_body }
 
         let(:response_format) { :json }
 
@@ -3954,7 +3933,7 @@ describe Grape::API do
       end
 
       context 'with json response type format' do
-        subject { JSON.parse(last_response.body) }
+        subject { last_response.parse_json_body }
 
         let(:response_format) { :json }
 
@@ -4003,7 +3982,7 @@ describe Grape::API do
       end
 
       context 'with json response type format' do
-        subject { JSON.parse(last_response.body) }
+        subject { last_response.parse_json_body }
 
         let(:response_format) { :json }
 
@@ -4055,8 +4034,7 @@ describe Grape::API do
         'some binary content'
       end
       get '/excel.json'
-      expect(last_response.status).to eq(406)
-      expect(last_response.body).to eq(Rack::Utils.escape_html("The requested format 'txt' is not supported."))
+      expect(last_response).to have_attributes(status: 406, body: eq(Rack::Utils.escape_html("The requested format 'txt' is not supported.")))
     end
 
     it "answers a browser's */* in the type it declares first, whatever order another API declared the same types in" do
@@ -4168,8 +4146,7 @@ describe Grape::API do
         { x: params[:x] }
       end
       post '/data', '{"x":42}', 'CONTENT_TYPE' => 'application/json'
-      expect(last_response).to be_created
-      expect(last_response.body).to eq('{"x":42}')
+      expect(last_response).to have_attributes(status: 201, body: '{"x":42}')
     end
 
     context 'lambda parser' do
@@ -4185,8 +4162,7 @@ describe Grape::API do
       ['text/custom', 'text/custom; charset=UTF-8'].each do |content_type|
         it "uses parser for #{content_type}" do
           put '/simple', 'simple', 'CONTENT_TYPE' => content_type
-          expect(last_response).to be_successful
-          expect(last_response.body).to eql 'elpmis'
+          expect(last_response).to have_attributes(status: 200, body: 'elpmis')
         end
       end
     end
@@ -4211,8 +4187,7 @@ describe Grape::API do
 
       it 'uses custom parser' do
         put '/simple', 'simple', 'CONTENT_TYPE' => 'text/custom'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eql 'elpmis'
+        expect(last_response).to have_attributes(status: 200, body: 'elpmis')
       end
     end
 
@@ -4223,8 +4198,7 @@ describe Grape::API do
             params[:tag]
           end
           put '/yaml', '<tag type="symbol">a123</tag>', 'CONTENT_TYPE' => 'application/xml'
-          expect(last_response).to be_bad_request
-          expect(last_response.body).to eql 'Disallowed type attribute: "symbol"'
+          expect(last_response).to have_attributes(status: 400, body: 'Disallowed type attribute: "symbol"')
         end
       end
     else
@@ -4235,8 +4209,7 @@ describe Grape::API do
           end
           body = '<tag type="symbol">a123</tag>'
           put '/yaml', body, 'CONTENT_TYPE' => 'application/xml'
-          expect(last_response).to be_successful
-          expect(last_response.body).to eq(Grape::Xml.parse(body)['tag'].to_s)
+          expect(last_response).to have_attributes(status: 200, body: Grape::Xml.parse(body)['tag'].to_s)
         end
       end
     end
@@ -4250,8 +4223,7 @@ describe Grape::API do
 
       it 'does not parse data' do
         put '/data', 'not valid json', 'CONTENT_TYPE' => 'application/json'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('body: not valid json')
+        expect(last_response).to have_attributes(status: 200, body: 'body: not valid json')
       end
     end
   end
@@ -4267,8 +4239,7 @@ describe Grape::API do
         { x: 42 }
       end
       get '/data'
-      expect(last_response).to be_successful
-      expect(last_response.body).to eq('{"x":42}')
+      expect(last_response).to have_attributes(status: 200, body: '{"x":42}')
     end
 
     it 'parses data in default format' do
@@ -4276,8 +4247,7 @@ describe Grape::API do
         { x: params[:x] }
       end
       post '/data', '{"x":42}', 'CONTENT_TYPE' => ''
-      expect(last_response).to be_created
-      expect(last_response.body).to eq('{"x":42}')
+      expect(last_response).to have_attributes(status: 201, body: '{"x":42}')
     end
   end
 
@@ -4495,15 +4465,13 @@ describe Grape::API do
           requires :one, desc: 'a token'
           optional :two, desc: 'the limit'
         end
-        subject.get 'one' do
-        end
+        subject.get 'one'
 
         subject.params do
           requires :three, desc: 'a token'
           optional :four, desc: 'the limit'
         end
-        subject.get 'two' do
-        end
+        subject.get 'two'
       end
 
       it 'sets params' do
@@ -4532,11 +4500,9 @@ describe Grape::API do
           requires :one, desc: 'a token'
           optional :two, desc: 'the limit'
         end
-        subject.get 'one' do
-        end
+        subject.get 'one'
 
-        subject.get 'two' do
-        end
+        subject.get 'two'
       end
 
       it 'sets params' do
@@ -4683,13 +4649,13 @@ describe Grape::API do
         optional :param2
       end
       subject.namespace 'ns1' do
-        get {}
+        get
       end
       subject.params do
         optional :param2
       end
       subject.namespace 'ns2' do
-        get {}
+        get
       end
       routes_doc = subject.routes.map do |route|
         { description: route.description, params: route.params }
@@ -4883,8 +4849,7 @@ describe Grape::API do
       it 'answers 404 when the app declines with x-cascade' do
         subject.mount ->(_env) { [404, { 'x-cascade' => 'pass' }, ['declined']] } => '/declining'
         get '/declining'
-        expect(last_response.status).to eq(404)
-        expect(last_response.body).to eq('404 Not Found')
+        expect(last_response).to have_attributes(status: 404, body: '404 Not Found')
       end
 
       it 'is routed for any method' do
@@ -5162,8 +5127,7 @@ describe Grape::API do
           end
 
           get '/mounted/fail'
-          expect(last_response).to be_accepted
-          expect(last_response.body).to eq('rescued from doh!')
+          expect(last_response).to have_attributes(status: 202, body: 'rescued from doh!')
         end
 
         it 'prefers rescues defined by mounted if they rescue similar error class' do
@@ -5309,8 +5273,8 @@ describe Grape::API do
       it 'collects the routes of the mounted api' do
         subject.namespace :cool do
           app = Class.new(Grape::API) # rubocop:disable RSpec/DescribedClass
-          app.get('/awesome') {}
-          app.post('/sauce') {}
+          app.get('/awesome')
+          app.post('/sauce')
           mount app
         end
         expect(subject.routes.size).to eq(2)
@@ -5327,8 +5291,7 @@ describe Grape::API do
           mount app => '/mounted'
         end
         get '/mounted/cool/awesome'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('sauce')
+        expect(last_response).to have_attributes(status: 200, body: 'sauce')
       end
 
       it 'does not forward unknown subpaths to a mounted API' do
@@ -5357,8 +5320,7 @@ describe Grape::API do
         app3.mount app1 => '/app1'
         app1.mount app2 => '/app2'
         get '/app1/app2/nice'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('play')
+        expect(last_response).to have_attributes(status: 200, body: 'play')
         options '/app1/app2/nice'
         expect(last_response).to be_no_content
       end
@@ -5378,13 +5340,11 @@ describe Grape::API do
         end
 
         get '/apples/colour'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('red')
+        expect(last_response).to have_attributes(status: 200, body: 'red')
         options '/apples/colour'
         expect(last_response).to be_no_content
         get '/apples/pears/colour'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('green')
+        expect(last_response).to have_attributes(status: 200, body: 'green')
         options '/apples/pears/colour'
         expect(last_response).to be_no_content
       end
@@ -5400,8 +5360,7 @@ describe Grape::API do
         end
 
         get '/v1/apples/colour'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('red')
+        expect(last_response).to have_attributes(status: 200, body: 'red')
         options '/v1/apples/colour'
         expect(last_response).to be_no_content
       end
@@ -5448,7 +5407,7 @@ describe Grape::API do
         subject.mount api
 
         get '/users'
-        expect(last_response.body).to eq({ users: true }.to_json)
+        expect(last_response.parse_json_body).to eq({ 'users' => true })
       end
 
       it 'applies auth to a mounted API with nested resources' do
@@ -5469,7 +5428,7 @@ describe Grape::API do
         expect(last_response).to be_unauthorized
 
         get '/users', {}, 'HTTP_AUTHORIZATION' => encode_basic_auth('username', 'password')
-        expect(last_response.body).to eq({ users: true }.to_json)
+        expect(last_response.parse_json_body).to eq({ 'users' => true })
       end
 
       it 'mounts multiple versioned APIs with nested resources' do
@@ -5614,7 +5573,7 @@ describe Grape::API do
 
     it 'path' do
       get '/endpoint/options'
-      options = Grape::Json.parse(last_response.body)
+      options = last_response.parse_json_body
       expect(options['path']).to eq('/endpoint/options(.json)')
       expect(options['source_location'][0]).to include 'api_spec.rb'
       expect(options['source_location'][1].to_i).to be > 0
@@ -5685,8 +5644,7 @@ describe Grape::API do
       subject.get('/x') { env[Grape::Env::API_VERSION] }
 
       get '/x', {}, 'HTTP_ACCEPT' => 'APPLICATION/VND.TWITTER-V1+JSON'
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('v1'.to_json)
+      expect(last_response).to have_attributes(status: 200, parse_json_body: 'v1')
     end
   end
 
@@ -5707,7 +5665,7 @@ describe Grape::API do
 
       it 'does not force txt with an extension' do
         get '/meaning_of_life.json'
-        expect(last_response.body).to eq({ meaning_of_life: 42 }.to_json)
+        expect(last_response.parse_json_body).to eq({ 'meaning_of_life' => 42 })
       end
 
       it 'forces txt from a non-accepting header' do
@@ -5756,7 +5714,7 @@ describe Grape::API do
 
       it 'forces json without an extension' do
         get '/meaning_of_life'
-        expect(last_response.body).to eq({ meaning_of_life: 42 }.to_json)
+        expect(last_response.parse_json_body).to eq({ 'meaning_of_life' => 42 })
       end
 
       it 'does not force json with an extension' do
@@ -5766,7 +5724,7 @@ describe Grape::API do
 
       it 'forces json from a non-accepting header' do
         get '/meaning_of_life', {}, 'HTTP_ACCEPT' => 'text/html'
-        expect(last_response.body).to eq({ meaning_of_life: 42 }.to_json)
+        expect(last_response.parse_json_body).to eq({ 'meaning_of_life' => 42 })
       end
 
       it 'can be overwritten with an explicit api_format' do
@@ -5787,11 +5745,10 @@ describe Grape::API do
         # A scope of its own, so that the middleware leaves the context's route alone.
         subject.namespace do
           use middleware
-          get {}
+          get
         end
         get '/'
-        expect(last_response).to be_server_error
-        expect(last_response.body).to eq({ error: 'Unauthorized' }.to_json)
+        expect(last_response).to have_attributes(status: 500, parse_json_body: { 'error' => 'Unauthorized' })
       end
     end
 
@@ -5804,8 +5761,7 @@ describe Grape::API do
           'plain'
         end
         get '/plain'
-        expect(last_response.headers['Content-Type']).to eq('text/plain')
-        expect(last_response.body).to eq('plain')
+        expect(last_response).to have_attributes(headers: include('Content-Type' => 'text/plain'), body: 'plain')
       end
 
       it 'leaves the content type out for an explicit api_format with no media type' do
@@ -5825,8 +5781,7 @@ describe Grape::API do
           error!('a < b', 400)
         end
         get '/plain_error'
-        expect(last_response.headers['Content-Type']).to eq('text/plain')
-        expect(last_response.body).to eq('a < b')
+        expect(last_response).to have_attributes(headers: include('Content-Type' => 'text/plain'), body: 'a < b')
       end
     end
 
@@ -5879,8 +5834,7 @@ describe Grape::API do
           'example'
         end
         get '/example'
-        expect(last_response).to be_server_error
-        expect(last_response.body).to eq <<~XML
+        expect(last_response).to have_attributes(status: 500, body: <<~XML)
           <?xml version="1.0" encoding="UTF-8"?>
           <error>
             <message>cannot convert String to xml</message>
@@ -5896,8 +5850,7 @@ describe Grape::API do
           }
         end
         get '/example'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq <<~XML
+        expect(last_response).to have_attributes(status: 200, body: <<~XML)
           <?xml version="1.0" encoding="UTF-8"?>
           <hash>
             <example1>example1</example1>
@@ -5911,8 +5864,7 @@ describe Grape::API do
           %w[example1 example2]
         end
         get '/example'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq <<~XML
+        expect(last_response).to have_attributes(status: 200, body: <<~XML)
           <?xml version="1.0" encoding="UTF-8"?>
           <strings type="array">
             <string>example1</string>
@@ -5928,11 +5880,9 @@ describe Grape::API do
           end
         end
         subject.use middleware
-        subject.get do
-        end
+        subject.get
         get '/'
-        expect(last_response.status).to eq(500)
-        expect(last_response.body).to eq <<~XML
+        expect(last_response).to have_attributes(status: 500, body: <<~XML)
           <?xml version="1.0" encoding="UTF-8"?>
           <error>
             <message>Unauthorized</message>
@@ -5948,21 +5898,17 @@ describe Grape::API do
 
       it 'answers in the default format for an Accept header' do
         get '/string', {}, 'HTTP_ACCEPT' => 'application/xml'
-        expect(last_response.status).to eq(200)
-        expect(last_response.content_type).to eq('text/plain')
-        expect(last_response.body).to eq('example')
+        expect(last_response).to have_attributes(status: 200, content_type: 'text/plain', body: 'example')
       end
 
       it "answers in the default format for axios's Accept header" do
         get '/string', {}, 'HTTP_ACCEPT' => 'application/json, text/plain, */*'
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('example')
+        expect(last_response).to have_attributes(status: 200, body: 'example')
       end
 
       it 'answers in the default format for an extension' do
         get '/string.xml'
-        expect(last_response.status).to eq(200)
-        expect(last_response.content_type).to eq('text/plain')
+        expect(last_response).to have_attributes(status: 200, content_type: 'text/plain')
       end
 
       it 'answers in a declared default format' do
@@ -5971,16 +5917,13 @@ describe Grape::API do
           get('string') { 'example' }
         end
         get '/json/string', {}, 'HTTP_ACCEPT' => 'application/xml'
-        expect(last_response.status).to eq(200)
-        expect(last_response.content_type).to eq('application/json')
-        expect(last_response.body).to eq('"example"')
+        expect(last_response).to have_attributes(status: 200, content_type: 'application/json', body: '"example"')
       end
 
       it 'still renders a body the format can render' do
         subject.get('/hash') { { a: 1 } }
         get '/hash', {}, 'HTTP_ACCEPT' => 'application/xml'
-        expect(last_response.content_type).to eq('application/xml')
-        expect(last_response.body).to include('<a type="integer">1</a>')
+        expect(last_response).to have_attributes(content_type: 'application/xml', body: include('<a type="integer">1</a>'))
       end
 
       it 'fails when the endpoint set the content type' do
@@ -6050,7 +5993,7 @@ describe Grape::API do
   describe '.configure' do
     context 'when given a block' do
       it 'returns self' do
-        expect(subject.configure {}).to be subject
+        expect(subject.configure { nil }).to be subject
       end
 
       it 'calls the block passing the config' do
@@ -6106,8 +6049,7 @@ describe Grape::API do
 
       it 'asks for the credentials of an http_basic declared with it' do
         get '/secret'
-        expect(last_response).to be_unauthorized
-        expect(last_response.headers['www-authenticate']).to eq 'Basic realm="Configured"'
+        expect(last_response).to have_attributes(status: 401, headers: include('www-authenticate' => 'Basic realm="Configured"'))
       end
 
       it 'rejects the wrong credentials' do
@@ -6119,8 +6061,7 @@ describe Grape::API do
       it 'serves the right credentials' do
         basic_authorize 'admin', 'secret'
         get '/secret'
-        expect(last_response).to be_ok
-        expect(last_response.body).to eq 'Configured'
+        expect(last_response).to have_attributes(status: 200, body: 'Configured')
       end
 
       it 'asks for them from an instance of the API' do
@@ -6152,8 +6093,7 @@ describe Grape::API do
       subject.get('/secret') { 'secret' }
 
       get '/secret'
-      expect(last_response).to be_unauthorized
-      expect(last_response.headers['www-authenticate']).to eq 'Basic realm="Configured"'
+      expect(last_response).to have_attributes(status: 401, headers: include('www-authenticate' => 'Basic realm="Configured"'))
     end
 
     it 'asks for the credentials of an http_basic declared in a mounted block' do
@@ -6219,8 +6159,7 @@ describe Grape::API do
         subject.mount api, with: { realm: 'Mounted' }
 
         get '/secret'
-        expect(last_response).to be_unauthorized
-        expect(last_response.headers['www-authenticate']).to eq 'Basic realm="Mounted"'
+        expect(last_response).to have_attributes(status: 401, headers: include('www-authenticate' => 'Basic realm="Mounted"'))
       end
 
       it 'asks an API that subclassed it before the declaration for credentials' do
@@ -6351,20 +6290,15 @@ describe Grape::API do
           error!("Unrecognized request path: #{params[:path]} - #{env[Rack::PATH_INFO]}#{env[Rack::SCRIPT_NAME]}", 404)
         end
         get '/v1/hello'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('v1')
+        expect(last_response).to have_attributes(status: 200, body: 'v1')
         get '/v2/hello'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq('v2')
+        expect(last_response).to have_attributes(status: 200, body: 'v2')
         options '/v2/hello'
-        expect(last_response).to be_no_content
-        expect(last_response.body).to be_blank
+        expect(last_response).to have_attributes(status: 204, body: be_blank)
         head '/v2/hello'
-        expect(last_response).to be_successful
-        expect(last_response.body).to be_blank
+        expect(last_response).to have_attributes(status: 200, body: be_blank)
         get '/foobar'
-        expect(last_response).to be_not_found
-        expect(last_response.body).to eq('Unrecognized request path: foobar - /foobar')
+        expect(last_response).to have_attributes(status: 404, body: 'Unrecognized request path: foobar - /foobar')
       end
     end
   end
@@ -6374,8 +6308,7 @@ describe Grape::API do
       it 'cascades' do
         subject.version 'v1', using: :path, cascade: true
         get '/v1/hello'
-        expect(last_response).to be_not_found
-        expect(last_response.headers['X-Cascade']).to eq('pass')
+        expect(last_response).to have_attributes(status: 404, headers: include('X-Cascade' => 'pass'))
       end
 
       it 'does not cascade' do
@@ -6390,8 +6323,7 @@ describe Grape::API do
       it 'cascades' do
         subject.cascade true
         get '/hello'
-        expect(last_response).to be_not_found
-        expect(last_response.headers['X-Cascade']).to eq('pass')
+        expect(last_response).to have_attributes(status: 404, headers: include('X-Cascade' => 'pass'))
       end
 
       it 'does not cascade' do
@@ -6411,9 +6343,7 @@ describe Grape::API do
         'foo'
       end
       get '/something'
-      expect(last_response.status).to eq(406)
-      expect(last_response.content_type).to eq('application/json')
-      expect(JSON.parse(last_response.body)).to eq('error' => "The requested format 'txt' is not supported.")
+      expect(last_response).to have_attributes(status: 406, content_type: 'application/json', parse_json_body: { 'error' => "The requested format 'txt' is not supported." })
     end
   end
 
@@ -6424,8 +6354,7 @@ describe Grape::API do
         'foo'
       end
       get '/something?format=<script>blah</script>'
-      expect(last_response.status).to eq(406)
-      expect(last_response.body).to eq(Rack::Utils.escape_html("The requested format '<script>blah</script>' is not supported."))
+      expect(last_response).to have_attributes(status: 406, body: eq(Rack::Utils.escape_html("The requested format '<script>blah</script>' is not supported.")))
     end
   end
 
@@ -6437,8 +6366,7 @@ describe Grape::API do
       subject.rescue_from(:all) { |e| error!(e.message, 400) }
       subject.get('/echo') { raise params[:q] }
       get '/echo', q: '<script>alert(1)</script>'
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq(Rack::Utils.escape_html('<script>alert(1)</script>'))
+      expect(last_response).to have_attributes(status: 400, body: eq(Rack::Utils.escape_html('<script>alert(1)</script>')))
     end
 
     it 'escapes when the charset content-type is set by error! rather than registered' do
@@ -6446,10 +6374,8 @@ describe Grape::API do
       subject.rescue_from(:all) { |e| error!(e.message, 400, 'Content-Type' => 'text/html; charset=utf-8') }
       subject.get('/echo') { raise params[:q] }
       get '/echo', q: '<script>alert(1)</script>'
-      expect(last_response.status).to eq(400)
-      expect(last_response.headers['content-type']).to eq('text/html; charset=utf-8')
+      expect(last_response).to have_attributes(status: 400, headers: include('content-type' => 'text/html; charset=utf-8'), body: include('&lt;script&gt;'))
       expect(last_response.body).not_to include('<script>')
-      expect(last_response.body).to include('&lt;script&gt;')
     end
 
     it 'escapes regardless of the media type casing' do
@@ -6457,9 +6383,8 @@ describe Grape::API do
       subject.rescue_from(:all) { |e| error!(e.message, 400, 'Content-Type' => 'Text/HTML; charset=utf-8') }
       subject.get('/echo') { raise params[:q] }
       get '/echo', q: '<script>alert(1)</script>'
-      expect(last_response.status).to eq(400)
+      expect(last_response).to have_attributes(status: 400, body: include('&lt;script&gt;'))
       expect(last_response.body).not_to include('<script>')
-      expect(last_response.body).to include('&lt;script&gt;')
     end
   end
 
@@ -6471,9 +6396,8 @@ describe Grape::API do
         'foo'
       end
       get '/something?format=%0A%0B%BF'
-      expect(last_response.status).to eq(406)
       message = "The requested format '\n\u000b\357\277\275' is not supported."
-      expect(last_response.body).to eq({ error: message }.to_json)
+      expect(last_response).to have_attributes(status: 406, parse_json_body: { 'error' => message })
     end
   end
 
@@ -6487,8 +6411,7 @@ describe Grape::API do
 
       it 'returns blank body' do
         get '/blank'
-        expect(last_response).to be_no_content
-        expect(last_response.body).to be_blank
+        expect(last_response).to have_attributes(status: 204, body: be_blank)
       end
     end
 
@@ -6503,8 +6426,7 @@ describe Grape::API do
 
       it 'returns blank body' do
         get '/text'
-        expect(last_response).to be_successful
-        expect(last_response.body).to eq 'Hello World'
+        expect(last_response).to have_attributes(status: 200, body: 'Hello World')
       end
     end
   end
@@ -6548,7 +6470,7 @@ describe Grape::API do
     end
 
     it 'does not override methods inherited from Class' do
-      Class.define_method(:test_method) {}
+      Class.define_method(:test_method) { nil }
       subclass = Class.new(described_class)
       expect(subclass).not_to receive(:add_setup)
       subclass.test_method
@@ -6691,7 +6613,7 @@ describe Grape::API do
 
       it 'is accessible inside the endpoint' do
         get '/'
-        expect(last_response.body).to eq({ my_var: 'wadus' }.to_json)
+        expect(last_response.parse_json_body).to eq({ 'my_var' => 'wadus' })
       end
     end
 
@@ -6716,15 +6638,14 @@ describe Grape::API do
 
       it 'is accessible inside the rescue_from handler' do
         get '/raises'
-        expect(last_response).to be_bad_request
-        expect(last_response.body).to eq({ my_var: 'wadus' }.to_json)
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'my_var' => 'wadus' })
       end
 
       it 'is NOT available in other endpoints of the same api' do
         get '/first'
-        expect(last_response.body).to eq({ my_var: 'wadus' }.to_json)
+        expect(last_response.parse_json_body).to eq({ 'my_var' => 'wadus' })
         get '/second'
-        expect(last_response.body).to eq({ my_var: nil }.to_json)
+        expect(last_response.parse_json_body).to eq({ 'my_var' => nil })
       end
     end
 
@@ -6781,8 +6702,7 @@ describe Grape::API do
     end
 
     it 'raises an UnknownParamsBuilder error' do
-      expect(last_response).to be_server_error
-      expect(last_response.body).to eq('unknown params_builder: unknown')
+      expect(last_response).to have_attributes(status: 500, body: 'unknown params_builder: unknown')
     end
   end
 

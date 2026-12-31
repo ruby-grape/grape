@@ -15,16 +15,16 @@ describe Grape::ErrorFormatter::Json do
   # convert replaced rather than failing the response.
   it 'renders a UTF-8 message as it is' do
     get '/utf8'
-    expect(JSON.parse(last_response.body)).to eq('error' => 'café')
+    expect(last_response.parse_json_body).to eq('error' => 'café')
   end
 
   it 'converts a binary message, replacing the bytes it cannot map' do
     get '/binary'
-    expect(JSON.parse(last_response.body)).to eq('error' => 'caf��')
+    expect(last_response.parse_json_body).to eq('error' => 'caf��')
   end
 
   it 'replaces the invalid bytes of a malformed UTF-8 message' do
     get '/malformed'
-    expect(JSON.parse(last_response.body)).to eq('error' => 'caf�')
+    expect(last_response.parse_json_body).to eq('error' => 'caf�')
   end
 end

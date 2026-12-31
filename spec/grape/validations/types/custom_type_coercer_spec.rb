@@ -2,6 +2,17 @@
 
 describe Grape::Validations::Types::CustomTypeCoercer do
   describe '#call' do
+    it 'asks a type that can also be called for its own check' do
+      type = Class.new do
+        def self.call(_value) = true
+        def self.parsed?(value) = value == 'red'
+      end
+      coercer = described_class.new(type, ->(val) { val })
+
+      expect(coercer.call('red')).to eq('red')
+      expect(coercer.call('pink')).to be_a(Grape::Validations::Types::InvalidValue)
+    end
+
     context 'when the type is a collection of hashes' do
       subject(:coercer) { described_class.new(type, coerce_method) }
 

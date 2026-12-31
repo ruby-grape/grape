@@ -18,22 +18,24 @@ module Grape
           def call(_params) = value.dup
         end
 
+        # A Hash or Array default is frozen all the way down with the
+        # validator's options, so +dup+ alone hands out its nested Hashes and
+        # Arrays still frozen. HashWithIndifferentAccess copies them again when
+        # the default is written into it, while +build_with :hash+ stores them
+        # as they are.
+        DeepCopy = Data.define(:value) do
+          def call(_params) = Grape::Util::DeepCopyContainers.call(value)
+        end
+
         Deferred = Data.define(:callable) do
           def call(_params) = callable.call
         end
-        private_constant :Value, :Copy, :Deferred
+        private_constant :Value, :Copy, :DeepCopy, :Deferred
 
         def initialize(...)
           super
           # !important, lazy call at runtime
-          @default_call =
-            if options.is_a?(Proc)
-              options.arity.zero? ? Deferred.new(options) : options
-            elsif options.duplicable?
-              Copy.new(options)
-            else
-              Value.new(options)
-            end
+          @default_call = build_default_call(options)
         end
 
         def validate!(params, scope = @scope)
@@ -48,6 +50,15 @@ module Grape
         end
 
         private
+
+        def build_default_call(default)
+          return Deferred.new(default) if default.is_a?(Proc) && default.arity.zero?
+          return default if default.is_a?(Proc)
+          return DeepCopy.new(default) if default.is_a?(Hash) || default.is_a?(Array)
+          return Copy.new(default) if default.duplicable?
+
+          Value.new(default)
+        end
 
         # Also #validate!'s whole job where Base#validate_attributes! applies:
         # a scope with no Array scope and no +given+ on its chain, once its

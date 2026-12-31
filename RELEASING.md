@@ -5,7 +5,7 @@ There are no particular rules about when to release Grape. Release bug fixes fre
 
 ### One-Time Setup
 
-Releases use [ruby-gem-release 0.10.0](https://github.com/dblock/ruby-gem-release/tree/v0.10.0) and RubyGems Trusted Publishing without a stored RubyGems API key. The release tooling lives in its own bundle, [gemfiles/release.gemfile](gemfiles/release.gemfile), which evaluates the main `Gemfile` and adds `ruby-gem-release` and `commonmarker`, so neither is installed for contributors or other CI jobs. The gem is pinned there and the reusable workflow is pinned by commit SHA in [release.yml](.github/workflows/release.yml). Move both pins together when upgrading. The trusted publisher names the workflow repository but not a ref, so verify that a pinned SHA is the commit of the matching `vVERSION` tag.
+Releases use [ruby-gem-release](https://github.com/dblock/ruby-gem-release) and RubyGems Trusted Publishing without a stored RubyGems API key. The release tooling lives in its own bundle, [gemfiles/release/Gemfile](gemfiles/release/Gemfile), which evaluates the main `Gemfile` and adds `ruby-gem-release` and `commonmarker`, so neither is installed for contributors or other CI jobs. The gem is pinned there and the reusable workflow is pinned by commit SHA in [release.yml](.github/workflows/release.yml). Both must be on the same version, so Dependabot moves both pins in one pull request. The trusted publisher names the workflow repository but not a ref, so verify that a pinned SHA is the commit of the matching `vVERSION` tag.
 
 Create a GitHub environment named `release` in **Settings > Environments**. Configure required release-maintainer reviewers, prevent self-review where appropriate, and restrict deployments to `master` and the [stable branches](#release-a-patch-for-an-older-version). Creating an unprotected environment alone does not restrict publication: repository writers can dispatch the workflow, and required reviewers gate publication. The release job installs the release bundle, which includes the development and test bundle, without a lockfile and runs RuboCop and the full suite while holding `id-token: write` and `contents: write`, so any gem in that bundle could request a publishing token. Approval controls when the job runs, not what runs in it; review dependency changes on `master` before approving.
 
@@ -30,8 +30,8 @@ Run tests and check that all tests succeed locally:
 bundle install
 bundle exec rake
 bundle exec rake build
-BUNDLE_GEMFILE=gemfiles/release.gemfile bundle install
-BUNDLE_GEMFILE=gemfiles/release.gemfile bundle exec rspec spec/integration/ruby_gem_release
+BUNDLE_GEMFILE=gemfiles/release/Gemfile bundle install
+BUNDLE_GEMFILE=gemfiles/release/Gemfile bundle exec rspec spec/integration/ruby_gem_release
 ```
 
 The release specs run only in the release bundle, as their own CI job. They use `ruby-gem-release/rspec` to exercise the production workflow and README hooks in a disposable Git repository, replacing registry and hosted publication with the library's local adapters. They do not publish to RubyGems or GitHub.
@@ -56,7 +56,7 @@ The workflow validates release preconditions, dates the changelog and removes bo
 
 ### Release a Patch for an Older Version
 
-Patches for an older minor version are released from a stable branch. [tasks/release.rb](tasks/release.rb) lists them in `STABLE_BRANCHES`: `3-3-stable` for 3.3.x, `4-0-stable` for 4.0.x and `4-1-stable` for 4.1.x. The workflow refuses any other branch.
+Patches for an older minor version are released from a stable branch. [tasks/release.rb](tasks/release.rb) lists them in `STABLE_BRANCHES`: `3-3-stable` for 3.3.x, `4-0-stable` for 4.0.x, `4-1-stable` for 4.1.x, `4-2-stable` for 4.2.x and `4-3-stable` for 4.3.x. The workflow refuses any other branch.
 
 A release from a stable branch works like one from `master`, with these differences:
 
@@ -73,7 +73,7 @@ git push upstream 3-3-stable
 
 Then prepare it with a PR against the stable branch:
 
-* Copy the release tooling from `master`: [.github/workflows/release.yml](.github/workflows/release.yml), [gemfiles/release.gemfile](gemfiles/release.gemfile), [tasks/release.rb](tasks/release.rb), [spec/integration/ruby_gem_release/release_spec.rb](spec/integration/ruby_gem_release/release_spec.rb), and the two release blocks in [Rakefile](Rakefile). The workflow runs the branch's own copy, so its `STABLE_BRANCHES` must list the branch.
+* Copy the release tooling from `master`: [.github/workflows/release.yml](.github/workflows/release.yml), [gemfiles/release/Gemfile](gemfiles/release/Gemfile), [tasks/release.rb](tasks/release.rb), [spec/integration/ruby_gem_release/release_spec.rb](spec/integration/ruby_gem_release/release_spec.rb), and the two release blocks in [Rakefile](Rakefile). The workflow runs the branch's own copy, so its `STABLE_BRANCHES` must list the branch.
 * Run the release spec in the branch's `test.yml`, as `master` does.
 * Start the next patch version: set [lib/grape/version.rb](lib/grape/version.rb) to `3.3.6`, add a `### 3.3.6 (Next)` section with the Features and Fixes placeholders to the top of [CHANGELOG.md](CHANGELOG.md), and change the README's Stable Release section to name the next release, as on `master`.
 
@@ -91,7 +91,7 @@ To release patches for another line, add its branch to `STABLE_BRANCHES` on `mas
 
 ### Recovery
 
-Inspect the failed run and its `release-gem-*` artifact before retrying. It can contain the built gem, checksum manifest, and Git recovery bundle. RubyGems publication cannot be undone by resetting Git: if a version was uploaded, never publish different bytes under that version or move its tag. Follow the [ruby-gem-release recovery guide](https://github.com/dblock/ruby-gem-release/blob/v0.10.0/RELEASING.md#verify-and-recover) to determine which steps completed and recover deliberately.
+Inspect the failed run and its `release-gem-*` artifact before retrying. It can contain the built gem, checksum manifest, and Git recovery bundle. RubyGems publication cannot be undone by resetting Git: if a version was uploaded, never publish different bytes under that version or move its tag. Follow the [ruby-gem-release recovery guide](https://github.com/dblock/ruby-gem-release/blob/master/RELEASING.md#verify-and-recover) to determine which steps completed and recover deliberately.
 
 ### Make an Announcement
 

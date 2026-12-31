@@ -17,8 +17,7 @@ describe Grape::Validations::Validators::ExactlyOneOfValidator do
             optional :grapefruit
             exactly_one_of :beer, :wine, :grapefruit
           end
-          post do
-          end
+          post
         end
       end
 
@@ -28,10 +27,7 @@ describe Grape::Validations::Validators::ExactlyOneOfValidator do
 
         it 'returns a validation error' do
           validate
-          expect(last_response.status).to eq 400
-          expect(JSON.parse(last_response.body)).to eq(
-            'beer,wine,grapefruit' => ['are mutually exclusive']
-          )
+          expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,wine,grapefruit' => ['are mutually exclusive'] })
         end
       end
 
@@ -41,10 +37,7 @@ describe Grape::Validations::Validators::ExactlyOneOfValidator do
 
         it 'returns a validation error' do
           validate
-          expect(last_response.status).to eq 400
-          expect(JSON.parse(last_response.body)).to eq(
-            'beer,grapefruit' => ['are mutually exclusive']
-          )
+          expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,grapefruit' => ['are mutually exclusive'] })
         end
       end
 
@@ -64,10 +57,7 @@ describe Grape::Validations::Validators::ExactlyOneOfValidator do
 
         it 'returns a validation error' do
           validate
-          expect(last_response.status).to eq 400
-          expect(JSON.parse(last_response.body)).to eq(
-            'beer,wine,grapefruit' => ['are missing, exactly one parameter must be provided']
-          )
+          expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,wine,grapefruit' => ['are missing, exactly one parameter must be provided'] })
         end
       end
     end
@@ -86,8 +76,7 @@ describe Grape::Validations::Validators::ExactlyOneOfValidator do
             optional :other
             exactly_one_of :beer, :wine, :grapefruit
           end
-          post 'mixed-params' do
-          end
+          post 'mixed-params'
         end
       end
 
@@ -96,10 +85,7 @@ describe Grape::Validations::Validators::ExactlyOneOfValidator do
 
       it 'returns a validation error' do
         validate
-        expect(last_response.status).to eq 400
-        expect(JSON.parse(last_response.body)).to eq(
-          'beer,wine,grapefruit' => ['are mutually exclusive']
-        )
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,wine,grapefruit' => ['are mutually exclusive'] })
       end
     end
 
@@ -116,8 +102,7 @@ describe Grape::Validations::Validators::ExactlyOneOfValidator do
             optional :grapefruit
             exactly_one_of :beer, :wine, :grapefruit, message: 'you should choose one'
           end
-          post '/custom-message' do
-          end
+          post '/custom-message'
         end
       end
 
@@ -126,10 +111,68 @@ describe Grape::Validations::Validators::ExactlyOneOfValidator do
 
       it 'returns a validation error' do
         validate
-        expect(last_response.status).to eq 400
-        expect(JSON.parse(last_response.body)).to eq(
-          'beer,wine' => ['you should choose one']
-        )
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,wine' => ['you should choose one'] })
+      end
+    end
+
+    describe 'with a Hash of messages' do
+      let(:path) { '/' }
+      let(:app) do
+        custom_message = message
+        Class.new(Grape::API) do
+          rescue_from Grape::Exceptions::ValidationErrors do |e|
+            error!(e.errors.transform_keys! { |key| key.join(',') }, 400)
+          end
+
+          params do
+            optional :beer
+            optional :wine
+            exactly_one_of :beer, :wine, message: custom_message
+          end
+          post
+        end
+      end
+
+      context 'when it has a message for each rule' do
+        let(:message) { { exactly_one: 'choose one', mutual_exclusion: 'choose only one' } }
+
+        context 'when none of the params are present' do
+          let(:params) { {} }
+
+          it 'returns the exactly_one message' do
+            validate
+            expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,wine' => ['choose one'] })
+          end
+        end
+
+        context 'when several params are present' do
+          let(:params) { { beer: true, wine: true } }
+
+          it 'returns the mutual_exclusion message' do
+            validate
+            expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,wine' => ['choose only one'] })
+          end
+        end
+      end
+
+      context 'when it has no message for the rule that failed' do
+        let(:message) { { exactly_one: 'choose one' } }
+        let(:params) { { beer: true, wine: true } }
+
+        it 'returns the default message' do
+          validate
+          expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,wine' => ['are mutually exclusive'] })
+        end
+      end
+
+      context 'when it is a translation key with its interpolations' do
+        let(:message) { { key: :length_is, is: 1 } }
+        let(:params) { {} }
+
+        it 'returns the translation' do
+          validate
+          expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,wine' => ['is expected to have length exactly equal to 1'] })
+        end
       end
     end
 
@@ -148,8 +191,7 @@ describe Grape::Validations::Validators::ExactlyOneOfValidator do
               exactly_one_of :beer, :wine, :grapefruit
             end
           end
-          post '/nested-hash' do
-          end
+          post '/nested-hash'
         end
       end
 
@@ -158,10 +200,7 @@ describe Grape::Validations::Validators::ExactlyOneOfValidator do
 
       it 'returns a validation error with full names of the params' do
         validate
-        expect(last_response.status).to eq 400
-        expect(JSON.parse(last_response.body)).to eq(
-          'item[beer],item[wine]' => ['are mutually exclusive']
-        )
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'item[beer],item[wine]' => ['are mutually exclusive'] })
       end
     end
 
@@ -180,8 +219,7 @@ describe Grape::Validations::Validators::ExactlyOneOfValidator do
               exactly_one_of :beer, :wine, :grapefruit
             end
           end
-          post '/nested-optional-hash' do
-          end
+          post '/nested-optional-hash'
         end
       end
 
@@ -192,10 +230,7 @@ describe Grape::Validations::Validators::ExactlyOneOfValidator do
 
         it 'returns a validation error with full names of the params' do
           validate
-          expect(last_response.status).to eq 400
-          expect(JSON.parse(last_response.body)).to eq(
-            'item[beer],item[wine]' => ['are mutually exclusive']
-          )
+          expect(last_response).to have_attributes(status: 400, parse_json_body: { 'item[beer],item[wine]' => ['are mutually exclusive'] })
         end
       end
 
@@ -224,8 +259,7 @@ describe Grape::Validations::Validators::ExactlyOneOfValidator do
               exactly_one_of :beer, :wine, :grapefruit
             end
           end
-          post '/nested-array' do
-          end
+          post '/nested-array'
         end
       end
 
@@ -234,14 +268,14 @@ describe Grape::Validations::Validators::ExactlyOneOfValidator do
 
       it 'returns a validation error with full names of the params' do
         validate
-        expect(last_response.status).to eq 400
-        expect(JSON.parse(last_response.body)).to eq(
-          'items[0][beer],items[0][wine]' => [
-            'are mutually exclusive'
-          ],
-          'items[1][wine],items[1][grapefruit]' => [
-            'are mutually exclusive'
-          ]
+        expect(last_response).to have_attributes(
+          status: 400,
+          parse_json_body: { 'items[0][beer],items[0][wine]' => [
+                               'are mutually exclusive'
+                             ],
+                             'items[1][wine],items[1][grapefruit]' => [
+                               'are mutually exclusive'
+                             ] }
         )
       end
     end
@@ -261,8 +295,7 @@ describe Grape::Validations::Validators::ExactlyOneOfValidator do
               end
             end
           end
-          post '/deeply-nested-array' do
-          end
+          post '/deeply-nested-array'
         end
       end
 
@@ -271,11 +304,11 @@ describe Grape::Validations::Validators::ExactlyOneOfValidator do
 
       it 'returns a validation error with full names of the params' do
         validate
-        expect(last_response.status).to eq 400
-        expect(JSON.parse(last_response.body)).to eq(
-          'items[0][nested_items][0][beer],items[0][nested_items][0][wine]' => [
+        expect(last_response).to have_attributes(
+          status: 400,
+          parse_json_body: { 'items[0][nested_items][0][beer],items[0][nested_items][0][wine]' => [
             'are mutually exclusive'
-          ]
+          ] }
         )
       end
     end
@@ -297,8 +330,7 @@ describe Grape::Validations::Validators::ExactlyOneOfValidator do
               end
             end
           end
-          post '/given-array' do
-          end
+          post '/given-array'
         end
       end
 
@@ -318,10 +350,7 @@ describe Grape::Validations::Validators::ExactlyOneOfValidator do
 
         it 'returns a validation error for that element only' do
           validate
-          expect(last_response.status).to eq 400
-          expect(JSON.parse(last_response.body)).to eq(
-            'items[0][beer],items[0][wine]' => ['are mutually exclusive']
-          )
+          expect(last_response).to have_attributes(status: 400, parse_json_body: { 'items[0][beer],items[0][wine]' => ['are mutually exclusive'] })
         end
       end
     end
@@ -344,8 +373,7 @@ describe Grape::Validations::Validators::ExactlyOneOfValidator do
               end
             end
           end
-          post '/optional-hash-array' do
-          end
+          post '/optional-hash-array'
         end
       end
 
@@ -391,8 +419,7 @@ describe Grape::Validations::Validators::ExactlyOneOfValidator do
             optional :wine
             exactly_one_of(*%i[beer beer wine])
           end
-          post do
-          end
+          post
         end
       end
 
@@ -412,10 +439,7 @@ describe Grape::Validations::Validators::ExactlyOneOfValidator do
 
         it 'returns a validation error with deduplicated names' do
           validate
-          expect(last_response.status).to eq 400
-          expect(JSON.parse(last_response.body)).to eq(
-            'beer,wine' => ['are missing, exactly one parameter must be provided']
-          )
+          expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,wine' => ['are missing, exactly one parameter must be provided'] })
         end
       end
     end

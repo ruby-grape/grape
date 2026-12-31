@@ -17,8 +17,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
             optional :grapefruit
             mutually_exclusive :beer, :wine, :grapefruit
           end
-          post do
-          end
+          post
         end
       end
 
@@ -28,10 +27,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
 
         it 'returns a validation error' do
           validate
-          expect(last_response.status).to eq 400
-          expect(JSON.parse(last_response.body)).to eq(
-            'beer,wine,grapefruit' => ['are mutually exclusive']
-          )
+          expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,wine,grapefruit' => ['are mutually exclusive'] })
         end
       end
 
@@ -41,10 +37,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
 
         it 'returns a validation error' do
           validate
-          expect(last_response.status).to eq 400
-          expect(JSON.parse(last_response.body)).to eq(
-            'beer,grapefruit' => ['are mutually exclusive']
-          )
+          expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,grapefruit' => ['are mutually exclusive'] })
         end
       end
 
@@ -73,8 +66,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
             optional :other
             mutually_exclusive :beer, :wine, :grapefruit
           end
-          post 'mixed-params' do
-          end
+          post 'mixed-params'
         end
       end
 
@@ -83,10 +75,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
 
       it 'returns a validation error' do
         validate
-        expect(last_response.status).to eq 400
-        expect(JSON.parse(last_response.body)).to eq(
-          'beer,wine,grapefruit' => ['are mutually exclusive']
-        )
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,wine,grapefruit' => ['are mutually exclusive'] })
       end
     end
 
@@ -103,8 +92,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
             optional :grapefruit
             mutually_exclusive :beer, :wine, :grapefruit, message: 'you should not mix beer and wine'
           end
-          post '/custom-message' do
-          end
+          post '/custom-message'
         end
       end
 
@@ -113,10 +101,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
 
       it 'returns a validation error' do
         validate
-        expect(last_response.status).to eq 400
-        expect(JSON.parse(last_response.body)).to eq(
-          'beer,wine' => ['you should not mix beer and wine']
-        )
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,wine' => ['you should not mix beer and wine'] })
       end
     end
 
@@ -135,8 +120,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
               mutually_exclusive :beer, :wine, :grapefruit
             end
           end
-          post '/nested-hash' do
-          end
+          post '/nested-hash'
         end
       end
 
@@ -145,10 +129,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
 
       it 'returns a validation error with full names of the params' do
         validate
-        expect(last_response.status).to eq 400
-        expect(JSON.parse(last_response.body)).to eq(
-          'item[beer],item[wine]' => ['are mutually exclusive']
-        )
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'item[beer],item[wine]' => ['are mutually exclusive'] })
       end
     end
 
@@ -167,8 +148,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
               mutually_exclusive :beer, :wine, :grapefruit
             end
           end
-          post '/nested-optional-hash' do
-          end
+          post '/nested-optional-hash'
         end
       end
 
@@ -179,10 +159,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
 
         it 'returns a validation error with full names of the params' do
           validate
-          expect(last_response.status).to eq 400
-          expect(JSON.parse(last_response.body)).to eq(
-            'item[beer],item[wine]' => ['are mutually exclusive']
-          )
+          expect(last_response).to have_attributes(status: 400, parse_json_body: { 'item[beer],item[wine]' => ['are mutually exclusive'] })
         end
       end
 
@@ -211,8 +188,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
               mutually_exclusive :beer, :wine, :grapefruit
             end
           end
-          post '/nested-array' do
-          end
+          post '/nested-array'
         end
       end
 
@@ -221,10 +197,10 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
 
       it 'returns a validation error with full names of the params' do
         validate
-        expect(last_response.status).to eq 400
-        expect(JSON.parse(last_response.body)).to eq(
-          'items[0][beer],items[0][wine]' => ['are mutually exclusive'],
-          'items[1][wine],items[1][grapefruit]' => ['are mutually exclusive']
+        expect(last_response).to have_attributes(
+          status: 400,
+          parse_json_body: { 'items[0][beer],items[0][wine]' => ['are mutually exclusive'],
+                             'items[1][wine],items[1][grapefruit]' => ['are mutually exclusive'] }
         )
       end
     end
@@ -244,8 +220,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
               end
             end
           end
-          post '/deeply-nested-array' do
-          end
+          post '/deeply-nested-array'
         end
       end
 
@@ -254,10 +229,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
 
       it 'returns a validation error with full names of the params' do
         validate
-        expect(last_response.status).to eq 400
-        expect(JSON.parse(last_response.body)).to eq(
-          'items[0][nested_items][0][beer],items[0][nested_items][0][wine]' => ['are mutually exclusive']
-        )
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'items[0][nested_items][0][beer],items[0][nested_items][0][wine]' => ['are mutually exclusive'] })
       end
     end
 
@@ -275,8 +247,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
             optional :wine
             mutually_exclusive 'beer', 'wine'
           end
-          post do
-          end
+          post
         end
       end
 
@@ -285,8 +256,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
 
       it 'returns a validation error' do
         validate
-        expect(last_response.status).to eq 400
-        expect(JSON.parse(last_response.body)).to eq('beer,wine' => ['are mutually exclusive'])
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,wine' => ['are mutually exclusive'] })
       end
     end
 
@@ -305,8 +275,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
               mutually_exclusive :beer, :wine
             end
           end
-          post '/nested-array-many-keys' do
-          end
+          post '/nested-array-many-keys'
         end
       end
 
@@ -322,10 +291,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
 
       it 'reports the colliding element in a large array' do
         validate
-        expect(last_response.status).to eq 400
-        expect(JSON.parse(last_response.body)).to eq(
-          'items[7][beer],items[7][wine]' => ['are mutually exclusive']
-        )
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'items[7][beer],items[7][wine]' => ['are mutually exclusive'] })
       end
     end
 
@@ -340,8 +306,7 @@ describe Grape::Validations::Validators::MutuallyExclusiveValidator do
             optional :beer
             mutually_exclusive :beer, 'beer'
           end
-          post do
-          end
+          post
         end
       end
 

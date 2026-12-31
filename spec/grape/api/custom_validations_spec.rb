@@ -36,20 +36,17 @@ describe Grape::Validations do
 
     it 'under 140 characters' do
       get '/', text: 'abc'
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq 'bacon'
+      expect(last_response).to have_attributes(status: 200, body: 'bacon')
     end
 
     it 'over 140 characters' do
       get '/', text: 'a' * 141
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq 'text must be at the most 140 characters long'
+      expect(last_response).to have_attributes(status: 400, body: 'text must be at the most 140 characters long')
     end
 
     it 'specified in the query string' do
       get '/', text: 'a' * 141, max: 141
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq 'bacon'
+      expect(last_response).to have_attributes(status: 200, body: 'bacon')
     end
   end
 
@@ -85,14 +82,12 @@ describe Grape::Validations do
 
     it 'allows field in body' do
       get '/', text: 'abc'
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq 'bacon'
+      expect(last_response).to have_attributes(status: 200, body: 'bacon')
     end
 
     it 'ignores field in query' do
       get '/', nil, text: 'abc'
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq 'text is missing'
+      expect(last_response).to have_attributes(status: 400, body: 'text is missing')
     end
   end
 
@@ -128,8 +123,7 @@ describe Grape::Validations do
 
     it 'fails with message' do
       get '/', text: 'foobar'
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq 'text is missing'
+      expect(last_response).to have_attributes(status: 400, body: 'text is missing')
     end
   end
 
@@ -172,8 +166,7 @@ describe Grape::Validations do
 
     it 'says the param is invalid' do
       get '/', number: '3'
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq 'number is invalid'
+      expect(last_response).to have_attributes(status: 400, body: 'number is invalid')
     end
   end
 
@@ -225,34 +218,29 @@ describe Grape::Validations do
 
     it 'fail when non-admin user sets an admin field' do
       get '/', admin_field: 'tester', non_admin_field: 'toaster'
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to include 'Can not set Admin only field.'
+      expect(last_response).to have_attributes(status: 400, body: include('Can not set Admin only field.'))
     end
 
     it 'does not fail when we send non-admin fields only' do
       get '/', non_admin_field: 'toaster'
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq 'bacon'
+      expect(last_response).to have_attributes(status: 200, body: 'bacon')
     end
 
     it 'does not fail when we send non-admin and admin=false fields only' do
       get '/', non_admin_field: 'toaster', admin_false_field: 'test'
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq 'bacon'
+      expect(last_response).to have_attributes(status: 200, body: 'bacon')
     end
 
     it 'does not fail when we send admin fields and we are admin' do
       header x_access_token_header, 'admin'
       get '/', admin_field: 'tester', non_admin_field: 'toaster', admin_false_field: 'test'
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq 'bacon'
+      expect(last_response).to have_attributes(status: 200, body: 'bacon')
     end
 
     it 'fails when we send admin fields and we are not admin' do
       header x_access_token_header, 'user'
       get '/', admin_field: 'tester', non_admin_field: 'toaster', admin_false_field: 'test'
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to include 'Can not set Admin only field.'
+      expect(last_response).to have_attributes(status: 400, body: include('Can not set Admin only field.'))
     end
   end
 

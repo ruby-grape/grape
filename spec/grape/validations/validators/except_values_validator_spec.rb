@@ -199,8 +199,7 @@ describe Grape::Validations::Validators::ExceptValuesValidator do
         end
 
         it "returns body #{t[:body]} with status #{t[:rc]}" do
-          expect(last_response.status).to eq t[:rc]
-          expect(last_response.body).to eq t[:body]
+          expect(last_response).to have_attributes(status: eq(t[:rc]), body: eq(t[:body]))
         end
       end
     end
@@ -239,8 +238,41 @@ describe Grape::Validations::Validators::ExceptValuesValidator do
       app # instantiate at definition time, before the new except is added
       ExceptsModel.add_except('invalid-type4')
       get('/except_lambda', type: 'invalid-type4')
+      expect(last_response).to have_attributes(status: 400, parse_json_body: { 'error' => 'type has a value not allowed' })
+    end
+  end
+
+  describe 'without a type' do
+    let(:app) do
+      Class.new(Grape::API) do
+        default_format :json
+
+        params do
+          optional :port, except_values: [0]
+          optional :code, except_values: 400..599
+        end
+        get do
+          params.to_h { |name, value| [name, value] }
+        end
+      end
+    end
+
+    it 'rejects a query value among them' do
+      get '/?port=0'
       expect(last_response.status).to eq 400
-      expect(last_response.body).to eq({ error: 'type has a value not allowed' }.to_json)
+      expect(last_response.body).to eq({ error: 'port has a value not allowed' }.to_json)
+    end
+
+    it 'rejects a query value in a Range of them' do
+      get '/?code=404'
+      expect(last_response.status).to eq 400
+      expect(last_response.body).to eq({ error: 'code has a value not allowed' }.to_json)
+    end
+
+    it 'coerces a query value outside them to their class' do
+      get '/?port=8080&code=200'
+      expect(last_response.status).to eq 200
+      expect(last_response.body).to eq({ port: 8080, code: 200 }.to_json)
     end
   end
 

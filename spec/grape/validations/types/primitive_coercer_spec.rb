@@ -138,6 +138,30 @@ describe Grape::Validations::Types::PrimitiveCoercer do
 
         expect(subject.call('Feb 29')).to be_instance_of(Grape::Validations::Types::InvalidValue)
       end
+
+      it 'rejects a day without a month that the current month does not have' do
+        allow(Time).to receive(:now).and_return(Time.utc(2026, 2, 10))
+
+        %w[30th 31].each do |val|
+          expect(subject.call(val)).to be_instance_of(Grape::Validations::Types::InvalidValue), val
+        end
+        expect(subject.call('28th')).to be_a(Time)
+      end
+
+      it 'uses the current time in the input time zone when the year is missing' do
+        allow(Time).to receive(:now).and_return(Time.utc(2023, 12, 31, 23, 30))
+        expect(subject.call('Feb 29 10:00 +0200')).to eq(Time.new(2024, 2, 29, 10, 0, 0, '+02:00'))
+
+        allow(Time).to receive(:now).and_return(Time.utc(2024, 1, 1, 0, 30))
+        expect(subject.call('Feb 29 10:00 -0200')).to be_instance_of(Grape::Validations::Types::InvalidValue)
+      end
+
+      it 'checks older dates against the Gregorian calendar used by Time' do
+        expect(subject.call('1500-02-29')).to be_instance_of(Grape::Validations::Types::InvalidValue)
+        expect(subject.call('1582-10-10')).to eq(Time.new(1582, 10, 10))
+        expect(subject.call('2026-02-31T24:00:00Z')).to be_instance_of(Grape::Validations::Types::InvalidValue)
+        expect(subject.call('2026-02-28T24:00:00Z')).to eq(Time.utc(2026, 3, 1))
+      end
     end
 
     context 'String' do

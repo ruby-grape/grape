@@ -20,8 +20,7 @@ describe Grape::Validations::ParamsScope do
       subject.get('/legacy') { [params[:id].class, params[:page]].join(',') }
 
       get '/legacy', id: '5'
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('Integer,1')
+      expect(last_response).to have_attributes(status: 200, body: 'Integer,1')
     end
   end
 
@@ -50,12 +49,10 @@ describe Grape::Validations::ParamsScope do
       subject.get('/types') { params[:foo].value }
 
       get '/types', foo: 'valid'
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('valid')
+      expect(last_response).to have_attributes(status: 200, body: 'valid')
 
       get '/types', foo: 'invalid'
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to include('foo is invalid')
+      expect(last_response).to have_attributes(status: 400, body: include('foo is invalid'))
     end
   end
 
@@ -65,40 +62,37 @@ describe Grape::Validations::ParamsScope do
         requires :foo, as: :bar
         optional :super, as: :hiper
       end
-      subject.get('/renaming') { "#{declared(params)['bar']}-#{declared(params)['hiper']}" }
+      subject.get('/renaming') { "#{declared(params)[:bar]}-#{declared(params)[:hiper]}" }
       get '/renaming', foo: 'any', super: 'any2'
 
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('any-any2')
+      expect(last_response).to have_attributes(status: 200, body: 'any-any2')
     end
 
     it do
       subject.params do
         requires :foo, as: :bar, type: String, coerce_with: lambda(&:strip)
       end
-      subject.get('/renaming-coerced') { "#{params['bar']}-#{params['foo']}" }
+      subject.get('/renaming-coerced') { "#{params[:bar]}-#{params[:foo]}" }
       get '/renaming-coerced', foo: ' there we go '
 
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('-there we go')
+      expect(last_response).to have_attributes(status: 200, body: '-there we go')
     end
 
     it do
       subject.params do
         requires :foo, as: :bar, allow_blank: false
       end
-      subject.get('/renaming-not-blank') {}
+      subject.get('/renaming-not-blank')
       get '/renaming-not-blank', foo: ''
 
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('foo is empty')
+      expect(last_response).to have_attributes(status: 400, body: 'foo is empty')
     end
 
     it do
       subject.params do
         requires :foo, as: :bar, allow_blank: false
       end
-      subject.get('/renaming-not-blank-with-value') {}
+      subject.get('/renaming-not-blank-with-value')
       get '/renaming-not-blank-with-value', foo: 'any'
 
       expect(last_response.status).to eq(200)
@@ -113,8 +107,7 @@ describe Grape::Validations::ParamsScope do
       subject.get('/nested-renaming') { declared(params).to_json }
       get '/nested-renaming', foo: { bar: 'any' }
 
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('{"baz":{"qux":"any"}}')
+      expect(last_response).to have_attributes(status: 200, body: '{"baz":{"qux":"any"}}')
     end
 
     it 'renaming can be defined before default' do
@@ -124,8 +117,7 @@ describe Grape::Validations::ParamsScope do
       subject.get('/rename-before-default') { declared(params)[:bar] }
       get '/rename-before-default'
 
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('before')
+      expect(last_response).to have_attributes(status: 200, body: 'before')
     end
 
     it 'renaming can be defined after default' do
@@ -135,8 +127,7 @@ describe Grape::Validations::ParamsScope do
       subject.get('/rename-after-default') { declared(params)[:bar] }
       get '/rename-after-default'
 
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('after')
+      expect(last_response).to have_attributes(status: 200, body: 'after')
     end
   end
 
@@ -148,8 +139,7 @@ describe Grape::Validations::ParamsScope do
       subject.get('/required') { 'required works' }
 
       get '/required', periods: %w[day month]
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('required works')
+      expect(last_response).to have_attributes(status: 200, body: 'required works')
     end
 
     it 'fails to call API without Array type' do
@@ -159,8 +149,7 @@ describe Grape::Validations::ParamsScope do
       subject.get('/required') { 'required works' }
 
       get '/required', periods: 'day'
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('periods is invalid')
+      expect(last_response).to have_attributes(status: 400, body: 'periods is invalid')
     end
 
     it 'raises exception when values are of different type' do
@@ -179,7 +168,10 @@ describe Grape::Validations::ParamsScope do
     # the next one.
     it 'takes the member type from except_values when values is empty' do
       expect do
-        subject.params { requires :numbers, type: Array, values: [], except_values: [1, 2] }
+        subject.params do
+          requires :numbers, type: Array, values: [], except_values: [1, 2]
+          requires :letters, type: Array, values: [], except_values: %w[a b]
+        end
       end.not_to raise_error
     end
 
@@ -205,8 +197,7 @@ describe Grape::Validations::ParamsScope do
       subject.get('/optional') { 'optional works' }
 
       get '/optional', periods: %w[day month]
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('optional works')
+      expect(last_response).to have_attributes(status: 200, body: 'optional works')
     end
 
     it 'raises a single values error, not a duplicate coercion error, for a disallowed value' do
@@ -216,8 +207,7 @@ describe Grape::Validations::ParamsScope do
       subject.get('/optional') { 'optional works' }
 
       get '/optional', periods: ['year']
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('periods does not have a valid value')
+      expect(last_response).to have_attributes(status: 400, body: 'periods does not have a valid value')
     end
 
     it 'still enforces the declared Array type at runtime, given a literal values array' do
@@ -227,8 +217,7 @@ describe Grape::Validations::ParamsScope do
       subject.get('/optional') { 'optional works' }
 
       get '/optional', periods: 'day'
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('periods is invalid')
+      expect(last_response).to have_attributes(status: 400, body: 'periods is invalid')
     end
   end
 
@@ -245,8 +234,7 @@ describe Grape::Validations::ParamsScope do
       subject.post('/items') { 'ok' }
 
       post '/items', { items: { name: 'x' } }.to_json, 'CONTENT_TYPE' => 'application/json'
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('items is invalid')
+      expect(last_response).to have_attributes(status: 400, body: 'items is invalid')
     end
   end
 
@@ -262,8 +250,7 @@ describe Grape::Validations::ParamsScope do
       subject.post('/meta') { 'ok' }
 
       post '/meta', { meta: [{}] }.to_json, 'CONTENT_TYPE' => 'application/json'
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('meta is invalid')
+      expect(last_response).to have_attributes(status: 400, body: 'meta is invalid')
     end
   end
 
@@ -297,8 +284,7 @@ describe Grape::Validations::ParamsScope do
       subject.get('/variant') { 'variant works' }
 
       get '/variant', status: %w[1 2]
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('variant works')
+      expect(last_response).to have_attributes(status: 200, body: 'variant works')
     end
 
     it 'rejects a disallowed value at request time' do
@@ -306,8 +292,7 @@ describe Grape::Validations::ParamsScope do
       subject.get('/variant') { 'variant works' }
 
       get '/variant', status: %w[3]
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('status does not have a valid value')
+      expect(last_response).to have_attributes(status: 400, body: 'status does not have a valid value')
     end
   end
 
@@ -317,8 +302,7 @@ describe Grape::Validations::ParamsScope do
 
       subject.post('/required') { 'coercion with proc works' }
       post '/required', numbers: '1'
-      expect(last_response.status).to eq(201)
-      expect(last_response.body).to eq('coercion with proc works')
+      expect(last_response).to have_attributes(status: 201, body: 'coercion with proc works')
     end
 
     it 'allows the proc to pass validation without checking in value' do
@@ -326,8 +310,7 @@ describe Grape::Validations::ParamsScope do
 
       subject.post('/required') { 'coercion with proc works' }
       post '/required', numbers: '1'
-      expect(last_response.status).to eq(201)
-      expect(last_response.body).to eq('coercion with proc works')
+      expect(last_response).to have_attributes(status: 201, body: 'coercion with proc works')
     end
 
     it 'allows the proc to pass validation without checking in except' do
@@ -335,8 +318,7 @@ describe Grape::Validations::ParamsScope do
 
       subject.post('/required') { 'coercion with proc works' }
       post '/required', numbers: '10'
-      expect(last_response.status).to eq(201)
-      expect(last_response.body).to eq('coercion with proc works')
+      expect(last_response).to have_attributes(status: 201, body: 'coercion with proc works')
     end
   end
 
@@ -401,8 +383,7 @@ describe Grape::Validations::ParamsScope do
         subject.get('/letter') { params[:letter] }
 
         get '/letter', letter: 'j'
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq('j')
+        expect(last_response).to have_attributes(status: 200, body: 'j')
       end
 
       it 'rejects values outside the range' do
@@ -412,8 +393,7 @@ describe Grape::Validations::ParamsScope do
         subject.get('/letter') { params[:letter] }
 
         get '/letter', letter: 'J'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('letter does not have a valid value')
+        expect(last_response).to have_attributes(status: 400, body: 'letter does not have a valid value')
       end
     end
   end
@@ -427,8 +407,7 @@ describe Grape::Validations::ParamsScope do
       subject.get('/rename') { declared(params).to_json }
 
       get '/rename', a: 'x'
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq({ b: 'x' }.to_json)
+      expect(last_response).to have_attributes(status: 200, parse_json_body: { 'b' => 'x' })
     end
 
     it 'takes the name from an enclosing with block' do
@@ -436,7 +415,7 @@ describe Grape::Validations::ParamsScope do
       subject.get('/group_rename') { declared(params).to_json }
 
       get '/group_rename', c: 'x'
-      expect(last_response.body).to eq({ z: 'x' }.to_json)
+      expect(last_response.parse_json_body).to eq({ 'z' => 'x' })
     end
 
     it 'lets the declaration win over the group' do
@@ -444,7 +423,7 @@ describe Grape::Validations::ParamsScope do
       subject.get('/both') { declared(params).to_json }
 
       get '/both', c: 'x'
-      expect(last_response.body).to eq({ own: 'x' }.to_json)
+      expect(last_response.parse_json_body).to eq({ 'own' => 'x' })
     end
   end
 
@@ -469,8 +448,7 @@ describe Grape::Validations::ParamsScope do
       subject.get('/presence') { 'ok' }
 
       get '/presence'
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('a is missing')
+      expect(last_response).to have_attributes(status: 400, body: 'a is missing')
     end
   end
 
@@ -544,8 +522,7 @@ describe Grape::Validations::ParamsScope do
       end
       subject.get('/group') { 'group works' }
       get '/group', a: { b: true }
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('group works')
+      expect(last_response).to have_attributes(status: 200, body: 'group works')
 
       subject.params do
         optional :a, type: Hash do
@@ -563,8 +540,7 @@ describe Grape::Validations::ParamsScope do
       end
       subject.get('/group') { 'group works' }
       get '/group', a: [{ b: true }]
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('group works')
+      expect(last_response).to have_attributes(status: 200, body: 'group works')
 
       subject.params do
         optional :a, type: Array do
@@ -582,8 +558,7 @@ describe Grape::Validations::ParamsScope do
       end
       subject.get('/test') { declared(params).to_json }
       get '/test'
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('{"a":[]}')
+      expect(last_response).to have_attributes(status: 200, body: '{"a":[]}')
     end
 
     context 'when the value holds an invalid byte sequence' do
@@ -596,12 +571,10 @@ describe Grape::Validations::ParamsScope do
         subject.get('/test') { 'ok' }
 
         get '/test?a=x'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('a is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'a is invalid')
 
         get '/test?a=%FF'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('a is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'a is invalid')
       end
 
       it 'rejects it where an optional Hash is declared inside a given, as any other String' do
@@ -616,12 +589,10 @@ describe Grape::Validations::ParamsScope do
         subject.get('/test') { 'ok' }
 
         get '/test?x=1&a=x'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('a is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'a is invalid')
 
         get '/test?x=1&a=%FF'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('a is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'a is invalid')
       end
 
       it 'rejects it as an element where an optional Array of Hashes is declared, as any other String' do
@@ -633,12 +604,10 @@ describe Grape::Validations::ParamsScope do
         subject.get('/test') { 'ok' }
 
         get '/test?a[]=x'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('a[0] is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'a[0] is invalid')
 
         get '/test?a[]=%FF'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('a[0] is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'a[0] is invalid')
       end
     end
 
@@ -658,8 +627,7 @@ describe Grape::Validations::ParamsScope do
       expect(last_response.status).to eq(201)
 
       post '/nested_optional', { a: { b: {} } }.to_json, 'CONTENT_TYPE' => 'application/json'
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('a[b][c] is missing')
+      expect(last_response).to have_attributes(status: 400, body: 'a[b][c] is missing')
     end
 
     it 'errors with an unsupported type' do
@@ -697,8 +665,7 @@ describe Grape::Validations::ParamsScope do
       expect(last_response.status).to eq(200)
 
       get '/test', a: true
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('b is missing')
+      expect(last_response).to have_attributes(status: 400, body: 'b is missing')
 
       get '/test', a: true, b: true
       expect(last_response.status).to eq(200)
@@ -708,8 +675,7 @@ describe Grape::Validations::ParamsScope do
     # +blank?+ raised on rather than answering.
     it 'applies the validations if the parameter holds an invalid byte sequence' do
       get '/test?a=%FF'
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('b is missing')
+      expect(last_response).to have_attributes(status: 400, body: 'b is missing')
     end
 
     it 'applies the validations of multiple parameters' do
@@ -731,8 +697,7 @@ describe Grape::Validations::ParamsScope do
       expect(last_response.status).to eq(200)
 
       get '/multiple', a: true, b: true
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('c is missing')
+      expect(last_response).to have_attributes(status: 400, body: 'c is missing')
 
       get '/multiple', a: true, b: true, c: true
       expect(last_response.status).to eq(200)
@@ -757,30 +722,26 @@ describe Grape::Validations::ParamsScope do
 
       get '/multiple', a: true, c: 'test'
       expect(last_response.status).to eq(200)
-      expect(JSON.parse(last_response.body).symbolize_keys).to eq a: 'true', b: nil, c: 'test'
+      expect(last_response.parse_json_body.symbolize_keys).to eq a: 'true', b: nil, c: 'test'
 
       get '/multiple', b: true, c: '3'
       expect(last_response.status).to eq(200)
-      expect(JSON.parse(last_response.body).symbolize_keys).to eq a: nil, b: 'true', c: 3
+      expect(last_response.parse_json_body.symbolize_keys).to eq a: nil, b: 'true', c: 3
 
       get '/multiple', a: true
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('c is missing')
+      expect(last_response).to have_attributes(status: 400, body: 'c is missing')
 
       get '/multiple', b: true
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('c is missing')
+      expect(last_response).to have_attributes(status: 400, body: 'c is missing')
 
       get '/multiple', a: true, b: true, c: 'test'
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('a, b are mutually exclusive, c is invalid')
+      expect(last_response).to have_attributes(status: 400, body: 'a, b are mutually exclusive, c is invalid')
     end
 
     it 'raises an error if the dependent parameter was never specified' do
       expect do
         subject.params do
-          given :c do
-          end
+          given :c
         end
       end.to raise_error(Grape::Exceptions::UnknownParameter)
     end
@@ -795,8 +756,7 @@ describe Grape::Validations::ParamsScope do
       subject.get('/given-string') { 'ok' }
 
       get '/given-string', a: 'x'
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('b is missing')
+      expect(last_response).to have_attributes(status: 400, body: 'b is missing')
     end
 
     it 'knows a parameter declared as a String or a Symbol by either name' do
@@ -858,12 +818,10 @@ describe Grape::Validations::ParamsScope do
       expect(last_response.status).to eq 200
 
       get '/', a: 'a', b: 'b', c: 'c'
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq 'd is missing'
+      expect(last_response).to have_attributes(status: 400, body: 'd is missing')
 
       get '/', a: 'a', b: 'b', c: 'c', d: 'd'
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq({ a: 'a', b: 'b', c: 'c', d: 'd' }.to_json)
+      expect(last_response).to have_attributes(status: 200, parse_json_body: { 'a' => 'a', 'b' => 'b', 'c' => 'c', 'd' => 'd' })
     end
 
     it 'allows renaming of dependent parameters' do
@@ -878,7 +836,7 @@ describe Grape::Validations::ParamsScope do
 
       get '/multiple', a: 'a', b: 'b'
 
-      body = JSON.parse(last_response.body)
+      body = last_response.parse_json_body
 
       expect(body.keys).to include('c')
       expect(body.keys).not_to include('b')
@@ -894,8 +852,7 @@ describe Grape::Validations::ParamsScope do
       subject.get('/') { declared(params) }
 
       get '/', a: 'x'
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq 'c is missing'
+      expect(last_response).to have_attributes(status: 400, body: 'c is missing')
 
       get '/', a: 'y'
       expect(last_response.status).to eq 200
@@ -985,8 +942,7 @@ describe Grape::Validations::ParamsScope do
       subject.get('/nested-dependency') { declared(params).to_json }
 
       get '/nested-dependency', a: 'z', inner3: [{ bar: 'c', baz: [{ unrelated: 'nope' }] }]
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq 'inner3[0][baz][0][baz_category] is missing'
+      expect(last_response).to have_attributes(status: 400, body: 'inner3[0][baz][0][baz_category] is missing')
     end
 
     context 'detect when json array' do
@@ -1038,8 +994,7 @@ describe Grape::Validations::ParamsScope do
         }
         post '/nested_array', params.to_json, 'CONTENT_TYPE' => 'application/json'
 
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('array[1][json] is missing, array[1][json][b] is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'array[1][json] is missing, array[1][json][b] is missing')
       end
     end
 
@@ -1064,8 +1019,7 @@ describe Grape::Validations::ParamsScope do
       it 'rejects elements wrapped in an extra array' do
         post '/lines', { lines: [[{ name: 'x' }]] }.to_json, 'CONTENT_TYPE' => 'application/json'
 
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('lines[0] is invalid, lines[0][name] is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'lines[0] is invalid, lines[0][name] is missing')
       end
 
       it 'rejects elements wrapped in several extra arrays' do
@@ -1102,15 +1056,13 @@ describe Grape::Validations::ParamsScope do
       it 'rejects elements wrapped in an extra array' do
         post '/orders', { orders: [[{ lines: 5 }]] }.to_json, 'CONTENT_TYPE' => 'application/json'
 
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('orders[0] is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'orders[0] is invalid')
       end
 
       it 'rejects an element of the nested Array that is not a Hash' do
         post '/orders', { orders: [{ lines: [{ sku: 'a' }, 'b'] }] }.to_json, 'CONTENT_TYPE' => 'application/json'
 
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('orders[0][lines][1] is invalid')
+        expect(last_response).to have_attributes(status: 400, body: 'orders[0][lines][1] is invalid')
       end
     end
 
@@ -1160,8 +1112,7 @@ describe Grape::Validations::ParamsScope do
       it 'reports errors against the inner elements' do
         post '/nested_arrays', { a: [{ b: [{}] }] }.to_json, 'CONTENT_TYPE' => 'application/json'
 
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('a[0][b][0][c] is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'a[0][b][0][c] is missing')
       end
 
       it 'rejects one level deeper than declared' do
@@ -1199,8 +1150,7 @@ describe Grape::Validations::ParamsScope do
           ]
         }
         post '/array_without_given', params.to_json, 'CONTENT_TYPE' => 'application/json'
-        expect(last_response.body).to eq('array[1][b] is missing, array[2][b] is missing')
-        expect(last_response.status).to eq(400)
+        expect(last_response).to have_attributes(status: 400, body: 'array[1][b] is missing, array[2][b] is missing')
       end
     end
 
@@ -1234,8 +1184,7 @@ describe Grape::Validations::ParamsScope do
           ]
         }
         post '/array_with_given', params.to_json, 'CONTENT_TYPE' => 'application/json'
-        expect(last_response.body).to eq('array[1][b] is missing, array[2][b] is missing')
-        expect(last_response.status).to eq(400)
+        expect(last_response).to have_attributes(status: 400, body: 'array[1][b] is missing, array[2][b] is missing')
       end
     end
 
@@ -1258,8 +1207,7 @@ describe Grape::Validations::ParamsScope do
 
         params = { items: [{ kind: 'x', meta: {} }, { kind: 'y' }, { kind: 'x', meta: {} }] }
         post '/hash_under_given', params.to_json, 'CONTENT_TYPE' => 'application/json'
-        expect(last_response.body).to eq('items[0][meta][beer] is missing, items[2][meta][beer] is missing')
-        expect(last_response.status).to eq(400)
+        expect(last_response).to have_attributes(status: 400, body: 'items[0][meta][beer] is missing, items[2][meta][beer] is missing')
       end
 
       it 'names the element of an Array scope' do
@@ -1277,8 +1225,7 @@ describe Grape::Validations::ParamsScope do
 
         params = { items: [{ kind: 'y' }, { kind: 'x', subs: [{ n: 1 }, {}] }] }
         post '/array_under_given', params.to_json, 'CONTENT_TYPE' => 'application/json'
-        expect(last_response.body).to eq('items[1][subs][1][n] is missing')
-        expect(last_response.status).to eq(400)
+        expect(last_response).to have_attributes(status: 400, body: 'items[1][subs][1][n] is missing')
       end
 
       it 'names the element of a scope under a given in nested arrays' do
@@ -1298,8 +1245,7 @@ describe Grape::Validations::ParamsScope do
 
         params = { orders: [{ items: [{ kind: 'y' }] }, { items: [{ kind: 'y' }, { kind: 'x', meta: {} }] }] }
         post '/nested_under_given', params.to_json, 'CONTENT_TYPE' => 'application/json'
-        expect(last_response.body).to eq('orders[1][items][1][meta][beer] is missing')
-        expect(last_response.status).to eq(400)
+        expect(last_response).to have_attributes(status: 400, body: 'orders[1][items][1][meta][beer] is missing')
       end
 
       it 'does not validate the given when no element meets its dependency' do
@@ -1338,8 +1284,7 @@ describe Grape::Validations::ParamsScope do
 
       it 'validates an element sent empty' do
         post '/optional_array_with_given', { array: [{ a: 'x', b: 1 }, {}] }.to_json, 'CONTENT_TYPE' => 'application/json'
-        expect(last_response.body).to eq('array[1][b] is missing')
-        expect(last_response.status).to eq(400)
+        expect(last_response).to have_attributes(status: 400, body: 'array[1][b] is missing')
       end
 
       it 'passes over an array whose elements are all empty' do
@@ -1368,8 +1313,7 @@ describe Grape::Validations::ParamsScope do
 
       it 'does not validate inside the extra array' do
         post '/array_with_given_nested', { array: [[{ a: 1, b: 1, c: 1 }]] }.to_json, 'CONTENT_TYPE' => 'application/json'
-        expect(last_response.body).to eq('array[0] is invalid')
-        expect(last_response.status).to eq(400)
+        expect(last_response).to have_attributes(status: 400, body: 'array[0] is invalid')
       end
     end
 
@@ -1394,8 +1338,7 @@ describe Grape::Validations::ParamsScope do
       it 'names the elements that failed' do
         params = { array: [{ a: 1 }, { a: 3, b: 4 }, { a: 5 }] }
         post '/array_with_group', params.to_json, 'CONTENT_TYPE' => 'application/json'
-        expect(last_response.body).to eq('array[0][b] is missing, array[2][b] is missing')
-        expect(last_response.status).to eq(400)
+        expect(last_response).to have_attributes(status: 400, body: 'array[0][b] is missing, array[2][b] is missing')
       end
     end
 
@@ -1451,7 +1394,7 @@ describe Grape::Validations::ParamsScope do
     it 'includes the parameter within #declared(params)' do
       get '/test', a: true, b: true
 
-      expect(JSON.parse(last_response.body)).to eq('a' => 'true', 'b' => 'true')
+      expect(last_response.parse_json_body).to eq('a' => 'true', 'b' => 'true')
     end
 
     it 'returns a sensible error message within a nested context' do
@@ -1466,8 +1409,7 @@ describe Grape::Validations::ParamsScope do
       subject.get('/nested') { 'worked' }
 
       get '/nested', bar: { a: true }
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('bar[b] is missing')
+      expect(last_response).to have_attributes(status: 400, body: 'bar[b] is missing')
     end
 
     it 'includes the nested parameter within #declared(params)' do
@@ -1482,7 +1424,7 @@ describe Grape::Validations::ParamsScope do
       subject.get('/nested') { declared(params).to_json }
 
       get '/nested', bar: { a: true, b: 'yes' }
-      expect(JSON.parse(last_response.body)).to eq('bar' => { 'a' => 'true', 'b' => 'yes' })
+      expect(last_response.parse_json_body).to eq('bar' => { 'a' => 'true', 'b' => 'yes' })
     end
 
     it 'includes level 2 nested parameters outside the given within #declared(params)' do
@@ -1499,7 +1441,7 @@ describe Grape::Validations::ParamsScope do
       subject.get('/nested') { declared(params).to_json }
 
       get '/nested', bar: { a: true, c: { b: 'yes' } }
-      expect(JSON.parse(last_response.body)).to eq('bar' => { 'a' => 'true', 'c' => { 'b' => 'yes' } })
+      expect(last_response.parse_json_body).to eq('bar' => { 'a' => 'true', 'c' => { 'b' => 'yes' } })
     end
 
     context 'when the dependent parameter is not present #declared(params)' do
@@ -1518,12 +1460,12 @@ describe Grape::Validations::ParamsScope do
 
         it 'evaluate_given_false' do
           get '/evaluate_given_false', b: 'b'
-          expect(JSON.parse(last_response.body)).to eq('a' => nil, 'b' => 'b')
+          expect(last_response.parse_json_body).to eq('a' => nil, 'b' => 'b')
         end
 
         it 'evaluate_given_true' do
           get '/evaluate_given_true', b: 'b'
-          expect(JSON.parse(last_response.body)).to eq('a' => nil)
+          expect(last_response.parse_json_body).to eq('a' => nil)
         end
       end
 
@@ -1551,18 +1493,18 @@ describe Grape::Validations::ParamsScope do
 
         it 'evaluate_given_false' do
           get '/evaluate_given_false', a: 'x'
-          expect(JSON.parse(last_response.body)).to eq('a' => 'x', 'b' => { 'd' => nil }, 'e' => nil, 'f' => nil)
+          expect(last_response.parse_json_body).to eq('a' => 'x', 'b' => { 'd' => nil }, 'e' => nil, 'f' => nil)
 
           get '/evaluate_given_false', a: 'y'
-          expect(JSON.parse(last_response.body)).to eq('a' => 'y', 'b' => { 'd' => nil }, 'e' => nil, 'f' => nil)
+          expect(last_response.parse_json_body).to eq('a' => 'y', 'b' => { 'd' => nil }, 'e' => nil, 'f' => nil)
         end
 
         it 'evaluate_given_true' do
           get '/evaluate_given_true', a: 'x'
-          expect(JSON.parse(last_response.body)).to eq('a' => 'x', 'b' => { 'c' => nil }, 'e' => nil)
+          expect(last_response.parse_json_body).to eq('a' => 'x', 'b' => { 'c' => nil }, 'e' => nil)
 
           get '/evaluate_given_true', a: 'y'
-          expect(JSON.parse(last_response.body)).to eq('a' => 'y', 'b' => { 'd' => nil }, 'f' => nil)
+          expect(last_response.parse_json_body).to eq('a' => 'y', 'b' => { 'd' => nil }, 'f' => nil)
         end
       end
 
@@ -1600,30 +1542,30 @@ describe Grape::Validations::ParamsScope do
 
         it 'evaluate_given_false' do
           get '/evaluate_given_false', a: 'x'
-          expect(JSON.parse(last_response.body)).to eq('a' => 'x', 'b' => { 'd' => nil, 'f' => nil, 'e' => { 'i' => nil } })
+          expect(last_response.parse_json_body).to eq('a' => 'x', 'b' => { 'd' => nil, 'f' => nil, 'e' => { 'i' => nil } })
 
           get '/evaluate_given_false', a: 'x', b: { c: 'c' }
-          expect(JSON.parse(last_response.body)).to eq('a' => 'x', 'b' => { 'd' => nil, 'f' => nil, 'e' => { 'i' => nil } })
+          expect(last_response.parse_json_body).to eq('a' => 'x', 'b' => { 'd' => nil, 'f' => nil, 'e' => { 'i' => nil } })
 
           get '/evaluate_given_false', a: 'y'
-          expect(JSON.parse(last_response.body)).to eq('a' => 'y', 'b' => { 'd' => nil, 'f' => nil, 'e' => { 'i' => nil } })
+          expect(last_response.parse_json_body).to eq('a' => 'y', 'b' => { 'd' => nil, 'f' => nil, 'e' => { 'i' => nil } })
 
           get '/evaluate_given_false', a: 'y', b: { d: 'd' }
-          expect(JSON.parse(last_response.body)).to eq('a' => 'y', 'b' => { 'd' => 'd', 'f' => nil, 'e' => { 'i' => nil } })
+          expect(last_response.parse_json_body).to eq('a' => 'y', 'b' => { 'd' => 'd', 'f' => nil, 'e' => { 'i' => nil } })
         end
 
         it 'evaluate_given_true' do
           get '/evaluate_given_true', a: 'x'
-          expect(JSON.parse(last_response.body)).to eq('a' => 'x', 'b' => { 'c' => nil })
+          expect(last_response.parse_json_body).to eq('a' => 'x', 'b' => { 'c' => nil })
 
           get '/evaluate_given_true', a: 'x', b: { c: 'c' }
-          expect(JSON.parse(last_response.body)).to eq('a' => 'x', 'b' => { 'c' => 'c', 'g' => nil, 'e' => { 'h' => nil } })
+          expect(last_response.parse_json_body).to eq('a' => 'x', 'b' => { 'c' => 'c', 'g' => nil, 'e' => { 'h' => nil } })
 
           get '/evaluate_given_true', a: 'y'
-          expect(JSON.parse(last_response.body)).to eq('a' => 'y', 'b' => { 'd' => nil })
+          expect(last_response.parse_json_body).to eq('a' => 'y', 'b' => { 'd' => nil })
 
           get '/evaluate_given_true', a: 'y', b: { d: 'd' }
-          expect(JSON.parse(last_response.body)).to eq('a' => 'y', 'b' => { 'd' => 'd', 'f' => nil, 'e' => { 'i' => nil } })
+          expect(last_response.parse_json_body).to eq('a' => 'y', 'b' => { 'd' => 'd', 'f' => nil, 'e' => { 'i' => nil } })
         end
       end
 
@@ -1646,12 +1588,12 @@ describe Grape::Validations::ParamsScope do
 
         it 'evaluate_given_false' do
           post '/evaluate_given_false', { array: [{ b: 'b' }, { a: 'a', b: 'b' }] }.to_json, 'CONTENT_TYPE' => 'application/json'
-          expect(JSON.parse(last_response.body)).to eq('array' => [{ 'a' => nil, 'b' => 'b' }, { 'a' => 'a', 'b' => 'b' }])
+          expect(last_response.parse_json_body).to eq('array' => [{ 'a' => nil, 'b' => 'b' }, { 'a' => 'a', 'b' => 'b' }])
         end
 
         it 'evaluate_given_true' do
           post '/evaluate_given_true', { array: [{ b: 'b' }, { a: 'a', b: 'b' }] }.to_json, 'CONTENT_TYPE' => 'application/json'
-          expect(JSON.parse(last_response.body)).to eq('array' => [{ 'a' => nil }, { 'a' => 'a', 'b' => 'b' }])
+          expect(last_response.parse_json_body).to eq('array' => [{ 'a' => nil }, { 'a' => 'a', 'b' => 'b' }])
         end
       end
 
@@ -1675,24 +1617,24 @@ describe Grape::Validations::ParamsScope do
 
         it 'evaluate_given_false' do
           post '/evaluate_given_false', { a: 'a', b: 'b' }.to_json, 'CONTENT_TYPE' => 'application/json'
-          expect(JSON.parse(last_response.body)).to eq('a' => 'a', 'b' => 'b', 'c' => nil)
+          expect(last_response.parse_json_body).to eq('a' => 'a', 'b' => 'b', 'c' => nil)
 
           post '/evaluate_given_false', { c: 'c', b: 'b' }.to_json, 'CONTENT_TYPE' => 'application/json'
-          expect(JSON.parse(last_response.body)).to eq('a' => nil, 'b' => 'b', 'c' => 'c')
+          expect(last_response.parse_json_body).to eq('a' => nil, 'b' => 'b', 'c' => 'c')
 
           post '/evaluate_given_false', { a: 'a', c: 'c', b: 'b' }.to_json, 'CONTENT_TYPE' => 'application/json'
-          expect(JSON.parse(last_response.body)).to eq('a' => 'a', 'b' => 'b', 'c' => 'c')
+          expect(last_response.parse_json_body).to eq('a' => 'a', 'b' => 'b', 'c' => 'c')
         end
 
         it 'evaluate_given_true' do
           post '/evaluate_given_true', { a: 'a', b: 'b' }.to_json, 'CONTENT_TYPE' => 'application/json'
-          expect(JSON.parse(last_response.body)).to eq('a' => 'a', 'c' => nil)
+          expect(last_response.parse_json_body).to eq('a' => 'a', 'c' => nil)
 
           post '/evaluate_given_true', { c: 'c', b: 'b' }.to_json, 'CONTENT_TYPE' => 'application/json'
-          expect(JSON.parse(last_response.body)).to eq('a' => nil, 'c' => 'c')
+          expect(last_response.parse_json_body).to eq('a' => nil, 'c' => 'c')
 
           post '/evaluate_given_true', { a: 'a', c: 'c', b: 'b' }.to_json, 'CONTENT_TYPE' => 'application/json'
-          expect(JSON.parse(last_response.body)).to eq('a' => 'a', 'b' => 'b', 'c' => 'c')
+          expect(last_response.parse_json_body).to eq('a' => 'a', 'b' => 'b', 'c' => 'c')
         end
       end
 
@@ -1728,12 +1670,12 @@ describe Grape::Validations::ParamsScope do
 
         it 'evaluate_given_false' do
           post '/evaluate_given_false', evaluate_given_params.to_json, 'CONTENT_TYPE' => 'application/json'
-          expect(JSON.parse(last_response.body)).to eq('array' => [{ 'a' => 'a', 'b' => 'b', 'c' => nil }, { 'a' => nil, 'b' => 'b', 'c' => 'c' }, { 'a' => 'a', 'b' => 'b', 'c' => 'c' }])
+          expect(last_response.parse_json_body).to eq('array' => [{ 'a' => 'a', 'b' => 'b', 'c' => nil }, { 'a' => nil, 'b' => 'b', 'c' => 'c' }, { 'a' => 'a', 'b' => 'b', 'c' => 'c' }])
         end
 
         it 'evaluate_given_true' do
           post '/evaluate_given_true', evaluate_given_params.to_json, 'CONTENT_TYPE' => 'application/json'
-          expect(JSON.parse(last_response.body)).to eq('array' => [{ 'a' => 'a', 'c' => nil }, { 'a' => nil, 'c' => 'c' }, { 'a' => 'a', 'b' => 'b', 'c' => 'c' }])
+          expect(last_response.parse_json_body).to eq('array' => [{ 'a' => 'a', 'c' => nil }, { 'a' => nil, 'c' => 'c' }, { 'a' => 'a', 'b' => 'b', 'c' => 'c' }])
         end
       end
 
@@ -1792,7 +1734,7 @@ describe Grape::Validations::ParamsScope do
             }]
           }
           post '/evaluate_given_false', evaluate_given_params.to_json, 'CONTENT_TYPE' => 'application/json'
-          expect(JSON.parse(last_response.body)).to eq(expected_response_hash)
+          expect(last_response.parse_json_body).to eq(expected_response_hash)
         end
 
         it 'evaluate_given_true' do
@@ -1808,7 +1750,7 @@ describe Grape::Validations::ParamsScope do
             }]
           }
           post '/evaluate_given_true', evaluate_given_params.to_json, 'CONTENT_TYPE' => 'application/json'
-          expect(JSON.parse(last_response.body)).to eq(expected_response_hash)
+          expect(last_response.parse_json_body).to eq(expected_response_hash)
         end
       end
     end
@@ -1828,14 +1770,14 @@ describe Grape::Validations::ParamsScope do
     context 'when dependency meets' do
       it 'sets default value for dependent parameter' do
         get '/', a: 'a'
-        expect(last_response.body).to eq({ a: 'a', b: 'default' }.to_json)
+        expect(last_response.parse_json_body).to eq({ 'a' => 'a', 'b' => 'default' })
       end
     end
 
     context 'when dependency does not meet' do
       it 'does not set default value for dependent parameter' do
         get '/', a: 'b'
-        expect(last_response.body).to eq({ a: 'b' }.to_json)
+        expect(last_response.parse_json_body).to eq({ 'a' => 'b' })
       end
     end
   end
@@ -1855,8 +1797,7 @@ describe Grape::Validations::ParamsScope do
 
     it 'passes none Hash params' do
       get '/test', foos: ['']
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('ok')
+      expect(last_response).to have_attributes(status: 200, body: 'ok')
     end
   end
 
@@ -1935,8 +1876,7 @@ describe Grape::Validations::ParamsScope do
            { foos: [{ foo_type: 'a' }, { baz_type: 'c' }] }.to_json,
            'CONTENT_TYPE' => 'application/json'
 
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('foos[0][bar] is missing')
+      expect(last_response).to have_attributes(status: 400, body: 'foos[0][bar] is missing')
     end
   end
 
@@ -1975,8 +1915,7 @@ describe Grape::Validations::ParamsScope do
 
         it 'applies the validation when base param has the specific value' do
           get '/test', a: 'x'
-          expect(last_response.status).to eq(400)
-          expect(last_response.body).to include('b is missing')
+          expect(last_response).to have_attributes(status: 400, body: include('b is missing'))
 
           get '/test', a: 'x', b: true
           expect(last_response.status).to eq(200)
@@ -1987,7 +1926,7 @@ describe Grape::Validations::ParamsScope do
 
         it 'includes the parameter within #declared(params)' do
           get '/test', a: 'x', b: true
-          expect(JSON.parse(last_response.body)).to eq('a' => 'x', 'b' => 'true', 'c' => nil)
+          expect(last_response.parse_json_body).to eq('a' => 'x', 'b' => 'true', 'c' => nil)
         end
       end
     end
@@ -1996,8 +1935,7 @@ describe Grape::Validations::ParamsScope do
   it 'raises an error if the dependent parameter was never specified' do
     expect do
       subject.params do
-        given :c do
-        end
+        given :c
       end
     end.to raise_error(Grape::Exceptions::UnknownParameter)
   end
@@ -2014,8 +1952,7 @@ describe Grape::Validations::ParamsScope do
     subject.get('/nested') { 'worked' }
 
     get '/nested', bar: { a: 'x' }
-    expect(last_response.status).to eq(400)
-    expect(last_response.body).to eq('bar[b] is missing')
+    expect(last_response).to have_attributes(status: 400, body: 'bar[b] is missing')
   end
 
   it 'includes the nested parameter within #declared(params)' do
@@ -2030,7 +1967,7 @@ describe Grape::Validations::ParamsScope do
     subject.get('/nested') { declared(params).to_json }
 
     get '/nested', bar: { a: 'x', b: 'yes' }
-    expect(JSON.parse(last_response.body)).to eq('bar' => { 'a' => 'x', 'b' => 'yes' })
+    expect(last_response.parse_json_body).to eq('bar' => { 'a' => 'x', 'b' => 'yes' })
   end
 
   it 'includes level 2 nested parameters outside the given within #declared(params)' do
@@ -2047,7 +1984,7 @@ describe Grape::Validations::ParamsScope do
     subject.get('/nested') { declared(params).to_json }
 
     get '/nested', bar: { a: 'x', c: { b: 'yes' } }
-    expect(JSON.parse(last_response.body)).to eq('bar' => { 'a' => 'x', 'c' => { 'b' => 'yes' } })
+    expect(last_response.parse_json_body).to eq('bar' => { 'a' => 'x', 'c' => { 'b' => 'yes' } })
   end
 
   it 'includes deeply nested parameters within #declared(params)' do
@@ -2065,8 +2002,7 @@ describe Grape::Validations::ParamsScope do
     subject.get('/nested_deep') { declared(params).to_json }
 
     get '/nested_deep', arr1: [{ hash1: { arr2: [{ hash2: { something: 'value' } }] } }]
-    expect(last_response.status).to eq(200)
-    expect(JSON.parse(last_response.body)).to eq('arr1' => [{ 'hash1' => { 'arr2' => [{ 'hash2' => { 'something' => 'value' } }] } }])
+    expect(last_response).to have_attributes(status: 200, parse_json_body: { 'arr1' => [{ 'hash1' => { 'arr2' => [{ 'hash2' => { 'something' => 'value' } }] } }] })
   end
 
   context 'failing fast' do
@@ -2080,8 +2016,7 @@ describe Grape::Validations::ParamsScope do
         subject.get('/fail-fast') { declared(params).to_json }
 
         get '/fail-fast'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('one is missing, two is missing, three is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'one is missing, two is missing, three is missing')
       end
     end
 
@@ -2094,8 +2029,7 @@ describe Grape::Validations::ParamsScope do
         subject.get('/fail-fast') { declared(params).to_json }
 
         get '/fail-fast'
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('one is missing')
+        expect(last_response).to have_attributes(status: 400, body: 'one is missing')
       end
 
       it 'for a single param' do
@@ -2105,8 +2039,7 @@ describe Grape::Validations::ParamsScope do
         subject.get('/fail-fast') { declared(params).to_json }
 
         get '/fail-fast', one: ''
-        expect(last_response.status).to eq(400)
-        expect(last_response.body).to eq('one is empty')
+        expect(last_response).to have_attributes(status: 400, body: 'one is empty')
       end
     end
   end
@@ -2322,7 +2255,7 @@ describe Grape::Validations::ParamsScope do
           put '/nested', request_params.to_json, 'CONTENT_TYPE' => 'application/json'
 
           expect(last_response.status).to eq(200)
-          expect(JSON.parse(last_response.body, symbolize_names: true)).to eq(
+          expect(last_response.parse_json_body(symbolize_names: true)).to eq(
             first_level: {
               value: 10,
               second_level: [

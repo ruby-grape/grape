@@ -6,7 +6,7 @@ require 'ruby-gem-release/markdown/section'
 
 module GrapeRelease
   # The branches that release patches for an older minor version; see RELEASING.md.
-  STABLE_BRANCHES = %w[3-3-stable 4-0-stable 4-1-stable].freeze
+  STABLE_BRANCHES = %w[3-3-stable 4-0-stable 4-1-stable 4-2-stable 4-3-stable].freeze
 
   # Grape starts the next minor version after every release from master, patch releases
   # included, and the next patch version after a release from a stable branch.
@@ -33,10 +33,10 @@ module GrapeRelease
 
   def self.update_readme(workflow)
     readme = RubyGemRelease::Markdown::Section.new(path: 'README.md', heading: '## Stable Release')
-    workflow.after(:prepare_release) do |ctx|
+    workflow.after(:prepare) do |ctx|
       readme.replace!("You're reading the documentation for the stable release of Grape, #{ctx.release.version}.")
     end
-    workflow.after(:prepare_next) do |ctx|
+    workflow.after(:next) do |ctx|
       readme.replace!(
         "You're reading the documentation for the next release of Grape, which should be #{ctx.release.next_version}.\n" \
         "The current stable release is [#{ctx.release.version}](https://github.com/ruby-grape/grape/blob/v#{ctx.release.version}/README.md)."

@@ -31,13 +31,13 @@ A single static route used to be the whole benchmark. That shape is the one a ro
 ruby benchmark/version_throughput/run.rb
 
 # bench exactly these versions again, released ones included
-GRAPE_VERSIONS="3.3.5,master" ruby benchmark/version_throughput/run.rb
+GRAPE_VERSIONS="3.3.9,master" ruby benchmark/version_throughput/run.rb
 
 # route-shape subset
 GRAPE_SCENARIOS="static,parameterized" ruby benchmark/version_throughput/run.rb
 
 # different Ruby (e.g. one built with YJIT/ZJIT)
-RBENV_VERSION=4.0.7 ruby benchmark/version_throughput/run.rb
+RBENV_VERSION=4.1.0 ruby benchmark/version_throughput/run.rb
 
 # one shape against the working tree, without the orchestrator
 bundle exec ruby benchmark/version_throughput/bench.rb many_parameterized
@@ -51,11 +51,11 @@ A released gem's numbers don't change between runs, so `run.rb` keeps every pass
 
 `RESULTS.md` has one section per route shape. Each section's table has a row per version, listed oldest to newest so it reads as a timeline:
 
-| Version | No JIT (i/s) | μs/req | vs prev | vs 3.3.5 | YJIT (i/s) | μs/req | vs prev | vs 3.3.5 | YJIT speedup | ZJIT (i/s) | μs/req | vs prev | vs 3.3.5 | ZJIT speedup |
+| Version | No JIT (i/s) | μs/req | vs prev | vs 3.3.9 | YJIT (i/s) | μs/req | vs prev | vs 3.3.9 | YJIT speedup | ZJIT (i/s) | μs/req | vs prev | vs 3.3.9 | ZJIT speedup |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | … | … | … | … | … | … | … | … | … | … | … | … | … | … | … |
 
-The two delta columns per pass are the point of the report: `vs prev` is the release-over-release change, `vs <first>` the cumulative change since the oldest version in that table (the header names it — `vs 3.3.5` with the default list). A one-line summary under each table restates first → last for every pass.
+The two delta columns per pass are the point of the report: `vs prev` is the release-over-release change, `vs <first>` the cumulative change since the oldest version in that table (the header names it — `vs 3.3.9` with the default list). A one-line summary under each table restates first → last for every pass.
 
 After the route shapes, a **Configuration** table lists, setting by setting, the `Grape.config` value each Grape version ran with, as `bench.rb` recorded it on each pass. A setting a version doesn't have shows `—`, and a note below the table says what a version without `instrumentation` still pays for. A pass stored before the configuration was recorded contributes none.
 
@@ -75,27 +75,24 @@ A JIT's columns are only emitted if the running Ruby can actually run it: `run.r
 - **`master` vs released gems is not apples-to-apples for code paths that changed.** If a refactor moved code between files, both numbers still measure the same `app.rb` request — that's the point — but interpret deltas as "end-to-end request cost" rather than per-method.
 - **A JIT's speedup is measured against the No JIT pass on the same row.** Every pass shares the same Ruby binary; only the JIT flag differs. Ruby refuses to boot with both `--yjit` and `--zjit`, so each JIT gets its own pass rather than being stacked.
 - **Deltas are computed per pass, on i/s.** A version that failed to bench is skipped as a reference, so `vs prev` always points at the closest version that actually produced a number — an `error:` row never breaks the chain.
-- **Cumulative deltas compound the noise floor.** Read `vs 3.3.5` for the shape of the trend, not as a precise figure.
+- **Cumulative deltas compound the noise floor.** Read `vs 3.3.9` for the shape of the trend, not as a precise figure.
 
-## Why ZJIT trails YJIT
+## Why ZJIT now leads YJIT
 
-ZJIT comes out well ahead of the interpreter but well behind YJIT — roughly +20% against +86% on `master`, on the `static` shape. That gap is ZJIT's codegen, not the harness. Measured on Ruby 4.0.7; re-check before assuming it still holds, because the answer is expected to move as ZJIT matures.
+On Ruby 4.1.0, ZJIT comes out ahead of YJIT for every version and route shape: +179% against +117% over the interpreter on `master`, on the `static` shape. On Ruby 4.0.10 it was the other way round, +52% against +115%. YJIT gained about as much as the interpreter between the two Rubies, while ZJIT nearly doubled. Re-check this on a newer Ruby before assuming it still holds.
 
-What was ruled out:
+`--zjit-stats` shows what changed in ZJIT between the two. It says nothing about YJIT. Per request, on the same Grape and gems:
 
-- **Warmup.** Throughput is flat from a 2s to a 20s warmup in both JITs. Both trigger at 30 calls (`--yjit-call-threshold`, `--zjit-call-threshold`), which a 5s measure passes in the first millisecond.
-- **Compilation.** `compiled_iseq_count: 306` with `failed_iseq_count: 0` — ZJIT compiled the whole request path.
-- **Deoptimisation.** `guard_type_exit_ratio: 0.0%`, `guard_shape_exit_ratio: 2.7%`, ~4 side exits per request.
-- **Grape.** A small non-Grape JSON workload on the same Ruby shows the same ordering, just with narrower margins.
+| Counter | 4.0.10 | 4.1.0 |
+|---|---:|---:|
+| Dynamic sends, which go through the VM's own method dispatch | 21.1 | 1.1 |
+| Calls to Ruby methods inlined into their caller | 2.0 | 29.2 |
+| Calls from JIT code to C functions | 124 | 61 |
+| Side exits to the interpreter | 1.0 | 0.01 |
 
-What `--zjit-stats` does show is about 30 uninlined C method calls per request, and the list is the set YJIT emits inline codegen for:
+On 4.0.10, ZJIT dispatched `super`, `yield` and calls that pass a block dynamically, about 15 of the 21 per request. On 4.1.0 it compiles nearly all of them, and inlines small Ruby methods. Grape's request path, a stack of middleware, is full of such calls.
 
-```
-String#include?  Array#any?     Array#to_a   Array#include?
-Regexp#match     Kernel#dup     Hash#fetch   String#to_sym
-```
-
-Only ~36% of sends take an inlined cfunc path, and each uninlined one syncs interpreter state before the call — `vm_write_pc_count` and `vm_write_sp_count` both land near 167 per request. Grape's request path is dispatch-heavy and leans on exactly those core methods, so the gap shows up wider here than on C-bound code.
+What it still doesn't inline is about 22 C method calls per request, most often `Array#to_a`, `Kernel#dup`, `String#include?` and `Hash#[]`.
 
 Reproduce with a fixed call count rather than `Benchmark.ips`, so the counters are per-request:
 

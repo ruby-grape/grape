@@ -22,8 +22,7 @@ describe Grape::Validations::Validators::PresenceValidator do
 
     it 'does not validate for any params' do
       get '/bacons'
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('All the bacon'.to_json)
+      expect(last_response).to have_attributes(status: 200, parse_json_body: 'All the bacon')
     end
   end
 
@@ -41,8 +40,7 @@ describe Grape::Validations::Validators::PresenceValidator do
 
     it 'requires when missing' do
       get '/requires'
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('{"error":"email is required"}')
+      expect(last_response).to have_attributes(status: 400, body: '{"error":"email is required"}')
     end
 
     it 'requires when empty' do
@@ -52,8 +50,7 @@ describe Grape::Validations::Validators::PresenceValidator do
 
     it 'valid when set' do
       get '/requires', email: 'bob@example.com'
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('Hello'.to_json)
+      expect(last_response).to have_attributes(status: 200, parse_json_body: 'Hello')
     end
   end
 
@@ -70,16 +67,13 @@ describe Grape::Validations::Validators::PresenceValidator do
 
     it 'validates id' do
       post '/'
-      expect(last_response).to be_bad_request
-      expect(last_response.body).to eq('{"error":"id is missing"}')
+      expect(last_response).to have_attributes(status: 400, body: '{"error":"id is missing"}')
 
       post '/', { id: 'a56b' }.to_json, 'CONTENT_TYPE' => 'application/json'
-      expect(last_response.body).to eq('{"error":"id is invalid"}')
-      expect(last_response).to be_bad_request
+      expect(last_response).to have_attributes(status: 400, body: '{"error":"id is invalid"}')
 
       post '/', { id: 56 }.to_json, 'CONTENT_TYPE' => 'application/json'
-      expect(last_response.body).to eq('{"ret":56}')
-      expect(last_response).to be_created
+      expect(last_response).to have_attributes(status: 201, body: '{"ret":56}')
     end
   end
 
@@ -95,20 +89,17 @@ describe Grape::Validations::Validators::PresenceValidator do
 
     it 'requires when missing' do
       get '/'
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('{"error":"email is missing"}')
+      expect(last_response).to have_attributes(status: 400, body: '{"error":"email is missing"}')
     end
 
     it 'requires when empty' do
       get '/', email: ''
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('{"error":"email is empty, email is invalid"}')
+      expect(last_response).to have_attributes(status: 400, body: '{"error":"email is empty, email is invalid"}')
     end
 
     it 'valid when set' do
       get '/', email: 'bob@example.com'
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('Hello'.to_json)
+      expect(last_response).to have_attributes(status: 200, parse_json_body: 'Hello')
     end
   end
 
@@ -136,8 +127,7 @@ describe Grape::Validations::Validators::PresenceValidator do
       single_requires_error = last_response.body
 
       get '/multiple-requires'
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq(single_requires_error)
+      expect(last_response).to have_attributes(status: 400, body: eq(single_requires_error))
     end
   end
 
@@ -153,16 +143,13 @@ describe Grape::Validations::Validators::PresenceValidator do
 
     it 'validates name, company' do
       get '/'
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('{"error":"name is missing, company is missing"}')
+      expect(last_response).to have_attributes(status: 400, body: '{"error":"name is missing, company is missing"}')
 
       get '/', name: 'Bob'
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('{"error":"company is missing"}')
+      expect(last_response).to have_attributes(status: 400, body: '{"error":"company is missing"}')
 
       get '/', name: 'Bob', company: 'TestCorp'
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('Hello'.to_json)
+      expect(last_response).to have_attributes(status: 200, parse_json_body: 'Hello')
     end
   end
 
@@ -181,16 +168,13 @@ describe Grape::Validations::Validators::PresenceValidator do
 
     it 'validates nested parameters' do
       get '/nested'
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('{"error":"user is missing, user[first_name] is missing, user[last_name] is missing"}')
+      expect(last_response).to have_attributes(status: 400, body: '{"error":"user is missing, user[first_name] is missing, user[last_name] is missing"}')
 
       get '/nested', user: { first_name: 'Billy' }
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('{"error":"user[last_name] is missing"}')
+      expect(last_response).to have_attributes(status: 400, body: '{"error":"user[last_name] is missing"}')
 
       get '/nested', user: { first_name: 'Billy', last_name: 'Bob' }
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('Nested'.to_json)
+      expect(last_response).to have_attributes(status: 200, parse_json_body: 'Nested')
     end
   end
 
@@ -214,32 +198,28 @@ describe Grape::Validations::Validators::PresenceValidator do
 
     it 'validates triple nested parameters' do
       get '/nested_triple'
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to include '{"error":"admin is missing'
+      expect(last_response).to have_attributes(status: 400, body: include('{"error":"admin is missing'))
 
       get '/nested_triple', user: { first_name: 'Billy' }
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to include '{"error":"admin is missing'
+      expect(last_response).to have_attributes(status: 400, body: include('{"error":"admin is missing'))
 
       get '/nested_triple', admin: { super: { first_name: 'Billy' } }
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('{"error":"admin[admin_name] is missing, admin[super][user] is missing, admin[super][user][first_name] is missing, admin[super][user][last_name] is missing"}')
+      expect(last_response).to have_attributes(
+        status: 400,
+        body: '{"error":"admin[admin_name] is missing, admin[super][user] is missing, admin[super][user][first_name] is missing, admin[super][user][last_name] is missing"}'
+      )
 
       get '/nested_triple', super: { user: { first_name: 'Billy', last_name: 'Bob' } }
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to include '{"error":"admin is missing'
+      expect(last_response).to have_attributes(status: 400, body: include('{"error":"admin is missing'))
 
       get '/nested_triple', admin: { super: { user: { first_name: 'Billy' } } }
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('{"error":"admin[admin_name] is missing, admin[super][user][last_name] is missing"}')
+      expect(last_response).to have_attributes(status: 400, body: '{"error":"admin[admin_name] is missing, admin[super][user][last_name] is missing"}')
 
       get '/nested_triple', admin: { admin_name: 'admin', super: { user: { first_name: 'Billy' } } }
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('{"error":"admin[super][user][last_name] is missing"}')
+      expect(last_response).to have_attributes(status: 400, body: '{"error":"admin[super][user][last_name] is missing"}')
 
       get '/nested_triple', admin: { admin_name: 'admin', super: { user: { first_name: 'Billy', last_name: 'Bob' } } }
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('Nested triple'.to_json)
+      expect(last_response).to have_attributes(status: 200, parse_json_body: 'Nested triple')
     end
   end
 
@@ -264,22 +244,18 @@ describe Grape::Validations::Validators::PresenceValidator do
 
     it 'works with required' do
       get '/required'
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('{"error":"name is missing"}')
+      expect(last_response).to have_attributes(status: 400, body: '{"error":"name is missing"}')
 
       get '/required', name: 'Bob'
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('Hello required'.to_json)
+      expect(last_response).to have_attributes(status: 200, parse_json_body: 'Hello required')
     end
 
     it 'works with optional' do
       get '/optional'
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('Hello optional'.to_json)
+      expect(last_response).to have_attributes(status: 200, parse_json_body: 'Hello optional')
 
       get '/optional', name: 'Bob'
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('Hello optional'.to_json)
+      expect(last_response).to have_attributes(status: 200, parse_json_body: 'Hello optional')
     end
   end
 
@@ -302,8 +278,7 @@ describe Grape::Validations::Validators::PresenceValidator do
 
       get 'custom'
 
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('{"error":"custom is missing"}')
+      expect(last_response).to have_attributes(status: 400, body: '{"error":"custom is missing"}')
 
       get 'custom', custom: 'filled'
 

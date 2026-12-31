@@ -34,8 +34,7 @@ describe Grape::API do
       it 'is rescued by the rescue_from :all handler of the mounted API' do
         get '/'
 
-        expect(last_response.status).to eq(404)
-        expect(last_response.body).to eq({ type: 'all' }.to_json)
+        expect(last_response).to have_attributes(status: 404, parse_json_body: { 'type' => 'all' })
       end
     end
 
@@ -70,8 +69,7 @@ describe Grape::API do
       it 'is rescued by the rescue_from :all handler of the mounted API' do
         get '/'
 
-        expect(last_response.status).to eq(404)
-        expect(last_response.body).to eq({ type: 'all' }.to_json)
+        expect(last_response).to have_attributes(status: 404, parse_json_body: { 'type' => 'all' })
       end
     end
   end
@@ -104,8 +102,7 @@ describe Grape::API do
       it 'is able to access the variables defined in the before helper' do
         get '/'
 
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq({ count: 1 }.to_json)
+        expect(last_response).to have_attributes(status: 200, parse_json_body: { 'count' => 1 })
       end
     end
 
@@ -136,8 +133,7 @@ describe Grape::API do
       it 'is able to access the variables defined in the before helper' do
         get '/'
 
-        expect(last_response.status).to eq(200)
-        expect(last_response.body).to eq({ count: 1 }.to_json)
+        expect(last_response).to have_attributes(status: 200, parse_json_body: { 'count' => 1 })
       end
     end
   end
@@ -170,8 +166,7 @@ describe Grape::API do
       it 'is able to access the variables defined in the after helper' do
         get '/'
 
-        expect(last_response.status).to eq(500)
-        expect(last_response.body).to eq({ type: 'after' }.to_json)
+        expect(last_response).to have_attributes(status: 500, parse_json_body: { 'type' => 'after' })
       end
     end
 
@@ -202,8 +197,7 @@ describe Grape::API do
       it 'is able to access the variables defined in the after helper' do
         get '/'
 
-        expect(last_response.status).to eq(500)
-        expect(last_response.body).to eq({ type: 'after' }.to_json)
+        expect(last_response).to have_attributes(status: 500, parse_json_body: { 'type' => 'after' })
       end
     end
   end

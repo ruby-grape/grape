@@ -578,8 +578,7 @@ describe Grape::Validations::Validators::AllowBlankValidator do
 
         it 'refuses a blank value in an existing group' do
           get '/custom_message/disallow_blank_required_param_in_an_optional_group', user: { name: '' }
-          expect(last_response.status).to eq(400)
-          expect(last_response.body).to eq('{"error":"user[name] has no value"}')
+          expect(last_response).to have_attributes(status: 400, body: '{"error":"user[name] has no value"}')
         end
       end
 
@@ -630,8 +629,7 @@ describe Grape::Validations::Validators::AllowBlankValidator do
 
         it 'refuses a blank existing value in an existing scope' do
           get '/custom_message/disallow_blank_optional_param_in_an_optional_group', user: { age: '29', name: '' }
-          expect(last_response.status).to eq(400)
-          expect(last_response.body).to eq('{"error":"user[name] has no value"}')
+          expect(last_response).to have_attributes(status: 400, body: '{"error":"user[name] has no value"}')
         end
       end
     end
@@ -653,8 +651,7 @@ describe Grape::Validations::Validators::AllowBlankValidator do
 
         it 'refuses a blank value in a required existing group' do
           get '/custom_message/disallow_blank_required_param_in_a_required_group', user: { name: '' }
-          expect(last_response.status).to eq(400)
-          expect(last_response.body).to eq('{"error":"user[name] has no value"}')
+          expect(last_response).to have_attributes(status: 400, body: '{"error":"user[name] has no value"}')
         end
       end
 
@@ -674,8 +671,7 @@ describe Grape::Validations::Validators::AllowBlankValidator do
 
         it 'refuses a string value in a required hash group' do
           get '/custom_message/disallow_string_value_in_a_required_hash_group', user: ''
-          expect(last_response.status).to eq(400)
-          expect(last_response.body).to eq('{"error":"user is invalid, user[name] is missing"}')
+          expect(last_response).to have_attributes(status: 400, body: '{"error":"user is invalid, user[name] is missing"}')
         end
       end
 
@@ -700,8 +696,7 @@ describe Grape::Validations::Validators::AllowBlankValidator do
 
         it 'refuses a blank existing value in an existing scope' do
           get '/custom_message/disallow_blank_optional_param_in_a_required_group', user: { age: '29', name: '' }
-          expect(last_response.status).to eq(400)
-          expect(last_response.body).to eq('{"error":"user[name] has no value"}')
+          expect(last_response).to have_attributes(status: 400, body: '{"error":"user[name] has no value"}')
         end
       end
 
@@ -721,8 +716,7 @@ describe Grape::Validations::Validators::AllowBlankValidator do
 
         it 'refuses a string value in an optional hash group' do
           get '/custom_message/disallow_string_value_in_an_optional_hash_group', user: ''
-          expect(last_response.status).to eq(400)
-          expect(last_response.body).to eq('{"error":"user is invalid"}')
+          expect(last_response).to have_attributes(status: 400, body: '{"error":"user is invalid"}')
         end
       end
     end

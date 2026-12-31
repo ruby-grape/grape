@@ -11,8 +11,8 @@ Grape is a REST-like API framework for Ruby. It's designed to run on Rack or com
 
 ## Stable Release
 
-You're reading the documentation for the next release of Grape, which should be 4.3.0.
-The current stable release is [4.2.1](https://github.com/ruby-grape/grape/blob/v4.2.1/README.md).
+You're reading the documentation for the next release of Grape, which should be 4.4.0.
+The current stable release is [4.3.1](https://github.com/ruby-grape/grape/blob/v4.3.1/README.md).
 
 ## Project Resources
 
@@ -558,10 +558,11 @@ Using this versioning strategy, clients should pass the desired version in the U
 version 'v1', using: :header, vendor: 'twitter'
 ```
 
-Currently, Grape only supports versioned media types in the following format:
+Grape supports versioned media types in the following formats, with a `-` or a `.` between the vendor and the version:
 
 ```
 vnd.vendor-and-or-resource-v1234+format
+vnd.vendor-and-or-resource.v1234+format
 ```
 
 For example, an API using vendor `foo` and version `v1` can accept `application/vnd.foo-v1+hal+json` by declaring the compound media type, its formatter and the response format.
@@ -572,7 +573,9 @@ formatter :hal, Grape::Formatter::Json
 format :hal
 ```
 
-Basically all tokens between the final `-` and the first `+` will be interpreted as the version.
+Everything between the vendor and the first `+` is read as the version, so a version may hold a `-` or a `.` of its own, as in `application/vnd.foo-2024-06-20+json`.
+
+The `format` is one of Grape's default formats or one the API declares, such as `csv` once it declares `content_type :csv, 'text/csv'`. The version is read either way, even when the API doesn't serve that format. No version is read from any other suffix.
 
 Using this versioning strategy, clients should pass the desired version in the HTTP `Accept` header.
 
@@ -690,7 +693,7 @@ end
 Use `Grape.configure` to set up global settings at load time.
 Currently the configurable settings are:
 
-* `param_builder`: Sets the [Parameter Builder](#parameters), defaults to `:hash_with_indifferent_access`.
+* `param_builder`: Sets the [Parameter Builder](#params-class), defaults to `:hash_with_indifferent_access`. `:hash` is faster, see [Faster Params with `:hash`](#faster-params-with-hash).
 * `lint`: Checks every response against Rack's specification, defaults to `false`. See [Linting](#linting).
 * `warn_on_helper_overrides`: Warns when a helper method masks a `Grape::Endpoint` instance method, defaults to `false`.
 * `raise_rendering_errors`: Lets an error response that cannot be rendered propagate out of the middleware stack instead of being answered with a failsafe `500`, defaults to `false`. See [When the error response itself cannot be rendered](#when-the-error-response-itself-cannot-be-rendered).
@@ -727,7 +730,7 @@ end
 
 `configuration` reads these values inside the API, like [mount configuration](#mount-configuration). The API served directly reads them, and so does each mount and each subclass. A subclass's own values replace its superclass's. A mount's `with:` values replace both.
 
-The next request reads a value written later. Such a write is not free once the API has served a request: the next request builds and compiles the API again, with every API that mounts it, and the first requests to other APIs wait for it. Configure at boot, before the API is mounted or served.
+The next request reads a value written later. Such a write is not free once the API has served a request: the next request builds and compiles the API again, with every API that mounts it, and the first requests to other APIs wait for it. Configure at boot, before the API is mounted or served. A class that inherits `Grape::API::Instance` keeps an API as it was when it mounted it, so a write to the API after that mount raises `Grape::Exceptions::ConfigureAfterInstanceMount`.
 
 A `with:` key read from the mounting API's configuration in its class body, as in `mount Admin, with: { secure: configuration[:secure] }`, is passed only when the mounting API holds it. When it does not, the value set with `Admin.configure` stays. Inside a `mounted`, `given` or `namespace` block, `configuration` is a Hash and an absent key is passed as `nil`: write `mounted { mount Admin, with: configuration.slice(:secure) }` there.
 
@@ -783,7 +786,7 @@ Route string parameters will have precedence.
 
 ### Params Class
 
-By default parameters are available as `ActiveSupport::HashWithIndifferentAccess`. This can be changed to, for example, Ruby `Hash` or `Hashie::Mash` for the entire API.
+By default parameters are available as `ActiveSupport::HashWithIndifferentAccess`, which answers `params[:color]` and `params['color']` alike. This can be changed to, for example, Ruby `Hash` or `Hashie::Mash` for the entire API.
 
 ```ruby
 class API < Grape::API
@@ -807,10 +810,34 @@ params do
 end
 ```
 
-In the example above, `params["color"]` will return `nil` since `params` is a plain `Hash`.
-
 Available parameter builders are `:hash`, `:hash_with_indifferent_access`, and `:hashie_mash`.
 See [params_builder](lib/grape/params_builder).
+
+#### Faster Params with `:hash`
+
+`:hash` builds a plain `Hash` with Symbol keys, which Grape reads faster than a `HashWithIndifferentAccess`. Validations, coercion and `declared` all read params by key, so the gain grows with the number of params a request carries. On Ruby 4.0 with YJIT, a request with four query params was answered about 7% faster and a JSON body of 20 or 200 objects about 25% faster. Without YJIT, the gains were 11% and 30%. That is a few microseconds per request, more on large bodies, so it matters most to an API whose requests do little else. To use it for every API, set `param_builder` in the [Configuration](#configuration).
+
+Keys are then Symbols only, and a String key finds nothing, without raising:
+
+* `params['color']`, `params.dig(:address, 'city')` and `declared(params)['color']` return `nil`, `params.key?('color')` returns `false`, and `params.slice('color')` returns `{}`. Only `params.fetch('color')` raises, a `KeyError`.
+* `params['color'] = 'red'` adds a String key next to `:color` instead of replacing it.
+* `params.keys` yields Symbols, and `params`, its nested Hashes and `declared(params)` are plain `Hash`es.
+
+To find such reads in an existing API, set `Grape.config.param_builder = :hash` in your test setup and run your suite. An API that calls `build_with` keeps its own builder.
+
+Symbol keys also go straight into keyword arguments:
+
+```ruby
+params do
+  build_with :hash
+  requires :name, type: String
+  optional :page, type: Integer, default: 1
+end
+get do
+  # With HashWithIndifferentAccess, the keys are Strings and this raises ArgumentError.
+  UserSearch.call(**declared(params))
+end
+```
 
 ### Declared
 
@@ -923,7 +950,7 @@ curl -X POST -H "Content-Type: application/json" localhost:9292/users/signup -d 
 }
 ````
 
-The returned hash is an `ActiveSupport::HashWithIndifferentAccess`.
+The returned hash is of the [params class](#params-class), an `ActiveSupport::HashWithIndifferentAccess` by default.
 
 The `#declared` method is not available to `before` filters, as those are evaluated prior to parameter coercion: it raises `Grape::DSL::Declared::MethodNotYetAvailable`. A `before_validation` filter runs prior to coercion too, and `declared` there still answers, with the params as the request sent them: not coerced, and without their defaults. That is deprecated, and raises as in a `before` filter from Grape 5.0. Call `declared` in an `after_validation` filter or in the endpoint.
 
@@ -1321,6 +1348,7 @@ The following are all valid types, supported out of the box by Grape:
 * Symbol
 * Rack::Multipart::UploadedFile (alias `File`)
 * JSON
+* Grape::API::RelativePath (see [Relative Path Parameters](#relative-path-parameters))
 
 ### Custom Types and Coercions
 
@@ -1352,6 +1380,8 @@ get '/stuff' do
 end
 ```
 
+A message given with the type, as in `type: { value: Color, message: 'is not a color' }`, takes precedence over the one the `InvalidValue` carries.
+
 Alternatively, a custom coercion method may be supplied for any type of parameter using `coerce_with`. Any class or object may be given that implements a `parse` or `call` method, in that order of precedence. The method must accept a single string parameter, and the return value must match the given `type`.
 
 ```ruby
@@ -1376,7 +1406,7 @@ params do
 end
 ```
 
-Grape will assert that coerced values match the given `type`, and will reject the request if they do not. To override this behaviour, custom types may implement a `parsed?` method that should accept a single argument and return `true` if the value passes type validation.
+Grape will assert that coerced values match the given `type`, and will reject the request if they do not. To override this behaviour, custom types may implement a `parsed?` method that should accept a single argument and return `true` if the value passes type validation. It also checks each item that `coerce_with` returns for an array or set of the type, and what `values` and `except_values` list.
 
 ```ruby
 class SecureUri
@@ -1412,6 +1442,35 @@ end
 ```
 
 Grape closes and deletes the tempfiles of an upload once the response is closed, or once an exception escapes the API, as Rails does. To keep an uploaded file, copy or move it before the response is closed.
+
+### Relative Path Parameters
+
+A parameter that names a file under a directory of the API's choosing can be declared with `type: Grape::API::RelativePath`, so that joining it onto that directory cannot reach outside it.
+
+```ruby
+params do
+  requires :filename, type: Grape::API::RelativePath
+end
+get :download do
+  File.read(File.join(UPLOADS_DIR, params[:filename]))
+end
+```
+
+`GET /download?filename=docs/report.pdf` reads that file under `UPLOADS_DIR`. In the path of a route, as in `get 'uploads/:filename'`, a name with a dot or a slash needs a requirement that admits them (see [Dots in a path segment](#dots-in-a-path-segment)).
+
+It rejects a path that:
+
+* is absolute: it starts with `/`, `\`, a drive letter or the scheme of a URL, as in `/etc/passwd`, `C:/Windows` or `https://example.com`;
+* starts with `~`, which `File.expand_path` reads as a home directory;
+* has a `.` or `..` segment, as in `../secrets` or `a/./b`;
+* holds a control character, such as a newline or a NUL byte;
+* holds bytes that are not UTF-8.
+
+A backslash counts as a separator as well as a slash, so `..\secrets` is rejected too. A parameter is percent-decoded once on its way in, and a service it is handed on to can decode it again: the path is checked as it reads after up to five more decodings, so `%2e%2e%2fsecrets` is rejected like `../secrets`, and so is a path still encoded after that. A path that passes reaches the endpoint as it was sent, a String.
+
+`Array[Grape::API::RelativePath]` and `Set[Grape::API::RelativePath]` check each element. A value that is not a String, such as a Hash in a JSON body, is rejected. `null` and an empty String pass: use `allow_blank: false` to reject those. With `coerce_with`, the path is checked as that method returns it.
+
+The type reads the path as text. It does not look at the file system, so a symbolic link inside the directory can still lead outside it. Nor is the path ready to go in a URL, where `?`, `#` and `:` have a meaning of their own: percent-encode each of its segments first. And it accepts any other name, whether it holds an invisible or right-to-left character or means something else to Windows, as `CON` and `report.pdf::$DATA` do.
 
 ### First-Class `JSON` Types
 
@@ -1686,7 +1745,7 @@ params do
 end
 ```
 
-Endless ranges are also supported, but they require that the type be provided.
+Endless and beginless ranges are also supported.
 
 ```ruby
 params do
@@ -1695,12 +1754,21 @@ params do
 end
 ```
 
-Note that *both* range endpoints have to be a `#kind_of?` your `:type` option (if you don't supply the `:type` option, it will be guessed to be equal to the class of the range's first endpoint). So the following is invalid:
+Note that *both* range endpoints have to be a `#kind_of?` your `:type` option. So the following is invalid:
 
 ```ruby
 params do
-  requires :invalid1, type: Float, values: 0..10 # 0.kind_of?(Float) => false
-  optional :invalid2, values: 0..10.0 # 10.0.kind_of?(0.class) => false
+  requires :invalid, type: Float, values: 0..10 # 0.kind_of?(Float) => false
+end
+```
+
+Without a `:type`, a parameter is coerced to the class its `:values` and `:except_values` share, so that a query string or form value matches them as it would with that `:type`. The class can be Integer, Float, BigDecimal, Date, DateTime, Time or Symbol, or Boolean for `true` and `false`. A bare `type: Array` is coerced to an Array of that class. Values that are Strings, of mixed classes, or given by a Proc leave the parameter as it is: give those a `:type`.
+
+```ruby
+params do
+  optional :threshold, values: 1..1_000_000  # as type: Integer
+  optional :sort, values: %i[asc desc]       # as type: Symbol
+  optional :ids, type: Array, values: 1..100 # as type: Array[Integer]
 end
 ```
 
@@ -1762,7 +1830,7 @@ With `requires`, blank values are already rejected: `requires` enforces presence
 
 Parameters can be restricted from having a specific set of values with the `:except_values` option.
 
-The `except_values` validator behaves similarly to the `values` validator in that it accepts either an Array, a Range (including open/beginless/endless ranges), or a Proc.  Unlike the `values` validator, however, `except_values` only accepts Procs with arity zero.
+The `except_values` validator behaves similarly to the `values` validator in that it accepts either an Array, a Range (including open/beginless/endless ranges), or a Proc.  Unlike the `values` validator, however, `except_values` only accepts Procs with arity zero. Without a `:type`, a parameter is coerced to the class of its `:except_values`, as with [`:values`](#values), so `?port=0` is rejected by `except_values: [0]`.
 
 ```ruby
 params do
@@ -1857,6 +1925,24 @@ end
 ```
 
 Note that using `:default` with `mutually_exclusive` will cause multiple parameters to always have a default value and raise a `Grape::Exceptions::Validation` mutually exclusive exception.
+
+#### Choosing between parameter groups
+
+Pass an array to `exactly_one_of` or `mutually_exclusive` to count several parameters as one choice. Supply at least two distinct choices. For example, a request can specify a single date or a complete date range.
+
+```ruby
+params do
+  optional :date, type: Date
+  optional :start_date, :end_date, type: Date
+  exactly_one_of :date, %i[start_date end_date]
+end
+```
+
+Both `?date=2024-03-11` and `?start_date=2024-03-11&end_date=2024-03-12` are valid. Sending just one end of the range or combining a range with `date` returns a validation error.
+
+Use `mutually_exclusive :date, %i[start_date end_date]` to also allow requests that omit all three parameters. The fields stay in the same scope, including when declared in a reusable `params` block.
+
+For a custom error on a partial group, pass `message: { all_or_none: 'supply both dates' }`. Missing and conflicting choices use the `exactly_one` and `mutual_exclusion` keys.
 
 #### `at_least_one_of`
 
@@ -2556,7 +2642,7 @@ route_param :name, requirements: /.+/ do
 end
 ```
 
-Such a regexp claims the extension as well, so `GET /a.b.json` hands the endpoint `"a.b.json"`. The response format is still read off the end of the path, though, whatever the route captured: with no `format` of its own, the API above answers `GET /a.b.json` in JSON, and `GET /a.b.xml` with a `500`, since the XML formatter cannot render a String. Declaring `format` settles the response format whatever the extension. A narrower constraint leaves the suffix alone: `get ':n', requirements: { n: Float }` matches `/4.2` and still reads `.json` as the format.
+Such a regexp claims the extension as well, so `GET /a.b.json` hands the endpoint `"a.b.json"`. The response format is still read off the end of the path, though, whatever the route captured: with no `format` of its own, the API above answers `GET /a.b.json` in JSON, and `GET /a.b.xml` in the default format, since the XML formatter cannot render a String. Declaring `format` settles the response format whatever the extension. A narrower constraint leaves the suffix alone: `get ':n', requirements: { n: Float }` matches `/4.2` and still reads `.json` as the format.
 
 ### The QUERY Method
 
@@ -3495,7 +3581,7 @@ For similar to Rails request logging try the [grape_logging](https://github.com/
 
 ## API Formats
 
-Your API can declare which content-types to support by using `content_type`. If you do not specify any, Grape will support _XML_, _JSON_, _BINARY_, and _TXT_ content-types. The default format is `:txt`; you can change this with `default_format`. Essentially, the two APIs below are equivalent.
+Your API can declare which content-types to support by using `content_type`. If you do not specify any, Grape will support _XML_, _JSON_, _BINARY_, and _TXT_ content-types, XML only when the `builder` gem is installed (see [JSON and XML Processors](#json-and-xml-processors)). The default format is `:txt`; you can change this with `default_format`. Essentially, the two APIs below are equivalent.
 
 ```ruby
 class Twitter::API < Grape::API
@@ -3648,7 +3734,7 @@ end
 Built-in formatters are the following.
 
 * `:json`: use object's `to_json` when available, otherwise call `MultiJson.dump`
-* `:xml`: use object's `to_xml` when available, usually via `MultiXml`
+* `:xml`: use object's `to_xml` when available, which ActiveSupport gives a Hash and an Array and renders with the `builder` gem, see [JSON and XML Processors](#json-and-xml-processors)
 * `:txt`: use object's `to_txt` when available, otherwise `to_s`
 * `:serializable_hash`: use object's `serializable_hash` when available, otherwise fallback to `:json`
 * `:binary`: data will be returned "as is"
@@ -3846,6 +3932,18 @@ You can disable parsing for a content-type with `nil`. For example, `parser :jso
 ## JSON and XML Processors
 
 Grape uses `JSON` and `ActiveSupport::XmlMini` for JSON and XML parsing by default. It also detects and supports [multi_json](https://github.com/intridea/multi_json) and [multi_xml](https://github.com/sferik/multi_xml). Adding those gems to your Gemfile and requiring them will enable them and allow you to swap the JSON and XML back-ends.
+
+XML needs gems that neither Grape nor ActiveSupport depends on, so an application that serves XML adds them to its Gemfile:
+
+* [builder](https://github.com/rails/builder) renders XML. The `:xml` formatter calls `to_xml`, which ActiveSupport builds with it. A Rails application already has it.
+* [rexml](https://github.com/ruby/rexml) parses an XML request body through `ActiveSupport::XmlMini`. Ruby installs it as a bundled gem, which Bundler only loads when the Gemfile names it. With `multi_xml`, install one of the parsers it supports instead.
+
+```ruby
+gem 'builder'
+gem 'rexml'
+```
+
+Without `builder`, an API that declares no content types does not offer XML: a request that asks for XML, as a browser's `Accept` header does, is answered in another format, and an XML body is answered with a `415`. An API that declares XML with `format :xml`, `content_type :xml` or `default_format :xml` raises `Grape::Exceptions::MissingXmlBuilder` when it compiles, unless it renders XML with a formatter of its own. Without an XML parser, an XML body is answered with a `415`.
 
 ## RESTful Model Representations
 

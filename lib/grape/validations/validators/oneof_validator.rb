@@ -24,7 +24,9 @@ module Grape
 
           winning_candidate = nil
           @variants.each do |variant_validators|
-            candidate = copy_containers(value)
+            # Validators write into Hashes and Arrays, so a failed variant
+            # must not share them with the next one.
+            candidate = Grape::Util::DeepCopyContainers.call(value)
             if variant_matches?(variant_validators, candidate)
               winning_candidate = candidate
               break
@@ -37,17 +39,6 @@ module Grape
         end
 
         private
-
-        # Validators write into Hashes and Arrays, so a failed variant must not
-        # share them with the next one. The leaves stay shared: +deep_dup+ reaches
-        # a Tempfile by delegation and returns the File it wraps, which
-        # Types::File then rejects.
-        def copy_containers(value)
-          return value.map { |element| copy_containers(element) } if value.is_a?(Array)
-          return value unless value.is_a?(Hash)
-
-          value.dup.transform_values! { |element| copy_containers(element) }
-        end
 
         def variant_matches?(variant_validators, candidate)
           variant_validators.each { |v| v.validate!(candidate) }

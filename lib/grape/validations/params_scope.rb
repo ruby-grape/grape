@@ -40,7 +40,7 @@ module Grape
       # There are a number of documentation options on entities that don't have
       # corresponding validators. Since there is nowhere that enumerates them all,
       # we maintain a list of them here and skip looking up validators for them.
-      RESERVED_DOCUMENTATION_KEYWORDS = %i[as required param_type is_array format example].freeze
+      RESERVED_DOCUMENTATION_KEYWORDS = %i[as required param_type is_array format example read_only write_only].freeze
 
       SPECIAL_JSON = [JSON, [JSON].freeze].freeze
 
@@ -594,7 +594,7 @@ module Grape
         raise ArgumentError, 'oneof: must be a non-empty Array of blocks' if !variants.is_a?(Array) || variants.empty?
         raise ArgumentError, 'oneof: each variant must be a Proc' unless variants.all?(Proc)
 
-        variants.map { |block| OneofCollector.collect(block) }
+        variants.map { |block| OneofCollector.collect(block, @api.configuration) }
       end
 
       def validate(type, options, attrs, required, opts)

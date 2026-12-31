@@ -84,6 +84,18 @@ RSpec.describe Grape::Util::MediaType do
           .to eq(described_class.parse('application/vnd.other-2024-06-20+json'))
       end
     end
+
+    context 'when a dot could end the vendor or the version' do
+      it 'keeps the dot in the vendor without one to parse for' do
+        media_type = described_class.parse('application/vnd.mycompany.resource+json')
+        expect([media_type.vendor, media_type.version]).to eq(['mycompany.resource', nil])
+      end
+
+      it 'reads the version after it when parsed for the vendor' do
+        media_type = described_class.parse('application/vnd.acme.v1+json', vendor_pattern: described_class.vendor_pattern('acme'))
+        expect([media_type.vendor, media_type.version, media_type.format]).to eq(%w[acme v1 json])
+      end
+    end
   end
 
   describe '.match?' do
@@ -133,15 +145,26 @@ RSpec.describe Grape::Util::MediaType do
       it_behaves_like 'MediaType'
     end
 
-    context 'when header is not blank' do
-      let(:header) { [type, subtype].join('/') }
-      let(:type) { 'text' }
-      let(:subtype) { 'html' }
+    context 'with a single type in another case' do
+      let(:header) { 'TEXT/HTML'.b }
 
-      it 'calls Rack::Utils.best_q_match' do
-        allow(Rack::Utils).to receive(:best_q_match).and_call_original
-        expect(media_type).to eq(described_class.new(type:, subtype:))
+      it { is_expected.to eq(described_class.parse('text/html')) }
+
+      it 'keeps the registered encoding when Rack supplies a binary header' do
+        expect(media_type.subtype.encoding).to eq(Encoding::UTF_8)
       end
+    end
+
+    context 'with an unavailable subtype' do
+      let(:header) { 'text/plain' }
+
+      it { is_expected.to be_nil }
+    end
+
+    context 'with a wildcard and a lower quality exact type' do
+      let(:header) { 'text/*, application/json;q=0.1' }
+
+      it { is_expected.to eq(described_class.parse('text/html')) }
     end
   end
 

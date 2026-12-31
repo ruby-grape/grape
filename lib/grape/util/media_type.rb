@@ -7,7 +7,8 @@ module Grape
 
       FORMAT_PATTERN = /[a-z0-9*.-]+(?:\+[a-z0-9*.-]+)*/
       VALID_FORMAT = /\A#{FORMAT_PATTERN}\z/
-      private_constant :FORMAT_PATTERN, :VALID_FORMAT
+      EXACT_MEDIA_TYPE = %r{\A[\w.+-]+/[\w.+-]+\z}
+      private_constant :FORMAT_PATTERN, :VALID_FORMAT, :EXACT_MEDIA_TYPE
 
       # based on the HTTP Accept header with the pattern:
       # application/vnd.:vendor-:version+:format
@@ -20,8 +21,10 @@ module Grape
       # The pattern above cannot tell where a vendor ends and a version begins
       # when either holds a hyphen, so it keeps hyphens out of the version: a
       # dated version such as +2024-06-20+ read as vendor +acme-2024-06+ and
-      # version +20+. Given the vendor it is parsed for, the vendor is spelled
-      # out and everything after it up to the format is the version.
+      # version +20+. Nor can it read a version after a dot, as in
+      # +vnd.github.v3+json+, since a vendor may hold dots of its own. Given
+      # the vendor it is parsed for, the vendor is spelled out, and everything
+      # after it and a hyphen or a dot, up to the format, is the version.
       #
       # Keyed by the vendors APIs declare, never by what a client sends, and
       # read through {.vendor_pattern} where a vendor is declared, so that a
@@ -30,7 +33,7 @@ module Grape
         def initialize
           super
           @cache = Hash.new do |h, vendor|
-            h[vendor] = /\Avnd\.(?<vendor>#{Regexp.escape(vendor)})(?:-(?<version>[a-z0-9*.-]+))?(?:\+(?<format>#{FORMAT_PATTERN}))?\z/
+            h[vendor] = /\Avnd\.(?<vendor>#{Regexp.escape(vendor)})(?:[-.](?<version>[a-z0-9*.-]+))?(?:\+(?<format>#{FORMAT_PATTERN}))?\z/
           end
         end
       end
@@ -100,11 +103,18 @@ module Grape
           VENDOR_VERSION_HEADER_REGEX.match?(media_type.downcase.split('/', 2).last)
         end
 
-        # The available types are registered in lower case and Rack matches them
-        # literally, so the header has to be down-cased to be compared against
-        # them at all.
+        # A single concrete type can only match itself. This matters when a
+        # request cascades past other versions: Rack would split both the
+        # requested type and every offered type on each miss. Leave lists,
+        # parameters and wildcards to Rack.
         def best_quality_media_type(header, available_media_types)
-          header.blank? ? available_media_types.first : Rack::Utils.best_q_match(header.downcase, available_media_types)
+          return available_media_types.first if header.blank?
+
+          requested = header.downcase
+          return Rack::Utils.best_q_match(requested, available_media_types) unless EXACT_MEDIA_TYPE.match?(requested)
+
+          # Keep the offered type's encoding even when Rack sent a binary header.
+          available_media_types.find { |offered| offered == requested }
         end
       end
 

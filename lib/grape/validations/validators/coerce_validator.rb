@@ -10,8 +10,6 @@ module Grape
         def initialize(...)
           super
 
-          @exception_message = options.message if options.message
-
           type = options.type
           @converter =
             if type.is_a?(Grape::Validations::Types::VariantCollectionCoercer)
@@ -73,8 +71,10 @@ module Grape
           required?
         end
 
+        # A message given with the type was written for this param, so it
+        # outranks the one a custom type's InvalidValue carries for every param.
         def invalid!(attr_name, invalid_value)
-          validation_error!(attr_name, invalid_value.message || exception_message)
+          validation_error!(attr_name, options.message || invalid_value.message || exception_message)
         end
 
         # Calls the converter built at definition time.

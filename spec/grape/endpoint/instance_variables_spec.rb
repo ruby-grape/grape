@@ -28,9 +28,7 @@ describe Grape::Endpoint do
 
       it 'answers as the route would without it' do
         post '/things', a: '1'
-        expect(last_response.status).to eq(201)
-        expect(last_response.headers['x-a']).to eq('1')
-        expect(JSON.parse(last_response.body)).to eq('path' => '/things', 'a' => '1', 'ip' => '127.0.0.1')
+        expect(last_response).to have_attributes(status: 201, headers: include('x-a' => '1'), parse_json_body: { 'path' => '/things', 'a' => '1', 'ip' => '127.0.0.1' })
       end
 
       it 'answers an exception through its rescue_from' do
@@ -72,7 +70,7 @@ describe Grape::Endpoint do
 
     it 'still finds the env and the request there' do
       get '/things'
-      expect(JSON.parse(last_response.body)).to eq('path' => '/things', 'ip' => '127.0.0.1')
+      expect(last_response.parse_json_body).to eq('path' => '/things', 'ip' => '127.0.0.1')
     end
   end
 end

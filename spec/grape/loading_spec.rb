@@ -15,11 +15,9 @@ describe Grape::API do
       namespace :one do
         namespace :two do
           namespace :three do
-            get :one do
-            end
+            get :one
 
-            get :two do
-            end
+            get :two
           end
         end
       end

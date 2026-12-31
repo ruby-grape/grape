@@ -8,7 +8,7 @@ describe Grape::Validations::Validators::OneofValidator do
           params do
             requires :value, oneof: [proc { requires :a, type: Integer }]
           end
-          post('/') {}
+          post('/')
         end
       end.to raise_error(ArgumentError, /requires type: Hash/)
     end
@@ -19,7 +19,7 @@ describe Grape::Validations::Validators::OneofValidator do
           params do
             requires :value, type: Hash, oneof: proc { requires :a }
           end
-          post('/') {}
+          post('/')
         end
       end.to raise_error(ArgumentError, /non-empty Array of blocks/)
     end
@@ -30,7 +30,7 @@ describe Grape::Validations::Validators::OneofValidator do
           params do
             requires :value, type: Hash, oneof: []
           end
-          post('/') {}
+          post('/')
         end
       end.to raise_error(ArgumentError, /non-empty Array of blocks/)
     end
@@ -41,7 +41,7 @@ describe Grape::Validations::Validators::OneofValidator do
           params do
             requires :value, type: Hash, oneof: ['not a proc']
           end
-          post('/') {}
+          post('/')
         end
       end.to raise_error(ArgumentError, /each variant must be a Proc/)
     end
@@ -52,7 +52,7 @@ describe Grape::Validations::Validators::OneofValidator do
           params do
             requires :value, type: Hash, oneof: [nil]
           end
-          post('/') {}
+          post('/')
         end
       end.to raise_error(ArgumentError, /each variant must be a Proc/)
     end
@@ -77,38 +77,32 @@ describe Grape::Validations::Validators::OneofValidator do
 
     it 'matches the first variant' do
       post '/pricing', { value: { fixed_price: 100.0 } }.to_json, 'CONTENT_TYPE' => 'application/json'
-      expect(last_response.status).to eq(201)
-      expect(JSON.parse(last_response.body)).to eq('fixed_price' => 100.0)
+      expect(last_response).to have_attributes(status: 201, parse_json_body: { 'fixed_price' => 100.0 })
     end
 
     it 'matches the second variant' do
       post '/pricing', { value: { time_unit: 'hour', rate: 50.0 } }.to_json, 'CONTENT_TYPE' => 'application/json'
-      expect(last_response.status).to eq(201)
-      expect(JSON.parse(last_response.body)).to eq('time_unit' => 'hour', 'rate' => 50.0)
+      expect(last_response).to have_attributes(status: 201, parse_json_body: { 'time_unit' => 'hour', 'rate' => 50.0 })
     end
 
     it 'coerces values inside the winning variant' do
       post '/pricing', { value: { fixed_price: '150.5' } }.to_json, 'CONTENT_TYPE' => 'application/json'
-      expect(last_response.status).to eq(201)
-      expect(JSON.parse(last_response.body)).to eq('fixed_price' => 150.5)
+      expect(last_response).to have_attributes(status: 201, parse_json_body: { 'fixed_price' => 150.5 })
     end
 
     it 'rejects values that do not match any variant' do
       post '/pricing', { value: { time_unit: 'hour', rate: 'not-a-number' } }.to_json, 'CONTENT_TYPE' => 'application/json'
-      expect(last_response.status).to eq(400)
-      expect(JSON.parse(last_response.body)['error']).to include('does not match any of the allowed schemas')
+      expect(last_response).to have_attributes(status: 400, parse_json_body: include('error' => include('does not match any of the allowed schemas')))
     end
 
     it 'rejects values with no matching keys' do
       post '/pricing', { value: { something_else: 1 } }.to_json, 'CONTENT_TYPE' => 'application/json'
-      expect(last_response.status).to eq(400)
-      expect(JSON.parse(last_response.body)['error']).to include('does not match any of the allowed schemas')
+      expect(last_response).to have_attributes(status: 400, parse_json_body: include('error' => include('does not match any of the allowed schemas')))
     end
 
     it 'rejects when the value key is missing entirely' do
       post '/pricing', '{}', 'CONTENT_TYPE' => 'application/json'
-      expect(last_response.status).to eq(400)
-      expect(JSON.parse(last_response.body)['error']).to eq('value is missing')
+      expect(last_response).to have_attributes(status: 400, parse_json_body: include('error' => 'value is missing'))
     end
   end
 
@@ -132,8 +126,7 @@ describe Grape::Validations::Validators::OneofValidator do
 
     it 'accepts an explicit null' do
       post '/', { value: nil }.to_json, 'CONTENT_TYPE' => 'application/json'
-      expect(last_response.status).to eq(201)
-      expect(JSON.parse(last_response.body)).to eq('value' => nil)
+      expect(last_response).to have_attributes(status: 201, parse_json_body: { 'value' => nil })
     end
 
     it 'still validates when the value is provided' do
@@ -177,6 +170,58 @@ describe Grape::Validations::Validators::OneofValidator do
     end
   end
 
+  describe 'configuration inside a variant' do
+    let(:api) do
+      Class.new(Grape::API) do
+        format :json
+        params do
+          requires :pet, type: Hash, oneof: [
+            proc { requires :bark, type: String, values: configuration[:barks] },
+            proc do
+              requires :tail, type: Hash, oneof: [
+                proc { requires :wag, type: String, values: configuration[:wags] }
+              ]
+            end
+          ]
+        end
+        post('/') { params[:pet] }
+      end
+    end
+
+    def post_pet(pet)
+      post '/', { pet: }.to_json, 'CONTENT_TYPE' => 'application/json'
+      last_response.status
+    end
+
+    context 'when the API is configured' do
+      let(:app) do
+        api.configure do |config|
+          config[:barks] = %w[woof]
+          config[:wags] = %w[left]
+        end
+      end
+
+      it 'reads it in a variant' do
+        expect([post_pet(bark: 'woof'), post_pet(bark: 'meow')]).to eq [201, 400]
+      end
+
+      it 'reads it in a variant nested in a variant' do
+        expect([post_pet(tail: { wag: 'left' }), post_pet(tail: { wag: 'right' })]).to eq [201, 400]
+      end
+    end
+
+    context 'when the API is mounted with: a configuration' do
+      let(:app) do
+        mounted = api
+        Class.new(Grape::API) { mount mounted, with: { barks: %w[yip], wags: %w[right] } }
+      end
+
+      it 'reads the configuration of the mount in a variant' do
+        expect([post_pet(bark: 'yip'), post_pet(bark: 'woof'), post_pet(tail: { wag: 'right' })]).to eq [201, 400, 201]
+      end
+    end
+  end
+
   describe 'nested hash inside a variant' do
     let(:app) do
       Class.new(Grape::API) do
@@ -202,14 +247,12 @@ describe Grape::Validations::Validators::OneofValidator do
 
     it 'matches a deeply nested first variant' do
       post '/', { options: { form: { colour: 'red', size: 12 } } }.to_json, 'CONTENT_TYPE' => 'application/json'
-      expect(last_response.status).to eq(201)
-      expect(JSON.parse(last_response.body)).to eq('form' => { 'colour' => 'red', 'size' => 12 })
+      expect(last_response).to have_attributes(status: 201, parse_json_body: { 'form' => { 'colour' => 'red', 'size' => 12 } })
     end
 
     it 'matches a deeply nested second variant' do
       post '/', { options: { api: { authenticated: 'true' } } }.to_json, 'CONTENT_TYPE' => 'application/json'
-      expect(last_response.status).to eq(201)
-      expect(JSON.parse(last_response.body)).to eq('api' => { 'authenticated' => true })
+      expect(last_response).to have_attributes(status: 201, parse_json_body: { 'api' => { 'authenticated' => true } })
     end
 
     it 'rejects when a required nested field is missing' do
@@ -233,8 +276,7 @@ describe Grape::Validations::Validators::OneofValidator do
 
     it 'responds with a validation error instead of raising a TypeError' do
       post '/items', { items: ['str'] }.to_json, 'CONTENT_TYPE' => 'application/json'
-      expect(last_response.status).to eq(400)
-      expect(JSON.parse(last_response.body)['error']).to eq('items[0] is invalid, items[0][value] is missing')
+      expect(last_response).to have_attributes(status: 400, parse_json_body: include('error' => 'items[0] is invalid, items[0][value] is missing'))
     end
   end
 
@@ -262,8 +304,7 @@ describe Grape::Validations::Validators::OneofValidator do
 
     it 'does not match when an empty element is sent with others' do
       post '/', { value: { items: [{}, { k: 1 }] } }.to_json, 'CONTENT_TYPE' => 'application/json'
-      expect(last_response.status).to eq(400)
-      expect(JSON.parse(last_response.body)['error']).to eq('value does not match any of the allowed schemas')
+      expect(last_response).to have_attributes(status: 400, parse_json_body: include('error' => 'value does not match any of the allowed schemas'))
     end
   end
 
@@ -328,20 +369,17 @@ describe Grape::Validations::Validators::OneofValidator do
 
     it 'does not pass its coercion of a nested Hash on to the next variant' do
       post '/hash', { value: { nested: { code: '007' } } }.to_json, 'CONTENT_TYPE' => 'application/json'
-      expect(last_response.status).to eq(201)
-      expect(JSON.parse(last_response.body)).to eq('code' => '007')
+      expect(last_response).to have_attributes(status: 201, parse_json_body: { 'code' => '007' })
     end
 
     it 'does not pass its coercion of an Array element on to the next variant' do
       post '/array', { value: { list: [{ code: '007' }] } }.to_json, 'CONTENT_TYPE' => 'application/json'
-      expect(last_response.status).to eq(201)
-      expect(JSON.parse(last_response.body)).to eq('code' => '007')
+      expect(last_response).to have_attributes(status: 201, parse_json_body: { 'code' => '007' })
     end
 
     it 'does not pass its nested default on to the next variant' do
       post '/default', { value: { nested: { code: 'x' } } }.to_json, 'CONTENT_TYPE' => 'application/json'
-      expect(last_response.status).to eq(201)
-      expect(JSON.parse(last_response.body)).to eq('color' => nil)
+      expect(last_response).to have_attributes(status: 201, parse_json_body: { 'color' => nil })
     end
   end
 
@@ -358,8 +396,7 @@ describe Grape::Validations::Validators::OneofValidator do
 
     it 'accepts an uploaded file and leaves it readable' do
       post '/', value: { upload: Rack::Test::UploadedFile.new(__FILE__, 'text/plain') }
-      expect(last_response.status).to eq(201)
-      expect(JSON.parse(last_response.body)).to eq('content' => File.read(__FILE__))
+      expect(last_response).to have_attributes(status: 201, parse_json_body: eq('content' => File.read(__FILE__)))
     end
   end
 end

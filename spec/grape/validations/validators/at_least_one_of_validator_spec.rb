@@ -15,8 +15,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
             optional :beer, :wine, :grapefruit
             at_least_one_of :beer, :wine, :grapefruit
           end
-          post do
-          end
+          post
         end
       end
 
@@ -46,10 +45,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
 
         it 'returns a validation error' do
           validate
-          expect(last_response.status).to eq 400
-          expect(JSON.parse(last_response.body)).to eq(
-            'beer,wine,grapefruit' => ['are missing, at least one parameter must be provided']
-          )
+          expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,wine,grapefruit' => ['are missing, at least one parameter must be provided'] })
         end
       end
 
@@ -75,8 +71,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
             optional :beer, :wine, :grapefruit, :other
             at_least_one_of :beer, :wine, :grapefruit
           end
-          post 'mixed-params' do
-          end
+          post 'mixed-params'
         end
       end
 
@@ -100,8 +95,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
             optional :beer, :wine, :grapefruit
             at_least_one_of :beer, :wine, :grapefruit, message: 'you should choose something'
           end
-          post '/custom-message' do
-          end
+          post '/custom-message'
         end
       end
 
@@ -110,10 +104,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
 
       it 'returns a validation error' do
         validate
-        expect(last_response.status).to eq 400
-        expect(JSON.parse(last_response.body)).to eq(
-          'beer,wine,grapefruit' => ['you should choose something']
-        )
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,wine,grapefruit' => ['you should choose something'] })
       end
     end
 
@@ -130,8 +121,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
               at_least_one_of :beer, :wine, :grapefruit, message: 'fail'
             end
           end
-          post '/nested-hash' do
-          end
+          post '/nested-hash'
         end
       end
 
@@ -151,10 +141,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
 
         it 'returns a validation error with full names of the params' do
           validate
-          expect(last_response.status).to eq 400
-          expect(JSON.parse(last_response.body)).to eq(
-            'item[beer],item[wine],item[grapefruit]' => ['fail']
-          )
+          expect(last_response).to have_attributes(status: 400, parse_json_body: { 'item[beer],item[wine],item[grapefruit]' => ['fail'] })
         end
       end
     end
@@ -172,8 +159,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
               at_least_one_of :beer, :wine, :grapefruit, message: 'fail'
             end
           end
-          post '/nested-array' do
-          end
+          post '/nested-array'
         end
       end
 
@@ -193,10 +179,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
 
         it 'returns a validation error with full names of the params' do
           validate
-          expect(last_response.status).to eq 400
-          expect(JSON.parse(last_response.body)).to eq(
-            'items[1][beer],items[1][wine],items[1][grapefruit]' => ['fail']
-          )
+          expect(last_response).to have_attributes(status: 400, parse_json_body: { 'items[1][beer],items[1][wine],items[1][grapefruit]' => ['fail'] })
         end
       end
     end
@@ -216,8 +199,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
               end
             end
           end
-          post '/deeply-nested-array' do
-          end
+          post '/deeply-nested-array'
         end
       end
 
@@ -237,10 +219,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
 
         it 'returns a validation error with full names of the params' do
           validate
-          expect(last_response.status).to eq 400
-          expect(JSON.parse(last_response.body)).to eq(
-            'items[0][nested_items][0][beer],items[0][nested_items][0][wine],items[0][nested_items][0][grapefruit]' => ['fail']
-          )
+          expect(last_response).to have_attributes(status: 400, parse_json_body: { 'items[0][nested_items][0][beer],items[0][nested_items][0][wine],items[0][nested_items][0][grapefruit]' => ['fail'] })
         end
       end
     end
@@ -263,8 +242,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
               end
             end
           end
-          post '/optional-hash-array' do
-          end
+          post '/optional-hash-array'
         end
       end
 
@@ -284,10 +262,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
 
         it 'returns a validation error for that element' do
           validate
-          expect(last_response.status).to eq 400
-          expect(JSON.parse(last_response.body)).to eq(
-            'items[1][meta][beer],items[1][meta][wine]' => ['are missing, at least one parameter must be provided']
-          )
+          expect(last_response).to have_attributes(status: 400, parse_json_body: { 'items[1][meta][beer],items[1][meta][wine]' => ['are missing, at least one parameter must be provided'] })
         end
       end
     end
@@ -310,8 +285,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
               end
             end
           end
-          post '/nested-optional-array' do
-          end
+          post '/nested-optional-array'
         end
       end
 
@@ -343,8 +317,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
               end
             end
           end
-          post '/given-optional-array' do
-          end
+          post '/given-optional-array'
         end
       end
 
@@ -353,10 +326,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
 
       it 'returns a validation error for an element sent empty' do
         validate
-        expect(last_response.status).to eq 400
-        expect(JSON.parse(last_response.body)).to eq(
-          'items[1][beer],items[1][wine]' => ['are missing, at least one parameter must be provided']
-        )
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'items[1][beer],items[1][wine]' => ['are missing, at least one parameter must be provided'] })
       end
     end
 
@@ -374,8 +344,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
             optional :wine
             at_least_one_of 'beer', 'wine'
           end
-          post do
-          end
+          post
         end
       end
 
@@ -400,8 +369,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
             optional :wine
             at_least_one_of(*%i[beer beer wine])
           end
-          post do
-          end
+          post
         end
       end
 
@@ -410,10 +378,7 @@ describe Grape::Validations::Validators::AtLeastOneOfValidator do
 
       it 'returns a validation error with deduplicated names' do
         validate
-        expect(last_response.status).to eq 400
-        expect(JSON.parse(last_response.body)).to eq(
-          'beer,wine' => ['are missing, at least one parameter must be provided']
-        )
+        expect(last_response).to have_attributes(status: 400, parse_json_body: { 'beer,wine' => ['are missing, at least one parameter must be provided'] })
       end
     end
   end

@@ -22,16 +22,14 @@ describe Grape::Endpoint do
   context 'get' do
     it 'responds' do
       get '/api/foo'
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq 'foo'
+      expect(last_response).to have_attributes(status: 200, body: 'foo')
     end
   end
 
   context 'put' do
     it 'responds' do
       put '/api/foo'
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq 'foo'
+      expect(last_response).to have_attributes(status: 200, body: 'foo')
     end
   end
 end

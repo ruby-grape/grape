@@ -8,7 +8,7 @@ describe Grape::Router::RouteBuckets do
   def route_for(path)
     get path
     expect(last_response.status).to eq(200)
-    JSON.parse(last_response.body)
+    last_response.parse_json_body
   end
 
   context 'with path versioning and a JSON format' do
@@ -161,8 +161,7 @@ describe Grape::Router::RouteBuckets do
     it 'matches each method against its own routes' do
       post '/resource3/42/items'
 
-      expect(last_response.status).to eq(201)
-      expect(JSON.parse(last_response.body)).to eq('route' => 'add item 3')
+      expect(last_response).to have_attributes(status: 201, parse_json_body: { 'route' => 'add item 3' })
     end
   end
 

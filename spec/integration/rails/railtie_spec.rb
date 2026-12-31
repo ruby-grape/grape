@@ -65,8 +65,8 @@ if defined?(Rails)
 
       before do
         stub_const('GrapeApi', api)
-        # Rails 8 hands after_routes_loaded Rails.application, which is memoized
-        # to the first application this process initialized.
+        # The hook reads Rails.application, which is memoized to the first
+        # application this process initialized.
         allow(Rails).to receive(:application).and_return(test_app.instance)
       end
 
@@ -74,6 +74,14 @@ if defined?(Rails)
         it 'compiles them at boot' do
           expect(api).to receive(:compile!).and_call_original
           test_app.initialize!
+        end
+
+        # On each code reload Rails runs after_routes_loaded again, handing it
+        # the reloader rather than the application.
+        it 'compiles them again when the code reloads' do
+          test_app.initialize!
+          expect(api).to receive(:compile!).and_call_original
+          test_app.reloader.reload!
         end
       end
 
@@ -83,6 +91,28 @@ if defined?(Rails)
         it 'leaves them to the first request' do
           expect(api).not_to receive(:compile!)
           test_app.initialize!
+        end
+
+        it 'leaves them to the first request after the code reloads' do
+          test_app.initialize!
+          expect(api).not_to receive(:compile!)
+          test_app.reloader.reload!
+        end
+      end
+
+      # grape-rails-cache, for one, defines Grape::Rails::Cache.
+      context 'when another gem defines Grape::Rails' do
+        before { stub_const('Grape::Rails', Module.new) }
+
+        it 'compiles them at boot' do
+          expect(api).to receive(:compile!).and_call_original
+          test_app.initialize!
+        end
+
+        it 'compiles them again when the code reloads' do
+          test_app.initialize!
+          expect(api).to receive(:compile!).and_call_original
+          test_app.reloader.reload!
         end
       end
 

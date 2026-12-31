@@ -84,7 +84,7 @@ describe Grape::API do
     built = Class.new(described_class) do
       mounted do
         building << true
-        compiling.pop(timeout: 0.5)
+        compiling.pop(timeout: 0.05)
         other.compile!
       end
       get(:x) { 'x' }

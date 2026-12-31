@@ -40,16 +40,14 @@ describe Grape::Validations::Validators::Base do
         subject.params do
           requires :token, custom_i18n: true
         end
-        subject.post do
-        end
+        subject.post
       end
       # Switch to English before making the request
       I18n.with_locale(:en) do
         post '/', token: 'reject'
       end
 
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('token custom validation failed (en)')
+      expect(last_response).to have_attributes(status: 400, body: 'token custom validation failed (en)')
     end
 
     it 'uses zh-CN message when request is made with zh-CN locale' do
@@ -57,16 +55,14 @@ describe Grape::Validations::Validators::Base do
         subject.params do
           requires :token, custom_i18n: true
         end
-        subject.post do
-        end
+        subject.post
       end
 
       I18n.with_locale(:'zh-CN') do
         post '/', token: 'reject'
       end
 
-      expect(last_response.status).to eq(400)
-      expect(last_response.body).to eq('token 自定义校验失败 (zh-CN)')
+      expect(last_response).to have_attributes(status: 400, body: 'token 自定义校验失败 (zh-CN)')
     end
   end
 end

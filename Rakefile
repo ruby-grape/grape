@@ -39,7 +39,7 @@ rescue LoadError
   # (Any other bundle, which hasn't got Duel.)
 end
 
-# The release workflow's tasks, in its own bundle (gemfiles/release.gemfile).
+# The release workflow's tasks, in its own bundle (gemfiles/release/Gemfile).
 begin
   require_relative('tasks/release')
   GrapeRelease.workflow.install_tasks

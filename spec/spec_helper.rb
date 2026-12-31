@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
 require 'simplecov'
-SimpleCov.start
+SimpleCov.start unless ENV['COVERAGE'] == 'false'
+
+require_relative 'support/ignore_gem_warnings'
 
 require 'rubygems'
 require 'bundler'
@@ -24,6 +26,7 @@ Grape.config.warn_on_helper_overrides = true
 # +:instrumentation+, which turns them on for its examples.
 Grape.config.instrumentation = false
 Grape::Util::Registry.include(Deregister)
+Rack::MockResponse.include(ParseJsonBody)
 
 # The default value for this setting is true in a standard Rails app,
 # so it should be set to true here as well to reflect that.
@@ -37,6 +40,17 @@ RSpec.configure do |config|
 
   config.before(:all) { Grape::Util::InheritableSetting.reset_global! }
   config.before { Grape::Util::InheritableSetting.reset_global! }
+
+  # An example that prints fails, so that a new warning is noticed. Expect what
+  # it prints on purpose, with +output(...).to_stderr+ or +to_stdout+.
+  config.around do |example|
+    streams = [$stdout, $stderr]
+    $stdout = $stderr = printed = StringIO.new
+    example.run
+    expect(printed.string).to be_empty, "expected the example to print nothing, but it printed:\n#{printed.string}"
+  ensure
+    $stdout, $stderr = streams
+  end
 
   config.around(:example, :instrumentation) do |example|
     Grape.config.instrumentation = true

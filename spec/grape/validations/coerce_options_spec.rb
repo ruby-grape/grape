@@ -41,7 +41,7 @@ describe Grape::Validations::CoerceOptions do
 
     it 'coerces each its own way' do
       get '/', doubled: '2', plain: '2'
-      expect(JSON.parse(last_response.body)).to eq('doubled' => 4, 'plain' => 2)
+      expect(last_response.parse_json_body).to eq('doubled' => 4, 'plain' => 2)
     end
   end
 end

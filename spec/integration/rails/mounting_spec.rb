@@ -42,11 +42,9 @@ describe 'Rails', if: defined?(Rails) do
 
     it 'cascades' do
       get '/test_grape'
-      expect(last_response).to be_successful
-      expect(last_response.body).to eq('rails mounted')
+      expect(last_response).to have_attributes(status: 200, body: 'rails mounted')
       get '/up'
-      expect(last_response).to be_successful
-      expect(last_response.body).to eq('hello world')
+      expect(last_response).to have_attributes(status: 200, body: 'hello world')
     end
   end
 end

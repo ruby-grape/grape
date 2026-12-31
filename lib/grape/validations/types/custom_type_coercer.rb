@@ -35,15 +35,26 @@ module Grape
       class CustomTypeCoercer
         extend Grape::Util::FreezeOnNew
 
-        TYPE_CHECK_METHODS = %i[coerced? parsed?].freeze
         COLLECTION_TYPES = [Array, Set].freeze
 
         # What a coercer calls to coerce and to check. Frozen objects rather
         # than lambdas: a lambda carries the coercer as its self and the values
         # it closes over as they are, so a compiled API holding one could not
         # be frozen all the way down.
+        #
+        # A symbolizer hands back what it cannot symbolize for #call to judge,
+        # so an InvalidValue keeps the message it carries and a value of
+        # another type fails the type check. nil is invalid here, though a
+        # coercion answering nil passes for any other type: a Hash or
+        # collection coercion has always rejected it, and an API may rely on
+        # that to refuse a value its coercion could not parse.
         HashSymbolizer = Data.define(:coercion) do
-          def call(val) = coercion.call(val).deep_symbolize_keys
+          def call(val)
+            coerced = coercion.call(val)
+            return InvalidValue.new if coerced.nil?
+
+            Grape::Util::DeepSymbolizeKeys.call(coerced)
+          end
         end
 
         # +dup+ before +map!+: the collection is whatever the user's coercion
@@ -51,25 +62,23 @@ module Grape
         # must not mutate it in place. +dup+ also preserves the class, keeping a
         # +Set+ a +Set+ (unlike +map+, which would return an +Array+).
         CollectionSymbolizer = Data.define(:coercion) do
-          def call(val) = coercion.call(val).dup.map! { |item| item.is_a?(Hash) ? item.deep_symbolize_keys : item }
+          def call(val)
+            coerced = coercion.call(val)
+            return InvalidValue.new if coerced.nil?
+            return coerced unless coerced.respond_to?(:map!)
+
+            coerced.dup.map! { |item| item.is_a?(Hash) ? Grape::Util::DeepSymbolizeKeys.call(item) : item }
+          end
         end
 
         InstanceCheck = Data.define(:type) do
           def call(value) = value.is_a?(type)
         end
 
-        EnumerableCheck = Data.define(:type) do
-          def call(value) = value.is_a?(Enumerable) && value.all? { |val| matches?(type.first, val) }
-
-          private
-
-          def matches?(type, value)
-            return value.all? { |val| matches?(type.first, val) } if type.is_a?(Enumerable) && value.is_a?(Enumerable)
-
-            !type.is_a?(Enumerable) && value.is_a?(type)
-          end
+        EnumerableCheck = Data.define(:item_check) do
+          def call(value) = value.is_a?(Enumerable) && value.all? { |item| item_check.call(item) }
         end
-        private_constant :TYPE_CHECK_METHODS, :COLLECTION_TYPES, :HashSymbolizer, :CollectionSymbolizer, :InstanceCheck, :EnumerableCheck
+        private_constant :COLLECTION_TYPES, :HashSymbolizer, :CollectionSymbolizer, :InstanceCheck, :EnumerableCheck
 
         # A new coercer for the given type specification
         # and coercion method.
@@ -118,12 +127,17 @@ module Grape
         end
 
         def infer_type_check(type)
-          method_name = TYPE_CHECK_METHODS.detect { |m| type.respond_to?(m) }
-          return type.method(method_name) if method_name
-          return type if type.respond_to?(:call)
-          return EnumerableCheck.new(type) if type.is_a?(Enumerable)
+          return type if type.respond_to?(:call) && !Types.declared_check(type)
 
-          InstanceCheck.new(type)
+          value_check(type)
+        end
+
+        # A collection type is an instance, such as +Array[Integer]+, whose one
+        # member is the type of its items.
+        def value_check(type)
+          return EnumerableCheck.new(value_check(type.first)) if type.is_a?(Enumerable)
+
+          Types.declared_check(type) || InstanceCheck.new(type)
         end
       end
     end

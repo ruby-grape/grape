@@ -33,8 +33,7 @@ describe Grape::Exceptions::InvalidAcceptHeader do
     end
 
     it 'does show rescue handler processing' do
-      expect(last_response.status).to eq 400
-      expect(last_response.body).to eq('message was processed')
+      expect(last_response).to have_attributes(status: 400, body: 'message was processed')
     end
   end
 

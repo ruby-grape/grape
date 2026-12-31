@@ -71,9 +71,7 @@ describe Grape::PrecompiledJson do
     it 'serves pre-rendered JSON without encoding it twice' do
       get '/cached'
 
-      expect(last_response.status).to eq(200)
-      expect(last_response.body).to eq('{"a":1,"b":[2,3]}')
-      expect(last_response.content_type).to eq('application/json')
+      expect(last_response).to have_attributes(status: 200, body: '{"a":1,"b":[2,3]}', content_type: 'application/json')
     end
 
     it 'splices a collection of rendered blobs' do
@@ -91,15 +89,13 @@ describe Grape::PrecompiledJson do
     it 'answers 500 rather than handing Rack a body it cannot serve' do
       get '/oops'
 
-      expect(last_response.status).to eq(500)
-      expect(last_response.body).to include('cannot convert Hash to json')
+      expect(last_response).to have_attributes(status: 500, body: include('cannot convert Hash to json'))
     end
 
     it 'leaves error bodies to the error formatter' do
       get '/boom'
 
-      expect(last_response.status).to eq(422)
-      expect(last_response.body).to eq('{"error":"nope"}')
+      expect(last_response).to have_attributes(status: 422, body: '{"error":"nope"}')
     end
   end
 end

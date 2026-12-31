@@ -274,8 +274,7 @@ describe Grape::Middleware::Base do
 
     it 'is able to set a header' do
       get '/'
-      expect(last_response.headers['X-Test-Before']).to eq('Hi')
-      expect(last_response.headers['X-Test-After']).to eq('Bye')
+      expect(last_response).to have_attributes(headers: include('X-Test-Before' => 'Hi', 'X-Test-After' => 'Bye'))
     end
 
     context 'when the downstream app returns a Rack::Response' do
@@ -290,8 +289,7 @@ describe Grape::Middleware::Base do
 
       it 'merges the header onto the Rack::Response' do
         get '/'
-        expect(last_response.headers['X-Test-Before']).to eq('Hi')
-        expect(last_response.headers['X-Test-After']).to eq('Bye')
+        expect(last_response).to have_attributes(headers: include('X-Test-Before' => 'Hi', 'X-Test-After' => 'Bye'))
       end
     end
   end

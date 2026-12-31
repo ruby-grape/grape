@@ -1,11 +1,122 @@
 Upgrading Grape
 ===============
 
-### Upgrading to >= 4.3.0
+### Upgrading to >= 4.4.0
+
+#### `mutually_exclusive` and `exactly_one_of` read an array as a group
+
+```ruby
+params do
+  optional :date, :start_date, :end_date, type: Date
+  mutually_exclusive :date, %i[start_date end_date]
+end
+```
+
+Previously, both validators treated the array as a single parameter name. The rule above let every request through, and `exactly_one_of :date, %i[start_date end_date]` required `date` even when the client sent both ends of the range.
+
+The range now counts as one choice ([#3266](https://github.com/ruby-grape/grape/pull/3266)). Sending only one end of the range or combining either end with `date` returns a 400. With `exactly_one_of`, a complete range alone is valid.
+
+A single group such as `mutually_exclusive %i[beer wine]` now raises `ArgumentError` when the API is defined. To make the parameters in an array separate choices, splat it with `mutually_exclusive(*%i[beer wine])`.
+
+#### A header version may follow the vendor after a dot
+
+An API versioned with `using: :header, vendor: 'acme'` now reads `application/vnd.acme.v1+json` as version `v1`, as it does `application/vnd.acme-v1+json` ([#3242](https://github.com/ruby-grape/grape/pull/3242)). What followed `vnd.acme.` used to be read as part of the vendor, so two things change:
+
+* A version the API does not have, as in `application/vnd.acme.v5+json`, raises `Grape::Exceptions::InvalidVersionHeader` instead of `Grape::Exceptions::InvalidAcceptHeader`. Both are a `406`, but a `rescue_from` that names only the latter no longer catches it.
+* With vendor `acme` mounted before vendor `acme.billing`, `application/vnd.acme.billing+json` is served by the first if it has a version named `billing`. Mount `acme.billing` first to keep it.
+
+#### A header that names an unknown version and another vendor is refused
+
+For an API with `version 'v1', using: :header, vendor: 'acme'`, `Accept: application/vnd.acme-v2+json` is a `406`, or goes on to the next version when it cascades. With another vendor's media type beside it, as in `application/vnd.acme-v2+json, application/vnd.other-v1+json`, the request was served without a version instead, by the first version declared. Such a header is now refused too ([#3269](https://github.com/ruby-grape/grape/pull/3269)). A client that relied on it should ask for a version the API has, or add a media type it serves, such as `application/json`.
+
+#### A param with `values` but no `type` is coerced to their class
+
+A param declared with `values:` or `except_values:` and no `type:` used to be left uncoerced, so a query string or form value stayed a String and never matched Integer, Symbol, Date or Boolean values. `values: 1..10` answered every such request with a 400, and `except_values: [0]` let `?x=0` through. Such a param is now coerced to the class its values share, and a bare `type: Array` to an Array of it, as if that type had been declared ([#3197](https://github.com/ruby-grape/grape/pull/3197)). Values that are Strings, of mixed classes, or given by a Proc leave the param as it was.
+
+A value that does not coerce is now rejected: a JSON `5.5` sent for `values: 1..10` used to pass, as `Range#include?` accepts it, and is now a 400. To accept a Float, declare `type: Float` with Float bounds, as in `values: 1.0..10.0`.
+
+The route's params also document the type now, so documentation generated from them, such as grape-swagger's, gives these params their class instead of a String.
+
+#### What an overridden DSL method declares reaches the API's mounts
+
+```ruby
+class Admin < Grape::API
+  def self.http_basic(&block)
+    super(realm: 'Admin', &block)
+  end
+
+  http_basic { |user, password| ... }
+
+  get(:secret) { ... }
+end
+
+class Root < Grape::API
+  mount Admin
+end
+```
+
+An API can define one of the DSL methods itself and call `super`. What that call declared was missing from every mount of the API, so `GET /secret` through `Root` answered `200` without credentials, while `Admin` served directly answered `401`. Both now answer `401`. The same goes for any other declaration, such as a route or a `before`, and for a method added to `Grape::API::Instance` once the API is defined. See [GHSA-386x-qm73-rcw9](https://github.com/ruby-grape/grape/security/advisories/GHSA-386x-qm73-rcw9).
+
+That includes a `prefix` or a `version`: the routes of such a mount move under it, so check their paths. If you declared the same thing in the mounting API to make up for it, remove it there, or it runs twice.
 
 #### `type: Time` rejects a date that does not exist
 
-A `type: Time` param given a calendar date that does not exist, such as `2026-02-30` or `April 31`, now answers `400` ([#3187](https://github.com/ruby-grape/grape/pull/3187)). `Time.parse` used to roll such a day over into the next month, so `2026-02-30` was accepted as March 2. `Date` and `DateTime` params already rejected these values. A date given without a year, such as `Feb 29`, is checked against the current year.
+A `type: Time` param given a calendar date that does not exist, such as `2026-02-30` or `April 31`, now answers `400` ([#3187](https://github.com/ruby-grape/grape/pull/3187)). `Time.parse` used to roll such a day over into the next month, so `2026-02-30` was accepted as March 2. `Date` and `DateTime` params already rejected these values. A date given without a year, such as `Feb 29`, is checked against the current year in the time zone of the input.
+
+### Upgrading to >= 4.3.0
+
+#### `API.configure` raises once a `Grape::API::Instance` has mounted the API
+
+```ruby
+class Admin < Grape::API
+  given(configuration[:secure]) { http_basic { |user, password| ... } }
+
+  get(:secret) { ... }
+end
+
+class Root < Grape::API::Instance
+  mount Admin
+end
+
+Admin.configure { |config| config[:secure] = true } # raises Grape::Exceptions::ConfigureAfterInstanceMount
+```
+
+A class that inherits `Grape::API::Instance` keeps an API as it was when it mounted it, and records no setup to rebuild it from. A write to the API's configuration after that mount did not reach it, so `GET /secret` through `Root` answered `200` without credentials, while `Admin` served directly answered `401`. The write now raises `Grape::Exceptions::ConfigureAfterInstanceMount`, and the configuration keeps the values it had. A subclass of the API, and an API in between that a `Grape::API` mounts, count too. See [GHSA-65gq-6f99-pp43](https://github.com/ruby-grape/grape/security/advisories/GHSA-65gq-6f99-pp43).
+
+Write the configuration before the `Grape::API::Instance` mounts the API, or have the mounting class inherit from `Grape::API`, which rebuilds its mounts after a write.
+
+`config[:key] = value` raises whatever it sets, and also when the mount passes `with:`. A `configure` block that changes nothing does not raise. The error is a `StandardError`, not a `Grape::Exceptions::Base`, so Grape does not render it to a client.
+
+An `Instance` counts for as long as its mount of the API is alive. After `reset!`, or once nothing refers to the `Instance` any more, as after a reload, the write goes through when Ruby has collected the mount, which can take a moment.
+
+#### A compiled API follows a write to its configuration
+
+```ruby
+app = Admin.new # or Admin.compile!
+
+Admin.configure { |config| config[:secure] = true }
+
+run app # GET /secret: was 200, now 401
+```
+
+The object `API.new` or `API.compile!` returned kept serving the API as it was compiled, without what a later write to its configuration turned on. It now hands its requests to the API, as does the object of an API that mounts the one written. Its own router and routes stay as they were compiled. See [GHSA-65gq-6f99-pp43](https://github.com/ruby-grape/grape/security/advisories/GHSA-65gq-6f99-pp43).
+
+#### `API.instances` is no longer an Array
+
+`Grape::API.instances` returns a `Grape::Util::WeakList`, which does not keep an instance alive once the API that mounted it is gone. It is `Enumerable`, in the order the instances were built, and answers `size` and `last`. Call `to_a` for an Array.
+
+#### An API that declares XML needs the builder gem to compile
+
+Grape's `:xml` formatter calls ActiveSupport's `to_xml`, which renders with the [builder](https://github.com/rails/builder) gem, and neither Grape nor ActiveSupport depends on it. Without it, every XML response raised a `LoadError`, which no `rescue_from` catches, so the server answered a 500.
+
+An API that declares XML with `format :xml`, `content_type :xml` or `default_format :xml` now raises `Grape::Exceptions::MissingXmlBuilder` when it compiles instead, which a Rails application does at boot. An API that declares no content types stops offering XML: a request that asks for it, as a browser's `Accept` header does, is answered in another format. A Rails application has the gem already. Otherwise, add it to your Gemfile, along with `rexml` to parse XML bodies:
+
+```ruby
+gem 'builder'
+gem 'rexml'
+```
+
+An API that renders XML with a formatter of its own, `formatter :xml, MyXmlFormatter`, is not affected.
 
 ### Upgrading to >= 4.2.0
 

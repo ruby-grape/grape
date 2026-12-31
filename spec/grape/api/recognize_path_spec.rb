@@ -5,16 +5,16 @@ describe Grape::API do
     subject { Class.new(described_class) }
 
     it 'fetches endpoint by given path' do
-      subject.get('/foo/:id') {}
-      subject.get('/bar/:id') {}
-      subject.get('/baz/:id') {}
+      subject.get('/foo/:id')
+      subject.get('/bar/:id')
+      subject.get('/baz/:id')
 
       actual = subject.recognize_path('/bar/1234').routes[0].origin
       expect(actual).to eq('/bar/:id')
     end
 
     it 'returns nil if given path does not match with registered routes' do
-      subject.get {}
+      subject.get
       expect(subject.recognize_path('/bar/1234')).to be_nil
     end
 
@@ -23,25 +23,21 @@ describe Grape::API do
         Class.new(described_class) do
           resource :books do
             route_param :id, type: Integer do
-              get do
-              end
+              get
 
               resource :loans do
                 route_param :loan_id, type: Integer do
-                  get do
-                  end
+                  get
                 end
 
                 resource :print do
-                  post do
-                  end
+                  post
                 end
               end
             end
 
             resource :share do
-              post do
-              end
+              post
             end
           end
         end

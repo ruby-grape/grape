@@ -27,6 +27,7 @@ module Grape
           @treat_empty_as_nil = type != String
           @integer = type == Integer
           @boolean = type == Grape::API::Boolean
+          @keeps = @boolean || type == Numeric
           @time = type == Time
         end
 
@@ -36,8 +37,7 @@ module Grape
           # the strict cache -- so the round trip through it only costs time.
           # +instance_of?+ rather than +is_a?+: a subclass is not covered by
           # that, and Coercible::String does rebuild one.
-          return val if val.instance_of?(@type)
-          return val if @boolean && BOOLEAN_VALUES.include?(val)
+          return val if val.instance_of?(@type) || (@keeps && kept?(val))
           return InvalidValue.new if reject?(val)
           return if val.nil? || treat_as_nil?(val)
 
@@ -47,6 +47,16 @@ module Grape
         protected
 
         attr_reader :type
+
+        # A value a Boolean or Numeric param already holds, though not an
+        # instance of its type. A Numeric is coerced with Integer first (see
+        # Grape::DryTypes), whose Kernel#Integer would turn a JSON body's 2.99
+        # into 2 (see #fractional?).
+        def kept?(val)
+          return BOOLEAN_VALUES.include?(val) if @boolean
+
+          fractional?(val)
+        end
 
         # This method maintains logic which was defined by Virtus. For example,
         # dry-types is ok to convert an array or a hash to a string, it is supported,
@@ -73,18 +83,32 @@ module Grape
         # have over into the next month: '2026-02-30' becomes March 2, while
         # Date and DateTime reject it. Refuse such a date instead, reading the
         # calendar fields the way Time.parse does. A date given without a year
-        # is checked against the current year, which Time.parse fills in.
+        # or a month is checked against the current time in the input's zone.
+        # Time uses the Gregorian calendar for all dates.
         def nonexistent_date?(val)
           return false unless val.respond_to?(:to_str)
 
           date = Date._parse(val.to_str)
-          mon = date[:mon]
-          mday = date[:mday]
-          return false unless mon && mday
+          day = date[:mday]
+          return false unless day
 
-          !Date.valid_date?(date[:year] || Date.today.year, mon, mday)
+          year = date[:year]
+          month = date[:mon]
+          unless year
+            now = current_time_in_zone(date[:zone])
+            year = now.year
+            month ||= now.month
+          end
+
+          !Date.valid_date?(year, month || 1, day, Date::GREGORIAN)
         rescue ArgumentError
           false
+        end
+
+        def current_time_in_zone(zone)
+          now = Time.now
+          offset = Time.zone_offset(zone, now.year) if zone
+          offset ? now.getlocal(offset) : now.getlocal
         end
 
         # Dry-Types treats an empty string as invalid. However, Grape considers an empty string as

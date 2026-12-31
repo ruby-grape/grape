@@ -22,20 +22,16 @@ describe Grape::Endpoint do
   context 'when route modifies param value' do
     it 'param default should not change' do
       get '/test'
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq 'abcdef'
+      expect(last_response).to have_attributes(status: 200, body: 'abcdef')
 
       get '/test'
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq 'abcdef'
+      expect(last_response).to have_attributes(status: 200, body: 'abcdef')
 
       get '/test?foo=-123456'
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq '123456'
+      expect(last_response).to have_attributes(status: 200, body: '123456')
 
       get '/test'
-      expect(last_response.status).to eq 200
-      expect(last_response.body).to eq 'abcdef'
+      expect(last_response).to have_attributes(status: 200, body: 'abcdef')
     end
   end
 end
