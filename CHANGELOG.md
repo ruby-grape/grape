@@ -7,6 +7,7 @@
 * [#3241](https://github.com/ruby-grape/grape/pull/3241): Fail CI when the jobs' combined line or branch coverage drops below 100% - [@ericproulx](https://github.com/ericproulx).
 * [#3242](https://github.com/ruby-grape/grape/pull/3242): Read a header version that follows the vendor after a dot, as in `application/vnd.github.v3+json` - [@ericproulx](https://github.com/ericproulx).
 * [#3244](https://github.com/ruby-grape/grape/pull/3244): Release 4.3 patches from `4-3-stable` with ruby-gem-release - [@ericproulx](https://github.com/ericproulx).
+* [#3266](https://github.com/ruby-grape/grape/pull/3266): Allow parameter groups in `exactly_one_of` and `mutually_exclusive` - [@runchar](https://github.com/runchar).
 * Your contribution here.
 
 #### Fixes

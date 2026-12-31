@@ -3,6 +3,21 @@ Upgrading Grape
 
 ### Upgrading to >= 4.4.0
 
+#### `mutually_exclusive` and `exactly_one_of` read an array as a group
+
+```ruby
+params do
+  optional :date, :start_date, :end_date, type: Date
+  mutually_exclusive :date, %i[start_date end_date]
+end
+```
+
+Previously, both validators treated the array as a single parameter name. The rule above let every request through, and `exactly_one_of :date, %i[start_date end_date]` required `date` even when the client sent both ends of the range.
+
+The range now counts as one choice ([#3266](https://github.com/ruby-grape/grape/pull/3266)). Sending only one end of the range or combining either end with `date` returns a 400. With `exactly_one_of`, a complete range alone is valid.
+
+A single group such as `mutually_exclusive %i[beer wine]` now raises `ArgumentError` when the API is defined. To make the parameters in an array separate choices, splat it with `mutually_exclusive(*%i[beer wine])`.
+
 #### A header version may follow the vendor after a dot
 
 An API versioned with `using: :header, vendor: 'acme'` now reads `application/vnd.acme.v1+json` as version `v1`, as it does `application/vnd.acme-v1+json` ([#3242](https://github.com/ruby-grape/grape/pull/3242)). What followed `vnd.acme.` used to be read as part of the vendor, so two things change:
