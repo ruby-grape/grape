@@ -126,6 +126,8 @@ module Grape
     # @param settings [Grape::Util::InheritableSetting]
     def inherit_settings(settings)
       inheritable_setting.inherit_route_params(settings)
+      mounting = settings.params_documentation
+      @mounted_params = mounting.deep_merge(@mounted_params || {}) if mounting
       endpoints&.each { |e| e.inherit_settings(settings) }
     end
 
@@ -464,7 +466,7 @@ module Grape
     # sets, which fits an 80-byte slot until a route block or a helper sets one
     # of its own; carrying the route-building state as well, it took 320. The
     # endpoint itself counts too when there are no helpers, both being a
-    # Grape::Endpoint, and it holds at most six.
+    # Grape::Endpoint, and it holds at most seven.
     #
     # Helpers reach an endpoint by module inclusion, and +Object#dup+ does not
     # carry a singleton class over — so including them on the per-request copy
@@ -542,7 +544,17 @@ module Grape
     # pattern and options, read once for all of them.
     def route_attributes
       setting = inheritable_setting
-      { forward_match: bare_rack_app?, params: config.params, namespace:, prefix: setting.root_prefix, settings: setting.route_settings }
+      { forward_match: bare_rack_app?, params: route_documented_params, namespace:, prefix: setting.root_prefix, settings: setting.route_settings }
+    end
+
+    # The params each route documents. For a param a scope it is mounted in also
+    # documents, the endpoint's own details win and the rest are kept, as when
+    # the API is served directly (see #inherit_settings). Documentation
+    # only: #declared and the request keep reading config.params.
+    def route_documented_params
+      return config.params unless @mounted_params
+
+      @mounted_params.deep_merge(config.params)
     end
 
     # True when a bare Rack app (anything that isn't a Grape app) is mounted at
