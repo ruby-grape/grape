@@ -18,6 +18,66 @@ describe Grape::API do
       expect(subject.recognize_path('/bar/1234')).to be_nil
     end
 
+    context 'when a path matches both a literal and a parameter' do
+      it 'recognizes the parameter when declared first' do
+        subject.get '/books/:id'
+        subject.get '/books/new'
+
+        expect(subject.recognize_path('/books/new').routes.first.origin).to eq('/books/:id')
+      end
+
+      it 'recognizes the literal when declared first' do
+        subject.get '/books/new'
+        subject.get '/books/:id'
+
+        expect(subject.recognize_path('/books/new').routes.first.origin).to eq('/books/new')
+      end
+
+      it 'follows declaration order inside a nested resource' do
+        subject.resource :authors do
+          route_param :author_id do
+            get 'books/:id'
+            get 'books/new'
+          end
+        end
+
+        expect(subject.recognize_path('/authors/1/books/new').routes.first.origin).to eq('/authors/:author_id/books/:id')
+      end
+
+      it 'does not inherit the routes of a superclass' do
+        subject.get '/books/:id'
+        child = Class.new(subject) { get '/books/new' }
+
+        expect(child.recognize_path('/books/new').routes.first.origin).to eq('/books/new')
+        expect(child.recognize_path('/books/1')).to be_nil
+      end
+
+      it 'recognizes a local route before an earlier top-level mount' do
+        books = Class.new(described_class) { get '/books/new' }
+        subject.mount books
+        subject.get '/books/:id'
+
+        expect(subject.recognize_path('/books/new').routes.first.origin).to eq('/books/:id')
+      end
+
+      it 'keeps a mount in declaration order inside a resource' do
+        books = Class.new(described_class) { get '/new' }
+        subject.resource :books do
+          mount books
+          get ':id'
+        end
+
+        expect(subject.recognize_path('/books/new').routes.first.origin).to eq('/books/new')
+      end
+
+      it 'tries mounted APIs in mount order' do
+        subject.mount Class.new(described_class) { get '/books/:id' }
+        subject.mount Class.new(described_class) { get '/books/new' }
+
+        expect(subject.recognize_path('/books/new').routes.first.origin).to eq('/books/:id')
+      end
+    end
+
     context 'when parametrized route with type specified together with a static route' do
       subject do
         Class.new(described_class) do
