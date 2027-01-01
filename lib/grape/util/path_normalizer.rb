@@ -31,7 +31,7 @@ module Grape
 
         unless normalized == '/'
           normalized.delete_suffix!('/')
-          normalized.gsub!(/(%[a-f0-9]{2})/) { ::Regexp.last_match(1).upcase }
+          normalized.gsub!(/(%[a-fA-F0-9]{2})/) { ::Regexp.last_match(1).upcase }
         end
 
         normalized.force_encoding(encoding)

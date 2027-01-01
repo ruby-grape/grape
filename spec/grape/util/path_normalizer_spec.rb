@@ -34,6 +34,12 @@ describe Grape::Util::PathNormalizer do
       it { is_expected.to eq '/foo%AAbar%AAbaz' }
     end
 
+    context 'when encoded string in mixed case' do
+      let(:path) { '/foo%aBbar%Abaz' }
+
+      it { is_expected.to eq '/foo%ABbar%ABaz' }
+    end
+
     context 'when nil' do
       let(:path) { nil }
 
