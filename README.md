@@ -2939,9 +2939,7 @@ redirect '/statuses', permanent: true
 
 ## Recognizing Path
 
-You can recognize the endpoint matched with given path.
-
-This API returns an instance of `Grape::Endpoint`.
+`recognize_path` takes a path without an HTTP method. It returns the matching `Grape::Endpoint`, or `nil` if no route matches.
 
 ```ruby
 class API < Grape::API
@@ -2952,7 +2950,7 @@ end
 API.recognize_path '/statuses'
 ```
 
-Since version `2.1.0`, the `recognize_path` method takes into account the parameters type to determine which endpoint should match with given path.
+Since version `2.1.0`, `recognize_path` takes route parameter types into account. Here, `share` cannot match the integer `:id`.
 
 ```ruby
 class Books < Grape::API
@@ -2973,11 +2971,30 @@ class Books < Grape::API
   end
 end
 
-API.recognize_path '/books/1' # => /books/:id
-API.recognize_path '/books/share' # => /books/share
-API.recognize_path '/books/other' # => nil
+Books.recognize_path('/books/1').routes.first.origin     # => "/books/:id"
+Books.recognize_path('/books/share').routes.first.origin # => "/books/share"
+Books.recognize_path('/books/other')                     # => nil
 ```
 
+### Route matching order
+
+When two different route patterns for the same HTTP method match a path, the first one in `API.routes` wins. For example, `:id` can match the word `new`. Declare the literal route first to give it priority.
+
+```ruby
+class Library < Grape::API
+  get '/books/new'
+  get '/books/:id'
+end
+
+Library.recognize_path('/books/new').routes.first.origin # => "/books/new"
+Library.recognize_path('/books/42').routes.first.origin  # => "/books/:id"
+```
+
+If you reverse the declarations, `/books/new` matches `/books/:id`. Declaration order also applies inside nested resources.
+
+A subclass does not inherit its parent API's routes. To include another Grape API's routes, use [`mount`](#mounting).
+
+At the top level of an API, Grape tries local routes before the routes of mounted Grape APIs, even if `mount` appears first. It tries those APIs in mount order. Inside a `resource` block, a `mount` keeps its place among the routes declared in that block.
 
 ## Allowed Methods
 
