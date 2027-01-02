@@ -64,13 +64,13 @@ module Grape
 
           values = @values_call ? @values_call.call : @values
           return true if values.nil?
-          return val.all? { |param| values.include?(param) } if val.is_a?(Array)
+          return val.all? { |param| values.include?(param) } if collection?(val)
 
           values.include?(val)
         end
 
         def predicate_holds?(val, attr_name)
-          return val.all? { |param| @values_call.call(param) } if val.is_a?(Array)
+          return val.all? { |param| @values_call.call(param) } if collection?(val)
 
           @values_call.call(val)
         rescue StandardError => e

@@ -13,7 +13,7 @@ module Grape
         end
 
         def validate_param!(attr_name, params)
-          return if Array.wrap(params[attr_name]).all? { |param| param.nil? || scrub(param.to_s).match?(@value) }
+          return if elements_of(params[attr_name]).all? { |param| param.nil? || scrub(param.to_s).match?(@value) }
 
           validation_error!(attr_name)
         end

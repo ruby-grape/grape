@@ -318,4 +318,24 @@ describe Grape::Validations::Validators::ExceptValuesValidator do
       end
     end
   end
+
+  describe 'on a Set' do
+    let(:app) do
+      Class.new(Grape::API) do
+        format :json
+        params { optional :ids, type: Set[Integer], except_values: [1] }
+        get('/') { params[:ids].to_a }
+      end
+    end
+
+    it 'accepts a Set without an excluded value' do
+      get '/', ids: [2, 3]
+      expect(last_response).to have_attributes(status: 200, parse_json_body: [2, 3])
+    end
+
+    it 'rejects a Set holding an excluded value' do
+      get '/', ids: [1, 2]
+      expect(last_response).to have_attributes(status: 400, parse_json_body: { 'error' => 'ids has a value not allowed' })
+    end
+  end
 end

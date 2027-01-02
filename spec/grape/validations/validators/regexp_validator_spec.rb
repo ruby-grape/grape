@@ -181,4 +181,24 @@ describe Grape::Validations::Validators::RegexpValidator do
       end
     end
   end
+
+  describe 'on a Set' do
+    let(:app) do
+      Class.new(Grape::API) do
+        format :json
+        params { optional :names, type: Set[String], regexp: /\A[a-z]+\z/ }
+        get('/') { params[:names].to_a }
+      end
+    end
+
+    it 'accepts a Set whose elements all match' do
+      get '/', names: %w[bob abc]
+      expect(last_response).to have_attributes(status: 200, parse_json_body: %w[bob abc])
+    end
+
+    it 'rejects a Set with an element that does not match' do
+      get '/', names: ['bob', 'invalid name']
+      expect(last_response).to have_attributes(status: 400, parse_json_body: { 'error' => 'names is invalid' })
+    end
+  end
 end
